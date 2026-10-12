@@ -719,16 +719,30 @@ class DialogueTreeDialog(QDialog):
     # ── Filter ─────────────────────────────────────────────────────────────────
 
     def _apply_filter(self, text: str) -> None:
+        # invisibleRootItem() and child() are Optional in the Qt API: child(i)
+        # really does return None for an index the widget no longer has, which a
+        # filter keystroke arriving while the loader thread is still populating
+        # the tree can hit.  Skipping such an item leaves it in whatever
+        # visibility state it already had, which is what the next keystroke
+        # corrects anyway.
         text = text.strip().lower()
         root = self._tree_widget.invisibleRootItem()
+        if root is None:
+            return
         for qi in range(root.childCount()):
             q_item = root.child(qi)
+            if q_item is None:
+                continue
             q_visible = False
             for ti in range(q_item.childCount()):
                 t_item = q_item.child(ti)
+                if t_item is None:
+                    continue
                 t_visible = False
                 for ri in range(t_item.childCount()):
                     r_item = t_item.child(ri)
+                    if r_item is None:
+                        continue
                     match  = not text or text in r_item.text(0).lower()
                     r_item.setHidden(not match)
                     if match:
@@ -856,6 +870,8 @@ class DialogueTreeDialog(QDialog):
     def _select_tree_item(self, kind: str, form_id: int) -> None:
         """Highlight the tree item matching kind/form_id without re-triggering load."""
         root = self._tree_widget.invisibleRootItem()
+        if root is None:
+            return
         result = _find_tree_item(root, kind, form_id)
         if result:
             self._tree_widget.blockSignals(True)
@@ -885,6 +901,8 @@ def _find_tree_item(
 ) -> Optional[QTreeWidgetItem]:
     for i in range(parent.childCount()):
         child = parent.child(i)
+        if child is None:
+            continue
         if child.data(0, _ROLE_KIND) == kind and child.data(0, _ROLE_FORM_ID) == form_id:
             return child
         found = _find_tree_item(child, kind, form_id)

@@ -41,8 +41,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import xml.etree.ElementTree as ET  # noqa: E402
 
-import pytest  # noqa: E402
-
 from bethesda_strings import XMLHandler  # noqa: E402
 
 
