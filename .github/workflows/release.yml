@@ -222,7 +222,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$env:RELEASE_VERSION /DBINDIR=..\..\target\release packaging\windows\installer.nsi
+          $makensis = Get-Command makensis.exe -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty Source
+          if (-not $makensis) {
+            # the 2025 runner image no longer preinstalls NSIS
+            choco install nsis -y --no-progress
+            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          }
+          & $makensis /DVERSION=$env:RELEASE_VERSION /DBINDIR=..\..\target\release packaging\windows\installer.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist | Out-Null
           Move-Item "target\package\bethesda-strings-editor-$env:RELEASE_VERSION-setup.exe" "dist\bethesda-strings-editor-rust-windows-x64-setup.exe"
