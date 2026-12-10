@@ -268,7 +268,8 @@ fn connect_socket() -> Result<TlsStream, String> {
     // Name the provider explicitly: a bare `builder()` panics when no
     // process-level CryptoProvider is installed, and other crates in the tree
     // (ureq) pick their own — so we must not rely on a global default here.
-    let provider = rustls::crypto::ring::default_provider();
+    // aws-lc-rs: rustls 0.23.48 deprecates the ring provider (no PQ support)
+    let provider = rustls::crypto::aws_lc_rs::default_provider();
     let config = rustls::ClientConfig::builder_with_provider(provider.into())
         .with_safe_default_protocol_versions()
         .map_err(|e| format!("SSO TLS config: {e}"))?

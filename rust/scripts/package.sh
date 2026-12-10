@@ -38,13 +38,15 @@ cp ../README.md ../LICENSE "$STAGE/"
 
 (
     cd target/package
-    if command -v zip >/dev/null 2>&1; then
-        zip -qr "${NAME}.zip" "${NAME}"
-    elif command -v 7z >/dev/null 2>&1; then
-        7z a -tzip -qr "${NAME}.zip" "${NAME}" >/dev/null
-    else
-        # Windows runners ship neither zip nor 7z in PATH; python does
+    # python first: the windows runners' `zip` on PATH is a broken shim that
+    # rejects -qr ("Command Line Error: Unknown switch"), and CI runners all
+    # ship python
+    if command -v python >/dev/null 2>&1; then
         python -m zipfile -c "${NAME}.zip" "${NAME}"
+    elif command -v zip >/dev/null 2>&1; then
+        zip -qr "${NAME}.zip" "${NAME}"
+    else
+        7z a -tzip -qr "${NAME}.zip" "${NAME}" >/dev/null
     fi
 )
 
