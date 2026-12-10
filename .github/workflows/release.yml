@@ -212,8 +212,9 @@ jobs:
         shell: bash
         run: |
           ./scripts/package.sh
+          mkdir -p dist
           produced=$(ls target/package/bethesda-strings-editor-*.zip | head -1)
-          mv "$produced" "../${{ matrix.artifact }}"
+          mv "$produced" "dist/${{ matrix.artifact }}"
 
       # Windows: also build the per-user NSIS installer (NSIS ships preinstalled
       # on the runners; cross-checks the mingw-free native build)
@@ -223,7 +224,8 @@ jobs:
         run: |
           & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$env:RELEASE_VERSION /DBINDIR=..\..\target\release packaging\windows\installer.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Move-Item "target\package\bethesda-strings-editor-$env:RELEASE_VERSION-setup.exe" "..\bethesda-strings-editor-rust-windows-x64-setup.exe"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Move-Item "target\package\bethesda-strings-editor-$env:RELEASE_VERSION-setup.exe" "dist\bethesda-strings-editor-rust-windows-x64-setup.exe"
 
       # macOS: .app bundle (Info.plist declares the document types)
       - name: Package .app bundle
@@ -231,14 +233,15 @@ jobs:
         shell: bash
         run: |
           ./packaging/macos/make_app.sh
+          mkdir -p dist
           produced=$(ls target/package/bethesda-strings-editor-macos-*.zip | head -1)
-          mv "$produced" "../${{ matrix.artifact }}"
+          mv "$produced" "dist/${{ matrix.artifact }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
-          path: ../${{ matrix.artifact }}
+          path: rust/dist/${{ matrix.artifact }}
           retention-days: 7
           if-no-files-found: error
 
