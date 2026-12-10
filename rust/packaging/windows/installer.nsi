@@ -27,7 +27,10 @@ OutFile "..\..\target\package\bethesda-strings-editor-${VERSION}-setup.exe"
 InstallDir "$LOCALAPPDATA\Bethesda Strings Editor"
 RequestExecutionLevel user
 
-VIProductVersion "${VERSION}.0"
+!ifndef VINUM
+  !define VINUM "0.0.0.0"
+!endif
+VIProductVersion "${VINUM}"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "CompanyName" "${COMPANY}"
 VIAddVersionKey "FileVersion" "${VERSION}"
