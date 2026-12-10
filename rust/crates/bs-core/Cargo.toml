@@ -1,0 +1,19 @@
+[package]
+name = "bs-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure parsing library for Bethesda .strings/.dlstrings/.ilstrings, ESP/ESM, VMAD and related formats (Rust port of bethesda_strings/)"
+
+[dependencies]
+encoding_rs.workspace = true
+byteorder.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+quick-xml = "0.41"
+flate2 = "1"
+
+[dev-dependencies]
+tempfile = "3"
+flate2 = "1"

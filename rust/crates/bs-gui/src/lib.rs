@@ -1,0 +1,46 @@
+//! egui/eframe front-end (port of `gui/`).
+
+pub mod app;
+pub mod advanced_search;
+pub mod batch_folder;
+pub mod command_palette;
+pub mod fuzzy_match;
+pub mod term_protector;
+pub mod term_discoverer;
+pub mod prompts;
+pub mod string_type;
+pub mod claude;
+pub mod glossary;
+pub mod settings_window;
+pub mod tools_window;
+pub mod session;
+pub mod speaker_map;
+pub mod diff_view;
+pub mod file_associations;
+pub mod ko_particles;
+pub mod estimator;
+pub mod macro_recorder;
+pub mod audit_log;
+pub mod lore;
+pub mod nexusmods;
+pub mod nexusmods_sso;
+pub mod nexusmods_upload;
+pub mod nexusmods_browser;
+pub mod chat;
+pub mod gender_checker;
+pub mod spell_checker;
+pub mod translation_memory;
+pub mod translation_cache;
+pub mod strata;
+pub mod quality;
+pub mod settings;
+pub mod theme;
+pub mod gpu_monitor;
+pub mod updater;
+pub mod preview;
+pub mod log_setup;
+pub mod desktop_notify;
+pub mod tts_engine;
+pub mod audio_panel;
+
+pub use app::EditorApp;

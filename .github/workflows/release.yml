@@ -155,6 +155,88 @@ jobs:
           path: ${{ matrix.artifact }}
           retention-days: 7
 
+
+  # ── Rust build ────────────────────────────────────────────────────────────────
+  # The egui port's packages: portable zips (scripts/package.sh), the NSIS
+  # installer, and the macOS .app bundle. Same version injection as the Python
+  # job (tag strips 'v', dry runs build 0.0.0-dryrun). Artifact names carry a
+  # `rust-` marker so they can never collide with the PyInstaller artifacts in
+  # the release job's merge-multiple download.
+  build-rust:
+    name: Build Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            artifact: bethesda-strings-editor-rust-linux-x64.zip
+          - os: windows-latest
+            artifact: bethesda-strings-editor-rust-windows-x64.zip
+          - os: macos-14
+            artifact: bethesda-strings-editor-rust-macos-arm64.zip
+
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Inject version from git tag
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "RELEASE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_VERSION=0.0.0-dryrun" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        run: cargo build --release
+
+      # Linux + Windows: portable zip (binary + data/fonts + docs)
+      - name: Package portable zip
+        if: runner.os != 'Macos'
+        shell: bash
+        run: |
+          ./scripts/package.sh
+          produced=$(ls target/package/bethesda-strings-editor-*.zip | head -1)
+          mv "$produced" "../${{ matrix.artifact }}"
+
+      # Windows: also build the per-user NSIS installer (NSIS ships preinstalled
+      # on the runners; cross-checks the mingw-free native build)
+      - name: Build NSIS installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$env:RELEASE_VERSION /DBINDIR=..\..\target\release packaging\windows\installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item "target\package\bethesda-strings-editor-$env:RELEASE_VERSION-setup.exe" "..\bethesda-strings-editor-rust-windows-x64-setup.exe"
+
+      # macOS: .app bundle (Info.plist declares the document types)
+      - name: Package .app bundle
+        if: runner.os == 'Macos'
+        shell: bash
+        run: |
+          ./packaging/macos/make_app.sh
+          produced=$(ls target/package/bethesda-strings-editor-macos-*.zip | head -1)
+          mv "$produced" "../${{ matrix.artifact }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ../${{ matrix.artifact }}
+          retention-days: 7
+          if-no-files-found: error
+
   # ── Release ───────────────────────────────────────────────────────────────────
   # Repository secrets used for signing:
   #   GPG_PRIVATE_KEY  — base64-encoded armored private key, required
@@ -164,7 +246,7 @@ jobs:
   #                      passphrase-less key keeps working unchanged.
   release:
     name: Create Release
-    needs: [changelog, build]
+    needs: [changelog, build, build-rust]
     runs-on: ubuntu-latest
     # Real releases come from a tag. A dry run also gets here — that is the whole
     # point, since it is the only way to exercise the publish step before it
@@ -184,7 +266,7 @@ jobs:
 
       - name: Generate SHA256SUMS
         run: |
-          sha256sum *.zip > SHA256SUMS
+          sha256sum *.zip *.exe > SHA256SUMS
           echo "--- SHA256SUMS ---"
           cat SHA256SUMS
 
@@ -213,6 +295,7 @@ jobs:
         with:
           files: |
             *.zip
+            *.exe
             SHA256SUMS
             SHA256SUMS.asc
           body_path: CHANGES.md
