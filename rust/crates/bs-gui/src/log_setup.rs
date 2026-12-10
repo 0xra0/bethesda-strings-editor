@@ -127,7 +127,11 @@ mod tests {
         let _guard = LOCK.lock().unwrap();
         let dir = tempfile::tempdir().unwrap();
         let other = tempfile::tempdir().unwrap();
-        init(dir.path());
+        // reset() first: the module's tests run in parallel threads and this
+        // one asserts on the GLOBAL logger's state — without it, whichever
+        // test initialises the logger first leaves init() here a no-op and
+        // dir/translator.log is never created (the flake this once was).
+        reset(dir.path());
         init(other.path());
         info("second init ignored");
         assert!(dir.path().join("translator.log").exists());
