@@ -219,7 +219,7 @@ class NexusModsUploader:
 
     def _create_version(
         self,
-        group_id: str,
+        file_id: str,
         *,
         upload_id: str,
         name: str,
@@ -231,8 +231,12 @@ class NexusModsUploader:
         allow_mod_manager_download: bool,
         show_requirements_pop_up: bool,
     ) -> str:
+        # Nexus removed `POST /mod-file-update-groups/{group_id}/versions` on
+        # 2026-09-09 (createUpdateGroupVersion); the replacement is
+        # `POST /mod-files/{file_id}/versions` (createModFileVersion) — same
+        # body, response moved from data.id to data.version.id.
         data = self._api(
-            "POST", f"/mod-file-update-groups/{group_id}/versions",
+            "POST", f"/mod-files/{file_id}/versions",
             json={
                 "upload_id": upload_id,
                 "name": name,
@@ -245,4 +249,6 @@ class NexusModsUploader:
                 "show_requirements_pop_up": show_requirements_pop_up,
             },
         )["data"]
-        return str(data["id"])
+        # the new endpoint nests the id under "version"; keep a fallback for
+        # any account still on the old response shape
+        return str(data.get("version", {}).get("id", data.get("id", "")))

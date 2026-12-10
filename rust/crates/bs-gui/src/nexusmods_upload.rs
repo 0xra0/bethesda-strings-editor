@@ -306,17 +306,20 @@ impl NexusModsUploader {
 
     fn create_version(
         &self,
-        group_id: &str,
+        file_id: &str,
         upload_id: &str,
         name: &str,
         version: &str,
         description: &str,
         file_category: &str,
     ) -> Result<String, NexusUploadError> {
+        // Nexus removed `/mod-file-update-groups/{group_id}/versions` on
+        // 2026-09-09; the replacement is `/mod-files/{file_id}/versions` with
+        // the same body and the id nested under data.version
         let data = self
             .api(
                 "POST",
-                &format!("/mod-file-update-groups/{group_id}/versions"),
+                &format!("/mod-files/{file_id}/versions"),
                 Some(serde_json::json!({
                     "upload_id": upload_id,
                     "name": name,
@@ -333,10 +336,16 @@ impl NexusModsUploader {
             .cloned()
             .unwrap_or_default();
         Ok(data
-            .get("id")
+            .get("version")
+            .and_then(|v| v.get("id"))
             .and_then(Value::as_str)
             .map(str::to_string)
-            .or_else(|| data.get("id").and_then(Value::as_u64).map(|v| v.to_string()))
+            .or_else(|| {
+                data.get("id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .or_else(|| data.get("id").and_then(Value::as_u64).map(|v| v.to_string()))
+            })
             .unwrap_or_default())
     }
 }
