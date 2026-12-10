@@ -190,11 +190,7 @@ pub fn request_api_key(
     should_cancel: Option<&dyn Fn() -> bool>,
 ) -> Result<SsoResult, SsoError> {
     let sso_id = new_sso_id();
-    let stream = connect_tls().map_err(SsoError::Connection)?;
-    let mut ws = WebSocket {
-        stream,
-        buffer: Vec::new(),
-    };
+    let mut ws = WebSocket::connect().map_err(SsoError::Connection)?;
 
     let hello = serde_json::json!({
         "id": sso_id,
@@ -203,6 +199,9 @@ pub fn request_api_key(
     })
     .to_string();
     ws.send_text(&hello).map_err(SsoError::Connection)?;
+    if std::env::var_os("SSO_DEBUG").is_some() {
+        eprintln!("[sso] hello sent: {hello}");
+    }
 
     let deadline = Instant::now() + timeout;
     let mut token = connection_token.unwrap_or("").to_string();
@@ -217,6 +216,9 @@ pub fn request_api_key(
         let Some(message) = ws.recv_text(Duration::from_secs(2)) else {
             continue;
         };
+        if std::env::var_os("SSO_DEBUG").is_some() {
+            eprintln!("[sso] frame: {message}");
+        }
         let parsed: SsoMessage = match serde_json::from_str(&message) {
             Ok(p) => p,
             Err(_) => continue,
@@ -252,7 +254,7 @@ pub fn request_api_key(
     )))
 }
 
-fn connect_tls() -> Result<TlsStream, String> {
+fn connect_socket() -> Result<TlsStream, String> {
     use rustls::pki_types::ServerName;
 
     let tcp = TcpStream::connect((SSO_WS_HOST, 443))
@@ -263,7 +265,13 @@ fn connect_tls() -> Result<TlsStream, String> {
 
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = rustls::ClientConfig::builder()
+    // Name the provider explicitly: a bare `builder()` panics when no
+    // process-level CryptoProvider is installed, and other crates in the tree
+    // (ureq) pick their own — so we must not rely on a global default here.
+    let provider = rustls::crypto::ring::default_provider();
+    let config = rustls::ClientConfig::builder_with_provider(provider.into())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("SSO TLS config: {e}"))?
         .with_root_certificates(roots)
         .with_no_client_auth();
     let server_name = ServerName::try_from(SSO_WS_HOST.to_string())
@@ -280,6 +288,83 @@ type TlsStream = rustls::StreamOwned<rustls::ClientConnection, TcpStream>;
 struct WebSocket {
     stream: TlsStream,
     buffer: Vec<u8>,
+}
+
+impl WebSocket {
+    /// TLS connect + RFC-6455 HTTP upgrade handshake — without the upgrade the
+    /// server silently ignores everything (the first bug this live run found:
+    /// the port sent frames straight onto a plain TLS stream and the SSO
+    /// server never answered).
+    fn connect() -> Result<Self, String> {
+        let mut stream = connect_socket()?;
+        // Sec-WebSocket-Key: 16 random bytes, base64 (Python: os.urandom(16))
+        use rand::RngCore;
+        let mut key_bytes = [0u8; 16];
+        rand::thread_rng().fill_bytes(&mut key_bytes);
+        let key = base64_encode(&key_bytes);
+        let request = format!(
+            "GET / HTTP/1.1\r\nHost: {SSO_WS_HOST}\r\nUpgrade: websocket\r\n\
+             Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n\
+             Sec-WebSocket-Version: 13\r\n\r\n"
+        );
+        stream
+            .write_all(request.as_bytes())
+            .map_err(|e| format!("SSO handshake write: {e}"))?;
+        // read until \r\n\r\n, keeping any frame bytes that follow the header
+        let mut resp = Vec::new();
+        let mut chunk = [0u8; 4096];
+        loop {
+            let n = stream
+                .read(&mut chunk)
+                .map_err(|e| format!("SSO handshake read: {e}"))?;
+            if n == 0 {
+                return Err("SSO server closed during handshake".into());
+            }
+            resp.extend_from_slice(&chunk[..n]);
+            if resp.len() > 65_536 {
+                return Err("SSO handshake response too large".into());
+            }
+            if let Some(pos) = find_subslice(&resp, b"\r\n\r\n") {
+                let status_line = String::from_utf8_lossy(&resp[..pos]);
+                if !status_line.contains(" 101 ") {
+                    return Err(format!("SSO handshake failed: {status_line}"));
+                }
+                let rest = resp[pos + 4..].to_vec();
+                return Ok(Self { stream, buffer: rest });
+            }
+        }
+    }
+}
+
+/// `haystack.find(needle)` for byte slices.
+fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+/// Minimal base64 (standard alphabet, padded) — enough for the handshake key.
+fn base64_encode(data: &[u8]) -> String {
+    const ALPHABET: &[u8] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
 }
 
 impl WebSocket {
