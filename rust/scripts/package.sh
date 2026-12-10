@@ -20,10 +20,12 @@ fi
 VERSION="${RELEASE_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}"
 NAME="bethesda-strings-editor-${TARGET}-${VERSION}"
 STAGE="target/package/${NAME}"
+# cargo build --release (no --target) puts the binary at target/release
 BIN="target/${TARGET}/release/bs-gui"
+[ -x "$BIN" ] || BIN="target/release/bs-gui"
 
 if [ ! -x "$BIN" ]; then
-    echo "binary missing: $BIN — run 'cargo build --release --target ${TARGET}' first" >&2
+    echo "binary missing: $BIN — run 'cargo build --release' first" >&2
     exit 1
 fi
 
