@@ -224,20 +224,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $makensis = Get-Command makensis.exe -ErrorAction SilentlyContinue |
-            Select-Object -ExpandProperty Source
-          if (-not $makensis) {
-            # the 2025 runner image no longer preinstalls NSIS
-            choco install nsis -y --no-progress
-            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
-          }
-          # VIProductVersion must be strictly X.X.X.X — a dry-run's
-          # "0.0.0-dryrun" is not, so pass a digits-only form separately
+          # windows-2022 preinstalls NSIS at the x86 path; a Get-Command +
+          # choco fallback hung for 30 minutes in a dry run — call it direct
           $digits = ($env:RELEASE_VERSION -replace '[^0-9.]', ' ') -split '\s+' |
             Where-Object { $_ -match '^\d+$' } | Select-Object -First 4
           while ($digits.Count -lt 4) { $digits += '0' }
           $vinum = $digits -join '.'
-          & $makensis /DVERSION=$env:RELEASE_VERSION /DVINUM=$vinum /DBINDIR=..\..\target\release packaging\windows\installer.nsi
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$env:RELEASE_VERSION /DVINUM=$vinum /DBINDIR=..\..\target\release packaging\windows\installer.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist | Out-Null
           Move-Item "target\package\bethesda-strings-editor-$env:RELEASE_VERSION-setup.exe" "dist\bethesda-strings-editor-rust-windows-x64-setup.exe"
