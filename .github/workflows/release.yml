@@ -173,7 +173,7 @@ jobs:
             artifact: bethesda-strings-editor-rust-linux-x64.zip
           - os: windows-latest
             artifact: bethesda-strings-editor-rust-windows-x64.zip
-          - os: macos-14
+          - os: macos-latest
             artifact: bethesda-strings-editor-rust-macos-arm64.zip
 
     defaults:
@@ -203,7 +203,7 @@ jobs:
 
       # Linux + Windows: portable zip (binary + data/fonts + docs)
       - name: Package portable zip
-        if: runner.os != 'Macos'
+        if: runner.os != 'macOS'
         shell: bash
         run: |
           ./scripts/package.sh
@@ -222,7 +222,7 @@ jobs:
 
       # macOS: .app bundle (Info.plist declares the document types)
       - name: Package .app bundle
-        if: runner.os == 'Macos'
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           ./packaging/macos/make_app.sh
