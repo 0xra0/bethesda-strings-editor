@@ -218,22 +218,26 @@ jobs:
           produced=$(ls target/package/bethesda-strings-editor-*.zip | head -1)
           mv "$produced" "dist/${{ matrix.artifact }}"
 
-      # Windows: also build the per-user NSIS installer (NSIS ships preinstalled
-      # on the runners; cross-checks the mingw-free native build)
-      - name: Build NSIS installer
-        if: runner.os == 'Windows'
-        shell: pwsh
+      # The NSIS installer is built on Linux: makensis cross-compiles fine, and
+      # NSIS on the Windows runners hung twice (choco fallback, then direct) —
+      # while the Linux makensis flow is the one proven locally. The Windows
+      # exe comes from a mingw cross-build, not the MSVC leg above.
+      - name: Cross-build the Windows exe (mingw)
+        if: runner.os == 'Linux'
+        shell: bash
         run: |
-          # windows-2022 preinstalls NSIS at the x86 path; a Get-Command +
-          # choco fallback hung for 30 minutes in a dry run — call it direct
-          $digits = ($env:RELEASE_VERSION -replace '[^0-9.]', ' ') -split '\s+' |
-            Where-Object { $_ -match '^\d+$' } | Select-Object -First 4
-          while ($digits.Count -lt 4) { $digits += '0' }
-          $vinum = $digits -join '.'
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$env:RELEASE_VERSION /DVINUM=$vinum /DBINDIR=..\..\target\release packaging\windows\installer.nsi
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Move-Item "target\package\bethesda-strings-editor-$env:RELEASE_VERSION-setup.exe" "dist\bethesda-strings-editor-rust-windows-x64-setup.exe"
+          rustup target add x86_64-pc-windows-gnu
+          cargo build --release --target x86_64-pc-windows-gnu
+
+      - name: Build NSIS installer (native makensis, Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          version="$RELEASE_VERSION"
+          vinum="$(echo "$version" | tr -cd '0-9.' | awk -F. '{printf "%d.%d.%d.%d", $1+0,$2+0,$3+0,$4+0}')"
+          makensis -V2             -DVERSION="$version" -DVINUM="$vinum"             -DBINDIR="..\..\target\x86_64-pc-windows-gnu\release"             packaging/windows/installer.nsi
+          mkdir -p dist
+          mv "target/package/bethesda-strings-editor-$version-setup.exe"              "dist/bethesda-strings-editor-rust-windows-x64-setup.exe"
 
       # macOS: .app bundle (Info.plist declares the document types)
       - name: Package .app bundle
