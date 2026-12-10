@@ -155,6 +155,122 @@ jobs:
           path: ${{ matrix.artifact }}
           retention-days: 7
 
+
+  # ── Rust build ────────────────────────────────────────────────────────────────
+  # The egui port's packages: portable zips (scripts/package.sh), the NSIS
+  # installer, and the macOS .app bundle. Same version injection as the Python
+  # job (tag strips 'v', dry runs build 0.0.0-dryrun). Artifact names carry a
+  # `rust-` marker so they can never collide with the PyInstaller artifacts in
+  # the release job's merge-multiple download.
+  build-rust:
+    name: Build Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            artifact: bethesda-strings-editor-rust-linux-x64.zip
+          # windows-2022, not windows-latest: the 2025 image dropped the
+          # preinstalled NSIS and choco install hung 25 minutes
+          - os: windows-2022
+            artifact: bethesda-strings-editor-rust-windows-x64.zip
+          - os: macos-latest
+            artifact: bethesda-strings-editor-rust-macos-arm64.zip
+
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # rodio → alsa-sys needs ALSA headers to compile on Linux
+      - name: Install ALSA headers (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Inject version from git tag
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "RELEASE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_VERSION=0.0.0-dryrun" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        run: cargo build --release
+
+      # Linux + Windows: portable zip (binary + data/fonts + docs)
+      - name: Package portable zip
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          ./scripts/package.sh
+          mkdir -p dist
+          produced=$(ls target/package/bethesda-strings-editor-*.zip | head -1)
+          mv "$produced" "dist/${{ matrix.artifact }}"
+
+      # The NSIS installer is built on Linux: makensis cross-compiles fine, and
+      # NSIS on the Windows runners hung twice (choco fallback, then direct) —
+      # while the Linux makensis flow is the one proven locally. The Windows
+      # exe comes from a mingw cross-build, not the MSVC leg above.
+      - name: Cross-build the Windows exe (mingw)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # mingw-w64 provides gcc + dlltool for the windows-gnu cross-build;
+          # nsis provides makensis for the installer step below
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nsis
+          rustup target add x86_64-pc-windows-gnu
+          cargo build --release --target x86_64-pc-windows-gnu
+
+      - name: Build NSIS installer (native makensis, Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          version="$RELEASE_VERSION"
+          vinum="$(echo "$version" | tr -cd '0-9.' | awk -F. '{printf "%d.%d.%d.%d", $1+0,$2+0,$3+0,$4+0}')"
+          makensis -V2             -DVERSION="$version" -DVINUM="$vinum"             -DBINDIR="..\..\target\x86_64-pc-windows-gnu\release"             packaging/windows/installer.nsi
+          mkdir -p dist
+          mv "target/package/bethesda-strings-editor-$version-setup.exe"              "dist/bethesda-strings-editor-rust-windows-x64-setup.exe"
+
+      # macOS: .app bundle (Info.plist declares the document types)
+      - name: Package .app bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          ./packaging/macos/make_app.sh
+          mkdir -p dist
+          produced=$(ls target/package/bethesda-strings-editor-macos-*.zip | head -1)
+          mv "$produced" "dist/${{ matrix.artifact }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: rust/dist/${{ matrix.artifact }}
+          retention-days: 7
+          if-no-files-found: error
+
+      # the NSIS installer is built here (Linux) but is a Windows artifact
+      - name: Upload installer artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bethesda-strings-editor-rust-windows-x64-setup.exe
+          path: rust/dist/bethesda-strings-editor-rust-windows-x64-setup.exe
+          retention-days: 7
+          if-no-files-found: error
+
   # ── Release ───────────────────────────────────────────────────────────────────
   # Repository secrets used for signing:
   #   GPG_PRIVATE_KEY  — base64-encoded armored private key, required
@@ -164,7 +280,7 @@ jobs:
   #                      passphrase-less key keeps working unchanged.
   release:
     name: Create Release
-    needs: [changelog, build]
+    needs: [changelog, build, build-rust]
     runs-on: ubuntu-latest
     # Real releases come from a tag. A dry run also gets here — that is the whole
     # point, since it is the only way to exercise the publish step before it
@@ -185,6 +301,7 @@ jobs:
       - name: Generate SHA256SUMS
         run: |
           sha256sum *.zip > SHA256SUMS
+          if ls *.exe >/dev/null 2>&1; then sha256sum *.exe >> SHA256SUMS; fi
           echo "--- SHA256SUMS ---"
           cat SHA256SUMS
 
@@ -213,6 +330,7 @@ jobs:
         with:
           files: |
             *.zip
+            *.exe
             SHA256SUMS
             SHA256SUMS.asc
           body_path: CHANGES.md
