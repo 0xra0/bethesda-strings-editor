@@ -1,9 +1,23 @@
 # Bethesda Strings Editor
 
-AI-assisted localization tool for Bethesda game files (Starfield). Translates `.strings`, `.dlstrings`, `.ilstrings`, BA2 archives, ESP/ESM plugin files, and Starfield interface TXT files between all 12 supported languages using a locally-running Ollama model, the Claude API, or your **Claude Code subscription** (via the bundled `claude` CLI — no per-token API cost), with a full quality-checking and review workflow.
+AI-assisted localization tool for Bethesda game files (Starfield). Translates `.strings`, `.dlstrings`, `.ilstrings`, BA2 archives, ESP/ESM plugin files, and Starfield interface TXT files between all 12 supported languages with a full quality-checking and review workflow.
+
+The repo ships **two editions**:
+
+| | **Rust edition** (new in v0.3.0) | **Python edition** (the original) |
+|---|---|---|
+| GUI | **egui + wgpu** (eframe) | PySide6 / Qt6 |
+| Local AI | **Strata** (OpenAI-compatible local server) | Ollama |
+| Cloud AI | Claude API / Claude Code CLI | Claude API / Claude Code CLI |
+| Packaging | deb · NSIS installer · `.app` · portable zip | PyInstaller zips |
+| Tests | 593 (`cargo test`) | 1,007 (`pytest`) |
+
+Every feature of the Python edition has a Rust counterpart — the parser layer is a byte-for-byte behavioural port, and the release CI builds both. **[rust/README.md](rust/README.md)** documents the Rust edition in full (architecture, backend wiring, packaging, the live-validation campaign that drove it).
 
 ![NexusMods Header](resources/nexusmods_header.png)
 
+[![Rust](https://img.shields.io/badge/Rust-edition-DEA584?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![egui](https://img.shields.io/badge/UI-egui%20%2F%20wgpu-EC5A29?style=for-the-badge)](https://github.com/emilk/egui)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![PySide6](https://img.shields.io/badge/UI-PySide6%20%2F%20Qt6-41CD52?style=for-the-badge&logo=qt&logoColor=white)](https://doc.qt.io/qtforpython)
 [![Ollama](https://img.shields.io/badge/AI-Ollama-0D0D0D?style=for-the-badge&logo=ollama&logoColor=white)](https://ollama.com)
@@ -13,7 +27,15 @@ AI-assisted localization tool for Bethesda game files (Starfield). Translates `.
 
 ---
 
-## Ollama models
+## Backends
+
+**Rust edition:** the local backend is **Strata** — an OpenAI-compatible
+inference server (`/v1/chat/completions`) you run yourself (default
+`http://127.0.0.1:8087`, configurable in Settings). `claude-*` model names
+route to the **Claude API** or the **Claude Code CLI** instead. Everything
+below about Ollama models applies to the **Python edition**.
+
+## Ollama models (Python edition)
 
 | Model | Purpose | Hub |
 |-------|---------|-----|
@@ -178,8 +200,9 @@ Not listed here? A target language is an entry in a handful of tables, not a rew
 
 ## Requirements
 
-- Python 3.10+
-- One AI backend: [Ollama](https://ollama.com) running locally, **or** a Claude API key, **or** the [Claude Code](https://claude.com/claude-code) CLI logged in to your Pro/Max subscription (no API cost)
+**Rust edition** — a prebuilt binary from the [releases page](https://github.com/0xra0/bethesda-strings-editor/releases) (portable zip, Windows installer, or `.deb`), plus one AI backend: a running **Strata** server, a Claude API key, or the [Claude Code](https://claude.com/claude-code) CLI. Native Starfield voice playback needs `vgmstream-cli` on PATH. Build from source with `cargo build --release` in `rust/` (Linux cross-builds the Windows installer with `mingw-w64` + `nsis`; the macOS bundle is `rust/packaging/macos/make_app.sh`).
+
+**Python edition** — Python 3.10+, and one AI backend: [Ollama](https://ollama.com) running locally, **or** a Claude API key, **or** the Claude Code CLI (no API cost).
 - Audio playback is auto-detected per platform: Linux uses `paplay`, `ffplay`, or `aplay`; macOS uses `afplay` (or `ffplay`); Windows uses `ffplay` or the built-in PowerShell WAV player
 - Native Starfield voice playback requires `vgmstream-cli` on PATH (decodes Wwise `.wem` clips)
 
@@ -200,6 +223,10 @@ Developed and tested on Python 3.10 with the versions above; the test suite runs
 ---
 
 ## Running
+
+**Rust edition** — launch the binary (or `cargo run --release` from `rust/`); register file associations with `bs-gui --register-file-types`. See [rust/README.md](rust/README.md) for the full build/test/packaging instructions.
+
+**Python edition:**
 
 ```bash
 python main.py
@@ -375,10 +402,13 @@ Everything there is an entry in an existing table rather than a modified line, w
 ## Tests
 
 ```bash
-python -m pytest tests/
+python -m pytest tests/        # Python edition
+cd rust && cargo test          # Rust edition
 ```
 
-1,007 tests across 51 files, all pure Python — no Qt event loop, no network, no game install. Binary formats are exercised with hand-built record and tag bytes and the AI backends with fake clients; the one end-to-end voice-decode test self-skips when Starfield and `vgmstream-cli` aren't present.
+The **Rust edition** carries 593 tests across both crates (`cargo test`, `cargo clippy --all-targets` silent): the ports pin the same contracts as the Python suite — occurrence alignment, VMAD byte splicing, triplet separation, font metrics against the committed Starfield faces, widget variant pairing, official-TM alignment, prompt register rules, term-protector tokens, quality codes, Korean particle arithmetic, speaker-map layers, and a mock-server end-to-end batch test that proves no placeholder token leaks into a Cyrillic translation.
+
+The **Python edition**: 1,007 tests across 51 files, all pure Python — no Qt event loop, no network, no game install. Binary formats are exercised with hand-built record and tag bytes and the AI backends with fake clients; the one end-to-end voice-decode test self-skips when Starfield and `vgmstream-cli` aren't present.
 
 ---
 

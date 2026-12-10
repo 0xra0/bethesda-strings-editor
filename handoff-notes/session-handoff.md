@@ -78,7 +78,32 @@
   `Stroke::new(1.0_f32, …)`, `Frame::corner_radius` (not `rounding`),
   `ColorImage::from_rgba_unmultiplied`, `ctx.load_texture`.
 
-## Remaining (as of the CI dry-run session)
+## Release v0.3.0 — DONE (shipped 2026-12-10)
+
+- Real tag `v0.3.0` on main: all 6 build legs green (macOS leg needed the
+  usual `rerun --failed` flake recovery), GitHub release PUBLISHED (not draft)
+  with 8 assets incl. the four Rust artifacts + signed SHA256SUMS:
+  https://github.com/0xra0/bethesda-strings-editor/releases/tag/v0.3.0
+- NexusMods upload initially failed: `POST /mod-file-update-groups/{id}/versions`
+  → 404 — **Nexus removed that endpoint on 2026-09-09** (createUpdateGroupVersion).
+  Replacement: `POST /mod-files/{file_id}/versions` (createModFileVersion),
+  same body, response `data.id` → `data.version.id`. The mod page's "API File
+  ID" (7468052 Linux / 7468058 Windows) is the id the new endpoint wants —
+  the old group-id variables already held exactly those numbers.
+- Fixed in BOTH uploaders (gui/nexusmods_uploader.py + rust
+  nexusmods_upload.rs, commit 8dc04c1) — future tag CI uploads work again.
+- Since a tag's CI job checks out the tag's OLD code, the v0.3.0 upload was
+  completed manually from the dev box: `scripts/nexusmods_upload.py` with the
+  SSO key + RELEASE_VERSION=0.3.0 → both six-step uploads passed, versions
+  17983028144170 (Linux) / 17983028144171 (Windows) confirmed live via
+  `GET /v3/mod-files/{id}/versions`.
+- Two follow-ups for the mod owner (dashboard):
+  1. the FAILED CI run left two orphaned unattached 0.3.0 uploads — delete
+     the strays in the file dashboard;
+  2. the new versions have `is_primary: false` — set the headline/main
+     version manually (upload APIs never touch the mod's main version).
+
+## Remaining
 
 - **GitHub Actions dry-run: DONE** — run 48644157277 completed successfully;
   the draft release `dry-run-48644157277` carries all four Rust artifacts
