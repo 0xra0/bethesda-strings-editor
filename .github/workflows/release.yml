@@ -171,7 +171,9 @@ jobs:
         include:
           - os: ubuntu-22.04
             artifact: bethesda-strings-editor-rust-linux-x64.zip
-          - os: windows-latest
+          # windows-2022, not windows-latest: the 2025 image dropped the
+          # preinstalled NSIS and choco install hung 25 minutes
+          - os: windows-2022
             artifact: bethesda-strings-editor-rust-windows-x64.zip
           - os: macos-latest
             artifact: bethesda-strings-editor-rust-macos-arm64.zip
