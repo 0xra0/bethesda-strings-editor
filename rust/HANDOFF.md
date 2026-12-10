@@ -389,11 +389,18 @@ window while it loads.
   UserChoice-guard reasoning as the desktop integration module).
 - `packaging/macos/make_app.sh` — `.app` bundle, Info.plist declares the five
   document types; `codesign` only on macOS.
-- Release CI wired: the `build-rust` matrix in the root `release.yml` runs the
-  same scripts on ubuntu/windows/macos and the artifacts land in the existing
-  GPG-signed release (SHA256SUMS covers the `.exe` too). Both packaging scripts
-  take a `RELEASE_VERSION` override so the git tag drives the version, and
-  `package.sh` falls back to `python -m zipfile` where `zip` is absent.
+- Release CI wired **and rehearsed for real**: a `workflow_dispatch` dry run on
+  the `rust-port` branch completed end to end — the draft release carries all
+  three Rust zips, the NSIS setup.exe, and the GPG-signed SHA256SUMS (checksums
+  re-verified against the published files after download).
+  Hard-won CI facts baked into the workflow: runners need `libasound2-dev`
+  (rodio) and `mingw-w64` + `nsis` (cross-build/installer) on Linux; the
+  Windows runners' `zip` on PATH is a broken shim (python zipfile packs
+  instead); `runner.os` is `'macOS'` not `'Macos'`; NSIS **hangs** on Windows
+  runners, so the installer is built by native `makensis` on Linux against a
+  mingw cross-compiled exe; `VIProductVersion` needs a digits-only X.X.X.X
+  (`VINUM`, separate from the display version); `upload-artifact` rejects `..`
+  paths; the macOS matrix leg randomly cancels at 0 steps — re-run --failed.
 - Test-target-only warnings are gone; `cargo clippy --workspace --all-targets`
   is silent.
 
