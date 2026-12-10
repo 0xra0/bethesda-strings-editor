@@ -261,6 +261,16 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # the NSIS installer is built here (Linux) but is a Windows artifact
+      - name: Upload installer artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bethesda-strings-editor-rust-windows-x64-setup.exe
+          path: rust/dist/bethesda-strings-editor-rust-windows-x64-setup.exe
+          retention-days: 7
+          if-no-files-found: error
+
   # ── Release ───────────────────────────────────────────────────────────────────
   # Repository secrets used for signing:
   #   GPG_PRIVATE_KEY  — base64-encoded armored private key, required
@@ -290,7 +300,8 @@ jobs:
 
       - name: Generate SHA256SUMS
         run: |
-          sha256sum *.zip *.exe > SHA256SUMS
+          sha256sum *.zip > SHA256SUMS
+          if ls *.exe >/dev/null 2>&1; then sha256sum *.exe >> SHA256SUMS; fi
           echo "--- SHA256SUMS ---"
           cat SHA256SUMS
 
