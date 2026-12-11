@@ -1,8 +1,8 @@
 //! Tests for the NexusMods client's response shaping (no network).
 
 use bs_gui::nexusmods::{
-    build_graphql_search, mod_page_url, parse_graphql_search, parse_iso_timestamp,
-    parse_mod_files, parse_search_response, NexusClient, NexusModFile,
+    build_graphql_search, mod_page_url, parse_graphql_search, parse_iso_timestamp, parse_mod_files,
+    parse_search_response, NexusClient, NexusModFile,
 };
 
 fn file(name: &str, file_name: &str) -> NexusModFile {
@@ -199,7 +199,11 @@ fn sso_url_carries_id_and_slug() {
 fn sso_slug_env_override_and_default() {
     use bs_gui::nexusmods_sso::{application_slug, DEFAULT_SLUG};
     std::env::remove_var("NEXUSMODS_SSO_SLUG");
-    assert_eq!(application_slug(), DEFAULT_SLUG, "the registered slug is the default");
+    assert_eq!(
+        application_slug(),
+        DEFAULT_SLUG,
+        "the registered slug is the default"
+    );
     std::env::set_var("NEXUSMODS_SSO_SLUG", " custom-slug ");
     assert_eq!(application_slug(), "custom-slug", "env override is trimmed");
     std::env::remove_var("NEXUSMODS_SSO_SLUG");
@@ -211,7 +215,13 @@ fn sso_id_is_a_uuid_v4() {
     let id = new_sso_id();
     let parts: Vec<&str> = id.split('-').collect();
     assert_eq!(parts.len(), 5);
-    assert_eq!(parts.iter().map(|p| p.len()).collect::<Vec<_>>(), vec![8, 4, 4, 4, 12]);
+    assert_eq!(
+        parts.iter().map(|p| p.len()).collect::<Vec<_>>(),
+        vec![8, 4, 4, 4, 12]
+    );
     assert!(parts[2].starts_with('4'), "version nibble: {id}");
-    assert!(matches!(parts[3].chars().next(), Some('8' | '9' | 'a' | 'b')), "variant nibble: {id}");
+    assert!(
+        matches!(parts[3].chars().next(), Some('8' | '9' | 'a' | 'b')),
+        "variant nibble: {id}"
+    );
 }

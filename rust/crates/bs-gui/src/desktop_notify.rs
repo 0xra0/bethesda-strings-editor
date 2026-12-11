@@ -16,15 +16,7 @@ pub fn send_notification(title: &str, body: &str, timeout_ms: u32) {
 }
 
 fn try_notify_send(title: &str, body: &str, timeout_ms: u32) -> bool {
-    run(
-        "notify-send",
-        &[
-            "-t",
-            &timeout_ms.to_string(),
-            title,
-            body,
-        ],
-    )
+    run("notify-send", &["-t", &timeout_ms.to_string(), title, body])
 }
 
 fn try_dbus_send(title: &str, body: &str, timeout_ms: u32) -> bool {

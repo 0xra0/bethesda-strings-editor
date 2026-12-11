@@ -49,11 +49,7 @@ impl SettingsState {
 }
 
 /// Render the settings window. Returns true when the user pressed Save.
-pub fn draw(
-    ctx: &egui::Context,
-    state: &mut SettingsState,
-    settings: &mut AppSettings,
-) -> bool {
+pub fn draw(ctx: &egui::Context, state: &mut SettingsState, settings: &mut AppSettings) -> bool {
     if !state.open {
         return false;
     }
@@ -96,9 +92,12 @@ pub fn draw(
                 }
                 ui.separator();
                 ui.label(
-                    egui::RichText::new(format!("config: {}", crate::settings::config_dir().display()))
-                        .small()
-                        .weak(),
+                    egui::RichText::new(format!(
+                        "config: {}",
+                        crate::settings::config_dir().display()
+                    ))
+                    .small()
+                    .weak(),
                 );
             });
         });
@@ -182,17 +181,24 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.label("In-flight requests:");
-            ui.add(egui::Slider::new(&mut settings.strata_workers, 1..=16)).on_hover_text(
-                "Strata runs one sequence at a time; extra requests only prime its queue.",
-            );
+            ui.add(egui::Slider::new(&mut settings.strata_workers, 1..=16))
+                .on_hover_text(
+                    "Strata runs one sequence at a time; extra requests only prime its queue.",
+                );
         });
         ui.horizontal(|ui| {
             ui.label("Answer budget (max_tokens):");
-            ui.add(egui::Slider::new(&mut settings.strata_max_tokens, 128..=8192));
+            ui.add(egui::Slider::new(
+                &mut settings.strata_max_tokens,
+                128..=8192,
+            ));
         });
         ui.horizontal(|ui| {
             ui.label("Temperature:");
-            ui.add(egui::Slider::new(&mut settings.strata_temperature, 0.0..=1.5));
+            ui.add(egui::Slider::new(
+                &mut settings.strata_temperature,
+                0.0..=1.5,
+            ));
         });
         ui.horizontal(|ui| {
             ui.label("Request timeout:");
@@ -309,7 +315,9 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
             settings.mcp_servers.remove(i);
         }
         if ui.button("+ Add server").clicked() {
-            settings.mcp_servers.push(crate::claude::McpServer::default());
+            settings
+                .mcp_servers
+                .push(crate::claude::McpServer::default());
         }
     });
 
@@ -339,9 +347,11 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
     ui.horizontal(|ui| {
         ui.label("Source:");
         egui::ComboBox::from_id_salt("src_lang")
-            .selected_text(crate::settings::language_code_to_name(&settings.default_source_lang)
-                .unwrap_or(&settings.default_source_lang)
-                .to_string())
+            .selected_text(
+                crate::settings::language_code_to_name(&settings.default_source_lang)
+                    .unwrap_or(&settings.default_source_lang)
+                    .to_string(),
+            )
             .show_ui(ui, |ui| {
                 for (name, code) in SUPPORTED_LANGUAGES {
                     if ui
@@ -356,9 +366,11 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
     ui.horizontal(|ui| {
         ui.label("Target:");
         egui::ComboBox::from_id_salt("tgt_lang")
-            .selected_text(crate::settings::language_code_to_name(&settings.default_target_lang)
-                .unwrap_or(&settings.default_target_lang)
-                .to_string())
+            .selected_text(
+                crate::settings::language_code_to_name(&settings.default_target_lang)
+                    .unwrap_or(&settings.default_target_lang)
+                    .to_string(),
+            )
             .show_ui(ui, |ui| {
                 for (name, code) in SUPPORTED_LANGUAGES {
                     if ui
@@ -377,12 +389,7 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
         egui::ComboBox::from_id_salt("tgt_enc")
             .selected_text(settings.target_encoding.clone())
             .show_ui(ui, |ui| {
-                for enc in [
-                    "windows-1251",
-                    "windows-1250",
-                    "windows-1252",
-                    "utf-8",
-                ] {
+                for enc in ["windows-1251", "windows-1250", "windows-1252", "utf-8"] {
                     if ui
                         .selectable_label(settings.target_encoding == enc, enc)
                         .clicked()
@@ -411,10 +418,7 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
             ("Female", "female"),
             ("Neutral", "neutral"),
         ] {
-            if ui
-                .radio(settings.player_gender == value, label)
-                .clicked()
-            {
+            if ui.radio(settings.player_gender == value, label).clicked() {
                 settings.player_gender = value.to_string();
                 prompts::set_player_gender(value);
             }
@@ -453,12 +457,7 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(spec.label).strong());
             if spec.multi {
-                let mut selected = state
-                    .dials
-                    .multi
-                    .get(spec.key)
-                    .cloned()
-                    .unwrap_or_default();
+                let mut selected = state.dials.multi.get(spec.key).cloned().unwrap_or_default();
                 for (key, label, _) in spec.options {
                     let mut on = selected.iter().any(|s| s == key);
                     if ui.checkbox(&mut on, *label).changed() {
@@ -469,7 +468,10 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
                         if selected.is_empty() {
                             state.dials.multi.remove(spec.key);
                         } else {
-                            state.dials.multi.insert(spec.key.to_string(), selected.clone());
+                            state
+                                .dials
+                                .multi
+                                .insert(spec.key.to_string(), selected.clone());
                         }
                     }
                 }
@@ -485,7 +487,10 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
                         if *key == spec.default {
                             state.dials.single.remove(spec.key);
                         } else {
-                            state.dials.single.insert(spec.key.to_string(), (*key).to_string());
+                            state
+                                .dials
+                                .single
+                                .insert(spec.key.to_string(), (*key).to_string());
                         }
                     }
                 }
@@ -505,8 +510,11 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
         .small(),
     );
     if state.style_override_edit.is_empty() {
-        state.style_override_edit =
-            state.style_overrides.get(&target).cloned().unwrap_or_default();
+        state.style_override_edit = state
+            .style_overrides
+            .get(&target)
+            .cloned()
+            .unwrap_or_default();
     }
     ui.add(
         egui::TextEdit::multiline(&mut state.style_override_edit)
@@ -578,7 +586,13 @@ fn draw_nexus(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setting
                 let _ = settings.save_settings();
                 state.sso_status = Some("Signed out.".to_string());
             }
-        } else if ui.add_enabled(!state.sso_request, egui::Button::new("Sign in with browser…")).clicked() {
+        } else if ui
+            .add_enabled(
+                !state.sso_request,
+                egui::Button::new("Sign in with browser…"),
+            )
+            .clicked()
+        {
             state.sso_request = true;
             state.sso_status = Some("Connecting to sso.nexusmods.com…".into());
         }

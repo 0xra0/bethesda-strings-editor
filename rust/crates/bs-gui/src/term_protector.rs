@@ -3,8 +3,8 @@
 //! `[[TK_{md5[:6]}_{n}]]` tokens, mangled-token repair and template-anchored
 //! restoration.
 
-use md5::{Digest, Md5};
 use fancy_regex::Regex;
+use md5::{Digest, Md5};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Mutex;
@@ -74,8 +74,14 @@ const STRUCTURAL_PATTERNS: &[(&str, &str)] = &[
         "unit_abbrev",
     ),
     (r"/([A-Za-zА-Яа-яЄєІіЇїҐґ])\b", "slash_unit"),
-    (r"\b(?=[A-Za-z]*\d)[A-Z][a-z]?(?:\d*[A-Z][a-z]?)*\d*\b", "chemical_formula"),
-    (r#"\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9*]*)+(?=\s|$|"|<|\[)"#, "asset_id"),
+    (
+        r"\b(?=[A-Za-z]*\d)[A-Z][a-z]?(?:\d*[A-Z][a-z]?)*\d*\b",
+        "chemical_formula",
+    ),
+    (
+        r#"\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9*]*)+(?=\s|$|"|<|\[)"#,
+        "asset_id",
+    ),
     // Deliberately-obfuscated in-game codes / encrypted-note text: a run of
     // ASCII alphanumerics + code symbols holding at least one letter AND at
     // least one *qualifying* char (a digit or a strong symbol $ # @). Weak
@@ -205,22 +211,21 @@ fn never_protect() -> &'static HashSet<&'static str> {
     SET.get_or_init(|| {
         [
             "a", "an", "the", "and", "or", "but", "not", "no", "so", "yet", "for", "of", "in",
-            "on", "at", "to", "by", "from", "with", "about", "i", "me", "my", "you", "your",
-            "he", "him", "his", "she", "her", "it", "its", "we", "us", "our", "they", "them",
-            "their", "is", "am", "are", "was", "were", "be", "been", "being", "have", "has",
-            "had", "do", "does", "did", "will", "would", "shall", "should", "may", "might",
-            "must", "can", "could", "this", "that", "these", "those", "what", "which", "who",
-            "whom", "if", "then", "than", "too", "very", "just", "also", "even", "only",
-            "still", "already", "always", "never", "often", "now", "here", "there", "when",
-            "where", "why", "how", "all", "each", "every", "both", "few", "more", "most",
-            "other", "some", "such", "any", "same", "well", "back", "again", "up", "down",
-            "out", "off", "over", "under", "into", "through", "new", "old", "big", "small",
-            "good", "bad", "right", "left", "first", "last", "next", "final", "main", "key",
-            "one", "two", "get", "got", "go", "went", "come", "came", "make", "made", "take",
-            "took", "give", "gave", "know", "knew", "think", "thought", "say", "said", "see",
-            "saw", "look", "looked", "want", "wanted", "use", "used", "try", "tried", "find",
-            "found", "tell", "told", "ask", "asked", "work", "worked", "call", "called",
-            "need", "needed", "like", "help",
+            "on", "at", "to", "by", "from", "with", "about", "i", "me", "my", "you", "your", "he",
+            "him", "his", "she", "her", "it", "its", "we", "us", "our", "they", "them", "their",
+            "is", "am", "are", "was", "were", "be", "been", "being", "have", "has", "had", "do",
+            "does", "did", "will", "would", "shall", "should", "may", "might", "must", "can",
+            "could", "this", "that", "these", "those", "what", "which", "who", "whom", "if",
+            "then", "than", "too", "very", "just", "also", "even", "only", "still", "already",
+            "always", "never", "often", "now", "here", "there", "when", "where", "why", "how",
+            "all", "each", "every", "both", "few", "more", "most", "other", "some", "such", "any",
+            "same", "well", "back", "again", "up", "down", "out", "off", "over", "under", "into",
+            "through", "new", "old", "big", "small", "good", "bad", "right", "left", "first",
+            "last", "next", "final", "main", "key", "one", "two", "get", "got", "go", "went",
+            "come", "came", "make", "made", "take", "took", "give", "gave", "know", "knew",
+            "think", "thought", "say", "said", "see", "saw", "look", "looked", "want", "wanted",
+            "use", "used", "try", "tried", "find", "found", "tell", "told", "ask", "asked", "work",
+            "worked", "call", "called", "need", "needed", "like", "help",
         ]
         .into_iter()
         .collect()
@@ -354,7 +359,9 @@ impl TermProtector {
 
     /// Load a user terms file: `Term,Category` per line; `#` comments.
     pub fn load_custom_terms(&mut self, file_path: &Path) -> usize {
-        let Ok(text) = std::fs::read_to_string(file_path) else { return 0 };
+        let Ok(text) = std::fs::read_to_string(file_path) else {
+            return 0;
+        };
         let mut count = 0usize;
         for line in text.lines() {
             let line = line.trim();
@@ -371,7 +378,9 @@ impl TermProtector {
 
     /// Load a plain game-terms file (one term per line, case-insensitive).
     pub fn load_game_terms(&mut self, file_path: &Path) -> usize {
-        let Ok(text) = std::fs::read_to_string(file_path) else { return 0 };
+        let Ok(text) = std::fs::read_to_string(file_path) else {
+            return 0;
+        };
         let mut count = 0usize;
         for line in text.lines() {
             let term = line.trim();
@@ -562,8 +571,7 @@ impl TermProtector {
         let mut result = text.to_string();
         let mut token_map: HashMap<String, String> = HashMap::new();
         for m in resolved.iter().rev() {
-            result =
-                format!("{}{}{}", &result[..m.start], m.token, &result[m.end..]);
+            result = format!("{}{}{}", &result[..m.start], m.token, &result[m.end..]);
             token_map.insert(m.token.clone(), m.original_text.clone());
         }
 
@@ -600,9 +608,7 @@ impl TermProtector {
         let translated_markers = collect_markers(&normalized, &marker_re);
 
         // If the model dropped ALL tokens, skip the template approach entirely.
-        let token_markers_found = translated_markers
-            .keys()
-            .any(|mk| !mk.starts_with('\n'));
+        let token_markers_found = translated_markers.keys().any(|mk| !mk.starts_with('\n'));
         if !all_token_ids.is_empty() && !token_markers_found {
             let replaced = iterative_replace(&normalized, &all_token_ids, token_map);
             return scrub_residual_tokens(&replaced, token_map);
@@ -730,8 +736,7 @@ impl TermProtector {
         }
 
         // Strip backticks wrapped around tokens.
-        let bt_dbl =
-            Regex::new(r"`(\[\[TK_[0-9a-fA-F]{6}_\d+\]\])`").unwrap();
+        let bt_dbl = Regex::new(r"`(\[\[TK_[0-9a-fA-F]{6}_\d+\]\])`").unwrap();
         t = bt_dbl.replace_all(&t, "$1").into_owned();
         let bt_sgl = Regex::new(r"`(\[TK:\d+\])`").unwrap();
         t = bt_sgl.replace_all(&t, "$1").into_owned();
@@ -742,9 +747,7 @@ impl TermProtector {
             .replace_all(&t, |caps: &fancy_regex::Captures| {
                 let raw = caps.get(1).unwrap().as_str();
                 let (strip_k, under_k) = norm_inner(raw);
-                let found = lookup
-                    .get(&strip_k)
-                    .or_else(|| lookup.get(&under_k));
+                let found = lookup.get(&strip_k).or_else(|| lookup.get(&under_k));
                 match found {
                     Some(f) => f.clone(),
                     None => {
@@ -756,7 +759,10 @@ impl TermProtector {
                                     hm.get(1).unwrap().as_str().to_lowercase(),
                                     hm.get(2).unwrap().as_str()
                                 );
-                                lookup.get(&key).cloned().unwrap_or_else(|| caps.get(0).unwrap().as_str().to_string())
+                                lookup
+                                    .get(&key)
+                                    .cloned()
+                                    .unwrap_or_else(|| caps.get(0).unwrap().as_str().to_string())
                             }
                             None => caps.get(0).unwrap().as_str().to_string(),
                         }
@@ -883,9 +889,9 @@ fn scrub_residual_tokens(text: &str, token_map: &HashMap<String, String>) -> Str
         let repair = if fragment.is_empty() {
             None
         } else {
-            let mut hits = inners.iter().filter(|(inner, _)| {
-                inner.to_ascii_lowercase().starts_with(&fragment_lower)
-            });
+            let mut hits = inners
+                .iter()
+                .filter(|(inner, _)| inner.to_ascii_lowercase().starts_with(&fragment_lower));
             match (hits.next(), hits.next()) {
                 // exactly one candidate: unambiguous repair
                 (Some((_, term)), None) => Some((*term).clone()),
@@ -990,10 +996,7 @@ fn merge_whitespace(original: &str, translated: &str) -> String {
     if original.is_empty() {
         return translated.to_string();
     }
-    let pre_ws: String = original
-        .chars()
-        .take_while(|c| c.is_whitespace())
-        .collect();
+    let pre_ws: String = original.chars().take_while(|c| c.is_whitespace()).collect();
     let post_ws: String = original
         .chars()
         .rev()
@@ -1023,6 +1026,9 @@ fn find_all(re_: &fancy_regex::Regex, text: &str) -> Vec<(usize, usize, String, 
 
 fn find_all_spans(re_: &fancy_regex::Regex, text: &str) -> Vec<(usize, usize, String)> {
     re_.find_iter(text)
-        .filter_map(|m| m.ok().map(|mm| (mm.start(), mm.end(), mm.as_str().to_string())))
+        .filter_map(|m| {
+            m.ok()
+                .map(|mm| (mm.start(), mm.end(), mm.as_str().to_string()))
+        })
         .collect()
 }

@@ -23,8 +23,14 @@ fn format_markers_are_system() {
 
 #[test]
 fn br_tags_are_terminal() {
-    assert_eq!(classify("Line one<br>Line two", "strings"), StringType::Terminal);
-    assert_eq!(classify("Line one<br/>Line two", "strings"), StringType::Terminal);
+    assert_eq!(
+        classify("Line one<br>Line two", "strings"),
+        StringType::Terminal
+    );
+    assert_eq!(
+        classify("Line one<br/>Line two", "strings"),
+        StringType::Terminal
+    );
 }
 
 #[test]

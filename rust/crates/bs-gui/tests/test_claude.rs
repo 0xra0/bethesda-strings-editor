@@ -71,7 +71,10 @@ fn flatten_messages_single_and_multi_turn() {
         ("assistant".to_string(), "reply".to_string()),
         ("user".to_string(), "second".to_string()),
     ];
-    assert_eq!(flatten_messages(&multi), "User: first\n\nAssistant: reply\n\nUser: second");
+    assert_eq!(
+        flatten_messages(&multi),
+        "User: first\n\nAssistant: reply\n\nUser: second"
+    );
 }
 
 #[test]
@@ -96,9 +99,7 @@ fn estimate_empty_batch() {
 
 #[test]
 fn estimate_models_prompt_caching() {
-    let requests: Vec<TranslationRequest> = (0..10)
-        .map(|i| req(&"word ".repeat(40 + i)))
-        .collect();
+    let requests: Vec<TranslationRequest> = (0..10).map(|i| req(&"word ".repeat(40 + i))).collect();
     let est = estimate_batch_cost("claude-haiku-4-5", &requests);
     let cache_write = est["cache_write_tokens"].as_i64().unwrap();
     let cache_read = est["cache_read_tokens"].as_i64().unwrap();
@@ -182,7 +183,10 @@ fn mcp_kwargs_pair_servers_with_toolsets() {
     assert_eq!(list.len(), 2);
     assert_eq!(list[0]["type"], "url");
     assert_eq!(list[0]["authorization_token"], "tok");
-    assert!(list[1].get("authorization_token").is_none(), "empty token is omitted");
+    assert!(
+        list[1].get("authorization_token").is_none(),
+        "empty token is omitted"
+    );
     let tools = kwargs["tools"].as_array().unwrap();
     assert_eq!(tools.len(), 2, "each server gets exactly one mcp_toolset");
     assert_eq!(tools[0]["type"], "mcp_toolset");
@@ -198,7 +202,10 @@ fn mcp_kwargs_skip_incomplete_rows_and_none_when_unconfigured() {
         url: String::new(),
         authorization_token: String::new(),
     }];
-    assert!(mcp_request_kwargs(&partial).is_none(), "missing URL would 400");
+    assert!(
+        mcp_request_kwargs(&partial).is_none(),
+        "missing URL would 400"
+    );
     assert!(mcp_request_kwargs(&[]).is_none());
 }
 

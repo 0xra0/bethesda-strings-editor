@@ -129,7 +129,15 @@ pub const BATCHIM_PAIRS: &[ParticlePair] = &[TOPIC, OBJECT];
 
 /// Every accepted both-form spelling, so an already-correct string is left alone.
 const BOTH_FORMS: &[&str] = &[
-    "은(는)", "이(가)", "을(를)", "와(과)", "(으)로", "는(은)", "가(이)", "를(을)", "과(와)",
+    "은(는)",
+    "이(가)",
+    "을(를)",
+    "와(과)",
+    "(으)로",
+    "는(은)",
+    "가(이)",
+    "를(을)",
+    "과(와)",
     "로(으로)",
 ];
 
@@ -398,7 +406,9 @@ pub fn check_batchim_particles(text: &str, word_list: Option<WordListFn>) -> Vec
         if is_word(&stem) != Some(true) {
             continue;
         }
-        let Some(last) = stem.chars().last() else { continue };
+        let Some(last) = stem.chars().last() else {
+            continue;
+        };
         let expected = pair.expected_after(last);
         if form == expected {
             continue;

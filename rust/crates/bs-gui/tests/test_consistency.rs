@@ -44,10 +44,7 @@ fn untranslated_rows_are_skipped() {
 #[test]
 fn long_sources_excluded() {
     let long = "word ".repeat(80);
-    let rows = vec![
-        row("1", &long, "а"),
-        row("2", &long, "б"),
-    ];
+    let rows = vec![row("1", &long, "а"), row("2", &long, "б")];
     assert!(find_inconsistencies(&rows, 300, 2, 500).is_empty());
     // With a generous cap it is found.
     assert_eq!(find_inconsistencies(&rows, 1000, 2, 500).len(), 1);

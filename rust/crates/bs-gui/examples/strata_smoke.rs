@@ -21,10 +21,10 @@ fn main() {
     let count: usize = args.next().and_then(|c| c.parse().ok()).unwrap_or(5);
     let path = PathBuf::from(path);
 
-    let url = std::env::var("STRATA_URL")
-        .unwrap_or_else(|_| bs_gui::strata::DEFAULT_URL.to_string());
-    let model = std::env::var("STRATA_MODEL")
-        .unwrap_or_else(|_| bs_gui::strata::DEFAULT_MODEL.to_string());
+    let url =
+        std::env::var("STRATA_URL").unwrap_or_else(|_| bs_gui::strata::DEFAULT_URL.to_string());
+    let model =
+        std::env::var("STRATA_MODEL").unwrap_or_else(|_| bs_gui::strata::DEFAULT_MODEL.to_string());
     // These files are `_ru`, so the meaningful live pair is ru → uk.
     let source_lang = std::env::var("SRC_LANG").unwrap_or_else(|_| "ru".into());
     let target_lang = std::env::var("TGT_LANG").unwrap_or_else(|_| "uk".into());
@@ -41,11 +41,10 @@ fn main() {
     println!();
 
     // ── load the real file ──
-    let file = bs_core::strings_file::BethesdaStringFile::load(&path)
-        .unwrap_or_else(|e| {
-            eprintln!("✗ cannot parse {}: {e}", path.display());
-            std::process::exit(1);
-        });
+    let file = bs_core::strings_file::BethesdaStringFile::load(&path).unwrap_or_else(|e| {
+        eprintln!("✗ cannot parse {}: {e}", path.display());
+        std::process::exit(1);
+    });
     // Use the file's *detected* encoding, exactly as the app does — a RU file
     // is not automatically CP1251 (these DeepL deliverables are UTF-8), and
     // reading UTF-8 as CP1251 produces mojibake that the model then translates.
@@ -178,7 +177,10 @@ fn main() {
         .collect();
 
     if !tagged.is_empty() {
-        println!("── batch pipeline (term protector + QC) on {} tagged string(s)", tagged.len());
+        println!(
+            "── batch pipeline (term protector + QC) on {} tagged string(s)",
+            tagged.len()
+        );
         let protector = std::sync::Arc::new(std::sync::Mutex::new(
             bs_gui::term_protector::TermProtector::default(),
         ));
@@ -189,6 +191,7 @@ fn main() {
                 index: i,
                 string_id: String::new(),
                 source: text.clone(),
+                character_addendum: String::new(),
             })
             .collect();
         let config = bs_gui::strata::StrataConfig {
@@ -256,11 +259,7 @@ fn main() {
     }
 
     println!();
-    println!(
-        "done: {} translated, {} failed",
-        pairs.len(),
-        failures
-    );
+    println!("done: {} translated, {} failed", pairs.len(), failures);
     if failures > 0 {
         std::process::exit(1);
     }

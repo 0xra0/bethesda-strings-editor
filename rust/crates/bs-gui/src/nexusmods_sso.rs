@@ -257,8 +257,7 @@ pub fn request_api_key(
 fn connect_socket() -> Result<TlsStream, String> {
     use rustls::pki_types::ServerName;
 
-    let tcp = TcpStream::connect((SSO_WS_HOST, 443))
-        .map_err(|e| format!("SSO connect: {e}"))?;
+    let tcp = TcpStream::connect((SSO_WS_HOST, 443)).map_err(|e| format!("SSO connect: {e}"))?;
     tcp.set_read_timeout(Some(Duration::from_millis(250)))
         .map_err(|e| e.to_string())?;
     tcp.set_nodelay(true).ok();
@@ -275,8 +274,8 @@ fn connect_socket() -> Result<TlsStream, String> {
         .map_err(|e| format!("SSO TLS config: {e}"))?
         .with_root_certificates(roots)
         .with_no_client_auth();
-    let server_name = ServerName::try_from(SSO_WS_HOST.to_string())
-        .map_err(|e| format!("SSO hostname: {e}"))?;
+    let server_name =
+        ServerName::try_from(SSO_WS_HOST.to_string()).map_err(|e| format!("SSO hostname: {e}"))?;
     let connection = rustls::ClientConnection::new(std::sync::Arc::new(config), server_name)
         .map_err(|e| format!("SSO TLS: {e}"))?;
     Ok(rustls::StreamOwned::new(connection, tcp))
@@ -331,7 +330,10 @@ impl WebSocket {
                     return Err(format!("SSO handshake failed: {status_line}"));
                 }
                 let rest = resp[pos + 4..].to_vec();
-                return Ok(Self { stream, buffer: rest });
+                return Ok(Self {
+                    stream,
+                    buffer: rest,
+                });
             }
         }
     }
@@ -344,8 +346,7 @@ fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 /// Minimal base64 (standard alphabet, padded) — enough for the handshake key.
 fn base64_encode(data: &[u8]) -> String {
-    const ALPHABET: &[u8] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in data.chunks(3) {
         let b0 = chunk[0] as u32;

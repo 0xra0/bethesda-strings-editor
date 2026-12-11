@@ -33,7 +33,10 @@ fn proper_nouns_are_skipped() {
 #[test]
 fn acronyms_are_skipped() {
     let words = candidate_words("The UC and FC and H3 arrived.", "");
-    assert!(!words.iter().any(|w| w == "UC" || w == "FC" || w == "H3"), "{words:?}");
+    assert!(
+        !words.iter().any(|w| w == "UC" || w == "FC" || w == "H3"),
+        "{words:?}"
+    );
     assert!(words.contains(&"arrived".to_string()), "{words:?}");
 }
 
@@ -55,7 +58,10 @@ fn lowercase_content_words_are_checked() {
 fn words_from_the_source_are_excluded() {
     let words = candidate_words("the starborn and the quikc fox", "starborn quikc");
     assert!(!words.contains(&"starborn".to_string()));
-    assert!(!words.contains(&"quikc".to_string()), "game terms survive verbatim");
+    assert!(
+        !words.contains(&"quikc".to_string()),
+        "game terms survive verbatim"
+    );
     assert!(words.contains(&"fox".to_string()));
 }
 

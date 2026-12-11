@@ -71,7 +71,13 @@ fn find_amd_device() -> Option<PathBuf> {
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .map(|n| n.starts_with("card") && n.chars().nth(4).map(|c| c.is_ascii_digit()).unwrap_or(false))
+                .map(|n| {
+                    n.starts_with("card")
+                        && n.chars()
+                            .nth(4)
+                            .map(|c| c.is_ascii_digit())
+                            .unwrap_or(false)
+                })
                 .unwrap_or(false)
         })
         .collect();
@@ -165,20 +171,40 @@ mod tests {
 
     #[test]
     fn label_and_severity_thresholds() {
-        let idle = GpuStats { utilization: 3, vram_used_mb: 1500, vram_total_mb: 16368, temperature: 41 };
+        let idle = GpuStats {
+            utilization: 3,
+            vram_used_mb: 1500,
+            vram_total_mb: 16368,
+            temperature: 41,
+        };
         assert!(idle.label().contains("GPU 3%"));
         assert!(idle.label().contains("1.5/16.0 GB"));
         assert!(idle.label().contains("41°C"));
         assert_eq!(idle.severity(), "green");
 
-        let busy = GpuStats { utilization: 95, vram_used_mb: 15300, vram_total_mb: 16368, temperature: 88 };
+        let busy = GpuStats {
+            utilization: 95,
+            vram_used_mb: 15300,
+            vram_total_mb: 16368,
+            temperature: 88,
+        };
         assert_eq!(busy.severity(), "red");
 
-        let warm = GpuStats { utilization: 60, vram_used_mb: 12000, vram_total_mb: 16368, temperature: 75 };
+        let warm = GpuStats {
+            utilization: 60,
+            vram_used_mb: 12000,
+            vram_total_mb: 16368,
+            temperature: 75,
+        };
         assert_eq!(warm.severity(), "yellow");
 
         // temperature unavailable is omitted, never "-1°C"
-        let no_temp = GpuStats { utilization: 0, vram_used_mb: 0, vram_total_mb: 16368, temperature: -1 };
+        let no_temp = GpuStats {
+            utilization: 0,
+            vram_used_mb: 0,
+            vram_total_mb: 16368,
+            temperature: -1,
+        };
         assert!(!no_temp.label().contains("°C"));
     }
 

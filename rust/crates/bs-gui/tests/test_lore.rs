@@ -1,8 +1,6 @@
 //! Tests for lore retrieval + prompt snippet formatting.
 
-use bs_gui::lore::{
-    extract_query_terms, strip_markup, LoreArticle, LoreDb, LoreRagManager,
-};
+use bs_gui::lore::{extract_query_terms, strip_markup, LoreArticle, LoreDb, LoreRagManager};
 
 fn article(title: &str, content: &str, source: &str) -> LoreArticle {
     LoreArticle {
@@ -24,7 +22,10 @@ fn db_with(entries: &[(&str, &str)]) -> LoreDb {
 #[test]
 fn markup_is_stripped() {
     assert_eq!(strip_markup("<b>Bold</b> text"), "Bold text");
-    assert_eq!(strip_markup("[[House Va'ruun|Va'ruun]] is a faction"), "Va'ruun is a faction");
+    assert_eq!(
+        strip_markup("[[House Va'ruun|Va'ruun]] is a faction"),
+        "Va'ruun is a faction"
+    );
     assert_eq!(strip_markup("== History ==\nLong ago"), "History Long ago");
     assert_eq!(strip_markup("a   b"), "a b");
 }
@@ -42,7 +43,11 @@ fn search_finds_the_article() {
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].title, "House Va'ruun");
     // The excerpt comes from the *content*, like FTS5's snippet().
-    assert!(hits[0].excerpt.contains("<b>"), "matched terms are bolded: {}", hits[0].excerpt);
+    assert!(
+        hits[0].excerpt.contains("<b>"),
+        "matched terms are bolded: {}",
+        hits[0].excerpt
+    );
 }
 
 #[test]
@@ -87,7 +92,11 @@ fn json_round_trip() {
     let path = dir.path().join("lore.json");
     {
         let mut db = LoreDb::new(Some(path.clone()));
-        db.upsert(article("Akila City", "Capital of the Freestar Collective.", "wiki"));
+        db.upsert(article(
+            "Akila City",
+            "Capital of the Freestar Collective.",
+            "wiki",
+        ));
         db.save().unwrap();
     }
     let reloaded = LoreDb::new(Some(path));
@@ -97,7 +106,8 @@ fn json_round_trip() {
 
 #[test]
 fn query_terms_prefer_proper_nouns() {
-    let q = extract_query_terms("<Alias=Player> arrived at Akila City with the Freestar Collective.");
+    let q =
+        extract_query_terms("<Alias=Player> arrived at Akila City with the Freestar Collective.");
     assert!(q.contains("Akila City"), "{q}");
     assert!(!q.contains("Alias"), "game tags must be stripped: {q}");
 }
@@ -119,33 +129,46 @@ fn query_terms_fallback_to_text_prefix() {
 #[test]
 fn snippet_formats_with_title_and_pipes() {
     let db = db_with(&[
-        ("House Va'ruun", "A religious faction devoted to the Great Serpent and its prophets."),
-        ("Akila City", "The capital of the Freestar Collective, on the planet Akila."),
+        (
+            "House Va'ruun",
+            "A religious faction devoted to the Great Serpent and its prophets.",
+        ),
+        (
+            "Akila City",
+            "The capital of the Freestar Collective, on the planet Akila.",
+        ),
     ]);
     let rag = LoreRagManager::new(db);
     let snippet = rag.get_snippet("The House Va'ruun and Akila City delegations met.");
     assert!(!snippet.is_empty());
     assert!(snippet.contains("[House Va'ruun]") || snippet.contains("[Akila City]"));
-    assert!(!snippet.contains("<b>"), "bold markers must be stripped: {snippet}");
+    assert!(
+        !snippet.contains("<b>"),
+        "bold markers must be stripped: {snippet}"
+    );
 }
 
 #[test]
 fn snippet_is_empty_when_nothing_matches() {
     let db = db_with(&[("Akila City", "Capital of the Freestar Collective.")]);
     let rag = LoreRagManager::new(db);
-    assert_eq!(rag.get_snippet("An unrelated sentence about nothing at all"), "");
+    assert_eq!(
+        rag.get_snippet("An unrelated sentence about nothing at all"),
+        ""
+    );
 }
 
 #[test]
 fn snippet_respects_the_character_budget() {
-    let db = db_with(&[(
-        "Long Article",
-        &format!("Nova {}.", "detail ".repeat(300)),
-    )]);
+    let db = db_with(&[("Long Article", &format!("Nova {}.", "detail ".repeat(300)))]);
     let mut rag = LoreRagManager::new(db);
     rag.max_snippet_chars = 120;
     let snippet = rag.get_snippet("Nova appears here");
-    assert!(snippet.chars().count() <= 130, "got {}", snippet.chars().count());
+    assert!(
+        snippet.chars().count() <= 130,
+        "got {}",
+        snippet.chars().count()
+    );
 }
 
 #[test]

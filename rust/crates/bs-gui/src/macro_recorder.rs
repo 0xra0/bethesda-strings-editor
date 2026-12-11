@@ -62,7 +62,12 @@ pub enum MacroStep {
 }
 
 impl MacroStep {
-    pub fn regex_replace(pattern: &str, replacement: &str, field: MacroField, ignore_case: bool) -> Self {
+    pub fn regex_replace(
+        pattern: &str,
+        replacement: &str,
+        field: MacroField,
+        ignore_case: bool,
+    ) -> Self {
         MacroStep::RegexReplace {
             pattern: pattern.to_string(),
             replacement: replacement.to_string(),

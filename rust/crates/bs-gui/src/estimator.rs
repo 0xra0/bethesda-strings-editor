@@ -16,21 +16,33 @@ pub const EN_UK_FALSE_FRIENDS: &[(&str, &str)] = &[
     ("fabric", "фабрика = factory (not fabric/cloth)"),
     ("magazine", "магазин = store (not a periodical)"),
     ("sympathetic", "симпатичний = attractive (not empathetic)"),
-    ("pathetic", "патетичний = theatrical/passionate (not pitiful)"),
+    (
+        "pathetic",
+        "патетичний = theatrical/passionate (not pitiful)",
+    ),
     ("baton", "батон = loaf of bread (not a stick)"),
     ("cabinet", "кабінет = office/study (not a cupboard)"),
     ("decade", "декада = 10-day period (not 10 years)"),
     ("eventual", "евентуальний = possible/contingent (not final)"),
     ("actual", "актуальний = current/relevant (not factual)"),
-    ("intelligent", "інтелігентний = cultured/educated (not smart)"),
+    (
+        "intelligent",
+        "інтелігентний = cultured/educated (not smart)",
+    ),
     ("argument", "аргумент = evidence/reasoning (not a quarrel)"),
     ("figure", "фігура = shape/form (not a number)"),
     ("pretend", "претендувати = to claim/aspire (not to fake)"),
     ("control", "контроль = oversight/checking (not to operate)"),
-    ("realize", "реалізувати = to implement/sell (not to become aware)"),
+    (
+        "realize",
+        "реалізувати = to implement/sell (not to become aware)",
+    ),
     ("novel", "новела = short story/novella (not a full novel)"),
     ("lecture", "лекція = university lecture; нотація = scolding"),
-    ("original", "оригінальний = unusual/eccentric (not the source copy)"),
+    (
+        "original",
+        "оригінальний = unusual/eccentric (not the source copy)",
+    ),
 ];
 
 /// Russian words whose Ukrainian cognates differ (RU→UK source analysis).
@@ -39,8 +51,14 @@ pub const RU_UK_FALSE_FRIENDS: &[(&str, &str)] = &[
     ("луна", "RU: moon → UK: echo"),
     ("уродливый", "RU: beautiful → UK: ugly (уродливий)"),
     ("черствый", "RU: stale (bread) → UK: callous/heartless"),
-    ("неловко", "RU: awkward → UK: inappropriate (незручно = uncomfortable)"),
-    ("позор", "RU: shame → UK: display/show (ганьба = shame in UK)"),
+    (
+        "неловко",
+        "RU: awkward → UK: inappropriate (незручно = uncomfortable)",
+    ),
+    (
+        "позор",
+        "RU: shame → UK: display/show (ганьба = shame in UK)",
+    ),
     ("живот", "RU: belly → archaic UK: life"),
 ];
 
@@ -340,7 +358,12 @@ impl PreTranslationEstimator {
                 severity: SEVERITY_WARNING.into(),
                 code: "FALSE_FRIENDS".into(),
                 message: "Contains potential false-friend terms".into(),
-                detail: ff_found.iter().take(4).cloned().collect::<Vec<_>>().join(", "),
+                detail: ff_found
+                    .iter()
+                    .take(4)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", "),
             })
         };
         add("false_friends", ff_penalty, ff_issue);
@@ -375,13 +398,18 @@ impl PreTranslationEstimator {
             ("length_chars".into(), text.chars().count() > 200),
             ("tag_density".into(), Self::tag_density_ratio(text) > 0.25),
             ("multi_printf".into(), printf_count >= 2),
-            ("false_friends".into(), !Self::check_false_friends(text, lang).1.is_empty()),
+            (
+                "false_friends".into(),
+                !Self::check_false_friends(text, lang).1.is_empty(),
+            ),
             (
                 "idioms".into(),
-                (lang == "english" || lang == "en")
-                    && idiom_re().is_match(text).unwrap_or(false),
+                (lang == "english" || lang == "en") && idiom_re().is_match(text).unwrap_or(false),
             ),
-            ("ambiguous_pronoun".into(), Self::has_pronoun_ambiguity(text, lang)),
+            (
+                "ambiguous_pronoun".into(),
+                Self::has_pronoun_ambiguity(text, lang),
+            ),
             (
                 "mixed_script".into(),
                 has_unusual_script(text)
@@ -551,7 +579,11 @@ impl PreTranslationEstimator {
             let mut chars = w.chars();
             chars
                 .next()
-                .map(|c| c.is_uppercase() && w.chars().count() > 2 && !w.chars().all(|c| !c.is_lowercase()))
+                .map(|c| {
+                    c.is_uppercase()
+                        && w.chars().count() > 2
+                        && !w.chars().all(|c| !c.is_lowercase())
+                })
                 .unwrap_or(false)
         });
         !has_anchor
@@ -637,16 +669,18 @@ impl PreTranslationEstimator {
             Some(QualityIssue {
                 severity: SEVERITY_INFO.into(),
                 code: "REPEATED_CHARS".into(),
-                message: format!(
-                    "Contains 5+ identical consecutive characters: \"{snippet}\""
-                ),
+                message: format!("Contains 5+ identical consecutive characters: \"{snippet}\""),
                 detail: String::new(),
             }),
         )
     }
 
     fn sentence_count(text: &str) -> usize {
-        sentence_re().find_iter(text).filter_map(Result::ok).count().max(1)
+        sentence_re()
+            .find_iter(text)
+            .filter_map(Result::ok)
+            .count()
+            .max(1)
     }
 
     fn check_multi_sentence(&self, text: &str) -> (f64, Option<QualityIssue>) {
@@ -689,7 +723,8 @@ impl PreTranslationEstimator {
             for (key, value) in weights {
                 if let Some(v) = value.as_f64() {
                     if self.weights.contains_key(key) {
-                        self.weights.insert(key.clone(), v.clamp(MIN_WEIGHT, MAX_WEIGHT));
+                        self.weights
+                            .insert(key.clone(), v.clamp(MIN_WEIGHT, MAX_WEIGHT));
                     }
                 }
             }

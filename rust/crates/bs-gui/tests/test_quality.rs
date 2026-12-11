@@ -58,10 +58,7 @@ fn encoding_error_flagged() {
 
 #[test]
 fn suspiciously_short_flagged() {
-    let r = check(
-        "This is a reasonably long English source string",
-        "Ку",
-    );
+    let r = check("This is a reasonably long English source string", "Ку");
     assert!(r.issues.iter().any(|i| i.code == "SUSPICIOUSLY_SHORT"));
 }
 
@@ -106,7 +103,10 @@ fn url_missing_flagged() {
 
 #[test]
 fn url_preserved_passes() {
-    let r = check("Visit https://example.com/mods", "Відвідайте https://example.com/mods");
+    let r = check(
+        "Visit https://example.com/mods",
+        "Відвідайте https://example.com/mods",
+    );
     assert!(!r.issues.iter().any(|i| i.code == "MISSING_URL"));
 }
 
@@ -122,11 +122,7 @@ fn low_ukrainian_coverage_flagged() {
         "This is entirely English text with many words",
         "completely english output here too",
     );
-    assert!(
-        r.issues
-            .iter()
-            .any(|i| i.code == "LOW_UKRAINIAN_COVERAGE")
-    );
+    assert!(r.issues.iter().any(|i| i.code == "LOW_UKRAINIAN_COVERAGE"));
 }
 
 #[test]
@@ -172,16 +168,20 @@ fn autofix_restores_tag_and_leading_whitespace() {
 #[test]
 fn autofix_russian_chars_for_ukrainian() {
     let checker = QualityChecker::default();
-    let (fixed, applied) = checker.auto_fix("ПрЫвет Ёлка", "ПрЫвет Ёлка", &QualityReport {
-        row_index: 0,
-        string_id: "1".into(),
-        issues: vec![bs_gui::quality::QualityIssue {
-            severity: bs_gui::quality::SEVERITY_ERROR.into(),
-            code: "SOURCE_LANGUAGE_LEAK".into(),
-            message: String::new(),
-            detail: String::new(),
-        }],
-    });
+    let (fixed, applied) = checker.auto_fix(
+        "ПрЫвет Ёлка",
+        "ПрЫвет Ёлка",
+        &QualityReport {
+            row_index: 0,
+            string_id: "1".into(),
+            issues: vec![bs_gui::quality::QualityIssue {
+                severity: bs_gui::quality::SEVERITY_ERROR.into(),
+                code: "SOURCE_LANGUAGE_LEAK".into(),
+                message: String::new(),
+                detail: String::new(),
+            }],
+        },
+    );
     assert_eq!(fixed, "ПрИвет Елка");
     assert!(applied.iter().any(|m| m.contains("Russian-only")));
 }
@@ -190,7 +190,11 @@ fn autofix_russian_chars_for_ukrainian() {
 fn check_all_only_returns_issue_reports() {
     let rows = vec![
         ("1".to_string(), "Hello".to_string(), "Привіт".to_string()),
-        ("2".to_string(), "Open the door".to_string(), "Open the door".to_string()),
+        (
+            "2".to_string(),
+            "Open the door".to_string(),
+            "Open the door".to_string(),
+        ),
     ];
     let reports = QualityChecker::default().check_all(&rows);
     assert_eq!(reports.len(), 1);
@@ -199,7 +203,10 @@ fn check_all_only_returns_issue_reports() {
 
 #[test]
 fn strip_ai_noise_removes_markers_and_quotes() {
-    assert_eq!(bs_gui::quality::strip_ai_noise("Here is the translation: Привіт"), "Привіт");
+    assert_eq!(
+        bs_gui::quality::strip_ai_noise("Here is the translation: Привіт"),
+        "Привіт"
+    );
     assert_eq!(bs_gui::quality::strip_ai_noise("\"Привіт\""), "Привіт");
     assert_eq!(bs_gui::quality::strip_ai_noise("  Привіт  "), "Привіт");
     assert_eq!(bs_gui::quality::strip_ai_noise("«Привіт»"), "Привіт");
@@ -246,7 +253,12 @@ fn korean_placeholder_particle_flagged() {
         source_language: "en".into(),
         ..Default::default()
     };
-    let report = checker.check(0, "1", "<Alias=Player> arrived.", "<Alias=Player>이 도착했습니다.");
+    let report = checker.check(
+        0,
+        "1",
+        "<Alias=Player> arrived.",
+        "<Alias=Player>이 도착했습니다.",
+    );
     assert!(
         report
             .issues
@@ -255,16 +267,18 @@ fn korean_placeholder_particle_flagged() {
         "{:?}",
         report.issues
     );
-    assert!(report
-        .issues
-        .iter()
-        .any(|i| i.message.contains("이(가)")));
+    assert!(report.issues.iter().any(|i| i.message.contains("이(가)")));
 }
 
 #[test]
 fn korean_particles_ignored_for_other_targets() {
     let checker = QualityChecker::default(); // uk
-    let report = checker.check(0, "1", "<Alias=Player> arrived.", "<Alias=Player>이 도착했습니다.");
+    let report = checker.check(
+        0,
+        "1",
+        "<Alias=Player> arrived.",
+        "<Alias=Player>이 도착했습니다.",
+    );
     assert!(!report
         .issues
         .iter()
@@ -315,7 +329,11 @@ fn agreeing_ukrainian_is_not_flagged() {
         ..Default::default()
     };
     let report = checker.check(0, "1", "The new ship arrived.", "Новий корабель прибув.");
-    assert!(!report.issues.iter().any(|i| i.code == "GENDER_MISMATCH"), "{:?}", report.issues);
+    assert!(
+        !report.issues.iter().any(|i| i.code == "GENDER_MISMATCH"),
+        "{:?}",
+        report.issues
+    );
 }
 
 #[test]
@@ -357,7 +375,11 @@ fn bracket_codes_are_not_placeholder_leaks() {
         source_language: "ru".into(),
         glossary: None,
     };
-    for text in ["Натисніть [Attack] для бою", "Обери [TKB] зараз", "Готово [OPTIMIZED]"] {
+    for text in [
+        "Натисніть [Attack] для бою",
+        "Обери [TKB] зараз",
+        "Готово [OPTIMIZED]",
+    ] {
         let report = checker.check(0, "1", "Натисніть [Attack]", text);
         assert!(
             !report.issues.iter().any(|i| i.code == "PLACEHOLDER_LEAK"),

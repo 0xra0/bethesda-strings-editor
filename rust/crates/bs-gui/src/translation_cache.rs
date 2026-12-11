@@ -87,7 +87,12 @@ impl TranslationCache {
     }
 
     /// Build a stable cache key from the relevant request parameters.
-    pub fn make_key(original_text: &str, model: &str, source_lang: &str, target_lang: &str) -> String {
+    pub fn make_key(
+        original_text: &str,
+        model: &str,
+        source_lang: &str,
+        target_lang: &str,
+    ) -> String {
         let raw = format!("{model}\x00{source_lang}\x00{target_lang}\x00{original_text}");
         let digest = Sha256::digest(raw.as_bytes());
         digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -154,14 +159,18 @@ impl TranslationCache {
             let mut inner = self.inner.lock().unwrap();
             if inner.entries.contains_key(key) {
                 inner.touch(key);
-                inner.entries.insert(key.to_string(), translated.to_string());
+                inner
+                    .entries
+                    .insert(key.to_string(), translated.to_string());
                 false
             } else {
                 if inner.entries.len() >= self.max_size {
                     inner.evict_lru();
                 }
                 inner.order.push(key.to_string());
-                inner.entries.insert(key.to_string(), translated.to_string());
+                inner
+                    .entries
+                    .insert(key.to_string(), translated.to_string());
                 inner.new_since_save += 1;
                 self.autosave_interval > 0 && inner.new_since_save >= self.autosave_interval
             }
@@ -231,9 +240,15 @@ mod tests {
         let b = TranslationCache::make_key("Hello", "qwen4-35b", "en", "uk");
         assert_eq!(a, b);
         // any request parameter change must change the key
-        assert_ne!(a, TranslationCache::make_key("Hello", "qwen4-35b", "en", "ru"));
+        assert_ne!(
+            a,
+            TranslationCache::make_key("Hello", "qwen4-35b", "en", "ru")
+        );
         assert_ne!(a, TranslationCache::make_key("Hello", "other", "en", "uk"));
-        assert_ne!(a, TranslationCache::make_key("Hello ", "qwen4-35b", "en", "uk"));
+        assert_ne!(
+            a,
+            TranslationCache::make_key("Hello ", "qwen4-35b", "en", "uk")
+        );
         assert_eq!(a.len(), 64);
     }
 

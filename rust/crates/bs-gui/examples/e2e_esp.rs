@@ -34,10 +34,10 @@ fn main() {
     let count: usize = args.next().and_then(|c| c.parse().ok()).unwrap_or(20);
     let path = PathBuf::from(path);
 
-    let url = std::env::var("STRATA_URL")
-        .unwrap_or_else(|_| bs_gui::strata::DEFAULT_URL.to_string());
-    let model = std::env::var("STRATA_MODEL")
-        .unwrap_or_else(|_| bs_gui::strata::DEFAULT_MODEL.to_string());
+    let url =
+        std::env::var("STRATA_URL").unwrap_or_else(|_| bs_gui::strata::DEFAULT_URL.to_string());
+    let model =
+        std::env::var("STRATA_MODEL").unwrap_or_else(|_| bs_gui::strata::DEFAULT_MODEL.to_string());
     let source_lang = std::env::var("SRC_LANG").unwrap_or_else(|_| "en".into());
     let target_lang = std::env::var("TGT_LANG").unwrap_or_else(|_| "uk".into());
 
@@ -82,9 +82,10 @@ fn main() {
         }
         // cover as many record types as possible within the count
         if (seen_fields.len() < 8 || seen_fields.contains(&entry.record_sig))
-            && (seen_fields.insert(entry.record_sig.clone()) || chosen.len() < count) {
-                chosen.push(i);
-            }
+            && (seen_fields.insert(entry.record_sig.clone()) || chosen.len() < count)
+        {
+            chosen.push(i);
+        }
         if chosen.len() >= count {
             break;
         }
@@ -135,6 +136,7 @@ fn main() {
             index: k,
             string_id: String::new(),
             source: esp.strings[i].original.clone(),
+            character_addendum: String::new(),
         })
         .collect();
 
@@ -178,7 +180,12 @@ fn main() {
             println!("  ✗ {:08X}: no answer", esp.strings[i].form_id);
             continue;
         };
-        let report = checker.check(k, &format!("{:08X}", esp.strings[i].form_id), &esp.strings[i].original, &text);
+        let report = checker.check(
+            k,
+            &format!("{:08X}", esp.strings[i].form_id),
+            &esp.strings[i].original,
+            &text,
+        );
         for issue in &report.issues {
             *codes.entry(issue.code.clone()).or_insert(0) += 1;
             if issue.severity == bs_gui::quality::SEVERITY_ERROR {

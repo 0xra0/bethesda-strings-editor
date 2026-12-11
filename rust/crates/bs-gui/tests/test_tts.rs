@@ -15,7 +15,10 @@ fn duration_estimate_is_positive_and_language_aware() {
     assert!(longer > uk);
     // markup is not spoken
     let with_tags = estimate_duration("Привіт <Alias=Player> [[TK_abc123_0]] {0} #aabbcc", "uk");
-    assert!(with_tags < longer, "markup stripped: {with_tags} vs {longer}");
+    assert!(
+        with_tags < longer,
+        "markup stripped: {with_tags} vs {longer}"
+    );
 }
 
 #[test]
@@ -36,7 +39,11 @@ fn wav_duration_parses_a_real_header() {
     wav.extend_from_slice(b"data");
     wav.extend_from_slice(&1000u32.to_le_bytes());
     wav.extend_from_slice(&vec![0u8; 1000]);
-    assert!((parse_wav_duration(&wav) - 0.125).abs() < 1e-4, "{}", parse_wav_duration(&wav));
+    assert!(
+        (parse_wav_duration(&wav) - 0.125).abs() < 1e-4,
+        "{}",
+        parse_wav_duration(&wav)
+    );
     // junk is 0.0, never a panic
     assert_eq!(parse_wav_duration(b"nope"), 0.0);
     assert_eq!(parse_wav_duration(&[]), 0.0);

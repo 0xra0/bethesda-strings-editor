@@ -25,7 +25,13 @@ fn new_id() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.subsec_nanos() as u64)
         .unwrap_or(0);
-    format!("{:08x}-{:04x}-4{:03x}-8000-{:012x}", nanos, (n >> 16) as u16, n & 0xFFF, n)
+    format!(
+        "{:08x}-{:04x}-4{:03x}-8000-{:012x}",
+        nanos,
+        (n >> 16) as u16,
+        n & 0xFFF,
+        n
+    )
 }
 
 /// One glossary term.
@@ -237,7 +243,10 @@ impl Glossary {
             while let Some(Ok(m)) = iter.next() {
                 let s = byte_to_char(m.start());
                 let e = byte_to_char(m.end());
-                if covered.iter().any(|&(cs, ce)| cs <= s && s < ce || cs < e && e <= ce) {
+                if covered
+                    .iter()
+                    .any(|&(cs, ce)| cs <= s && s < ce || cs < e && e <= ce)
+                {
                     continue;
                 }
                 let matched = m.as_str();
@@ -470,7 +479,9 @@ impl Glossary {
         let mut pos = 0usize;
         while let Some(start) = xml[pos..].find("<termEntry") {
             let abs = pos + start;
-            let Some(end_rel) = xml[abs..].find("</termEntry>") else { break };
+            let Some(end_rel) = xml[abs..].find("</termEntry>") else {
+                break;
+            };
             let block = &xml[abs..abs + end_rel];
             pos = abs + end_rel + "</termEntry>".len();
 
@@ -528,11 +539,15 @@ fn extract_lang_term(block: &str, lang: &str) -> String {
     let mut rest = block;
     while let Some(pos) = rest.find("<langSec") {
         let after = &rest[pos..];
-        let Some(close) = after.find('>') else { return String::new() };
+        let Some(close) = after.find('>') else {
+            return String::new();
+        };
         let attrs = &after[..close];
         let body_start = close + 1;
         let sec_close = "</langSec>";
-        let Some(body_end) = after[body_start..].find(sec_close) else { return String::new() };
+        let Some(body_end) = after[body_start..].find(sec_close) else {
+            return String::new();
+        };
         let body = &after[body_start..body_start + body_end];
         let lang_attr = format!("xml:lang=\"{lang}\"");
         if attrs.to_lowercase().contains(&lang_attr.to_lowercase()) {
@@ -556,11 +571,15 @@ fn extract_tag_text(block: &str, tag: &str, lang: &str) -> String {
     let mut rest = block;
     while let Some(pos) = rest.find(&format!("<{tag}")) {
         let after = &rest[pos..];
-        let Some(close) = after.find('>') else { return String::new() };
+        let Some(close) = after.find('>') else {
+            return String::new();
+        };
         let attrs = &after[..close];
         let body_start = close + 1;
         let tag_close = format!("</{tag}>");
-        let Some(body_end) = after[body_start..].find(&tag_close) else { return String::new() };
+        let Some(body_end) = after[body_start..].find(&tag_close) else {
+            return String::new();
+        };
         let body = &after[body_start..body_start + body_end];
         let lang_attr = format!("xml:lang=\"{lang}\"");
         if attrs.to_lowercase().contains(&lang_attr.to_lowercase()) {
@@ -649,7 +668,9 @@ impl GlossaryManager {
         let mut issues = Vec::new();
 
         for (_, _, id) in hits {
-            let Some(entry) = self.entry_for_hit(&id) else { continue };
+            let Some(entry) = self.entry_for_hit(&id) else {
+                continue;
+            };
             let key = entry.source_term.to_lowercase();
             if seen.contains(&key) || entry.target_term.is_empty() {
                 continue;
@@ -680,9 +701,10 @@ impl GlossaryManager {
         }
         let mut seen: Vec<(String, String)> = Vec::new();
         for (_, _, id) in hits {
-            let Some(entry) = self.entry_for_hit(&id) else { continue };
-            if !seen.iter().any(|(s, _)| *s == entry.source_term) && !entry.target_term.is_empty()
-            {
+            let Some(entry) = self.entry_for_hit(&id) else {
+                continue;
+            };
+            if !seen.iter().any(|(s, _)| *s == entry.source_term) && !entry.target_term.is_empty() {
                 seen.push((entry.source_term.clone(), entry.target_term.clone()));
             }
         }

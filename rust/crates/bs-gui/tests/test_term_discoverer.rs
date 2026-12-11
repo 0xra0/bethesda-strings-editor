@@ -5,16 +5,30 @@ use bs_gui::term_discoverer::discover_terms;
 use std::collections::HashSet;
 
 fn pairs(rows: &[(&str, &str)]) -> Vec<(String, String)> {
-    rows.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+    rows.iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
 }
 
 #[test]
 fn finds_mid_sentence_proper_nouns_and_ranks_cross_matches_first() {
     let rows = pairs(&[
-        ("Sarah Morgan leads the expedition to Akila City.", "Сара Морган ведёт экспедицию в Akila City."),
-        ("Talk to Sarah Morgan before you land.", "Поговорите с Sarah Morgan перед посадкой."),
-        ("Ask Sarah Morgan about the Artifact.", "Спросите Sarah Morgan об Артефакте."),
-        ("Akila City is under Constellation control.", "Akila City под контролем Constellation."),
+        (
+            "Sarah Morgan leads the expedition to Akila City.",
+            "Сара Морган ведёт экспедицию в Akila City.",
+        ),
+        (
+            "Talk to Sarah Morgan before you land.",
+            "Поговорите с Sarah Morgan перед посадкой.",
+        ),
+        (
+            "Ask Sarah Morgan about the Artifact.",
+            "Спросите Sarah Morgan об Артефакте.",
+        ),
+        (
+            "Akila City is under Constellation control.",
+            "Akila City под контролем Constellation.",
+        ),
         ("Return to the ship when ready.", "Вернитесь на корабль."),
     ]);
     let out = discover_terms(&rows, None, 3, 50);
@@ -26,7 +40,10 @@ fn finds_mid_sentence_proper_nouns_and_ranks_cross_matches_first() {
     let sarah = out.iter().find(|c| c.term == "Sarah").expect("Sarah found");
     assert_eq!(sarah.frequency, 2);
     assert_eq!(sarah.cross_matches, 2);
-    assert!((sarah.score - 8.0).abs() < f32::EPSILON, "2 cross × 3 + 2 freq = 8");
+    assert!(
+        (sarah.score - 8.0).abs() < f32::EPSILON,
+        "2 cross × 3 + 2 freq = 8"
+    );
     let first = &out[0];
     assert!(first.score >= sarah.score);
 }
@@ -46,30 +63,45 @@ fn sentence_initial_words_are_not_candidates() {
 #[test]
 fn stopwords_tags_and_known_terms_are_filtered() {
     let rows = pairs(&[
-        ("Press <Alias=Player> to select the New Game option %s", "Натисніть <Alias=Player> щоб обрати New Game %s"),
-        ("The Press release from UC was clear.", "Прес-реліз від UC був чітким."),
+        (
+            "Press <Alias=Player> to select the New Game option %s",
+            "Натисніть <Alias=Player> щоб обрати New Game %s",
+        ),
+        (
+            "The Press release from UC was clear.",
+            "Прес-реліз від UC був чітким.",
+        ),
     ]);
     let existing: HashSet<String> = ["uc".to_string()].into();
     let out = discover_terms(&rows, Some(&existing), 3, 50);
-    assert!(out.iter().all(|c| c.term != "Press"), "{:?}", out.iter().map(|c| &c.term).collect::<Vec<_>>());
-    assert!(out.iter().all(|c| c.term != "UC"), "already-protected terms are skipped");
+    assert!(
+        out.iter().all(|c| c.term != "Press"),
+        "{:?}",
+        out.iter().map(|c| &c.term).collect::<Vec<_>>()
+    );
+    assert!(
+        out.iter().all(|c| c.term != "UC"),
+        "already-protected terms are skipped"
+    );
 }
 
 #[test]
 fn cyrillic_only_words_are_not_candidates() {
     // A Cyrillic word does not survive into the target script, so it is never
     // a protected-term candidate even when capitalized mid-sentence.
-    let rows = pairs(&[
-        ("Поговорите с Акилой о городе Акила.", "Поговоримо з Акілою про місто Акіла."),
-    ]);
+    let rows = pairs(&[(
+        "Поговорите с Акилой о городе Акила.",
+        "Поговоримо з Акілою про місто Акіла.",
+    )]);
     assert!(discover_terms(&rows, None, 3, 50).is_empty());
 }
 
 #[test]
 fn min_length_and_cap_are_honoured() {
-    let rows = pairs(&[
-        ("The Uc and Boz factions met at Akila.", "Фракції Uc і Boz зустрілись в Akila."),
-    ]);
+    let rows = pairs(&[(
+        "The Uc and Boz factions met at Akila.",
+        "Фракції Uc і Boz зустрілись в Akila.",
+    )]);
     let out = discover_terms(&rows, None, 3, 1);
     // min_length filters 2-letter tokens; the cap keeps only one candidate
     assert!(out.iter().all(|c| c.term.chars().count() >= 3));

@@ -29,10 +29,7 @@ fn main() {
     );
     match result {
         Ok(sso) => {
-            println!(
-                "Authorised in {}s.",
-                started.elapsed().as_secs()
-            );
+            println!("Authorised in {}s.", started.elapsed().as_secs());
             println!();
             println!("api_key           = {}", sso.api_key);
             println!("connection_token  = {}", sso.connection_token);

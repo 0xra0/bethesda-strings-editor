@@ -29,7 +29,10 @@ fn main() {
     let mut moved = 0usize;
     for (i, (x, y)) in a.strings.iter().zip(b.strings.iter()).enumerate() {
         if x.form_id != y.form_id || x.field_sig != y.field_sig {
-            println!("✗ structure drift at row {i}: {:08X}/{} → {:08X}/{}", x.form_id, x.field_sig, y.form_id, y.field_sig);
+            println!(
+                "✗ structure drift at row {i}: {:08X}/{} → {:08X}/{}",
+                x.form_id, x.field_sig, y.form_id, y.field_sig
+            );
             std::process::exit(1);
         }
         if x.original != y.original {

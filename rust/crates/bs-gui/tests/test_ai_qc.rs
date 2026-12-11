@@ -77,7 +77,8 @@ fn last_verdict_wins_over_chain_of_thought() {
 
 #[test]
 fn code_without_detail_still_reports() {
-    let response = "VERDICT: ISSUES_FOUND\nCODES: ENGLISH_LEAK\nSEVERITY: warning\nDETAILS:\nACTION: AUTOFIX";
+    let response =
+        "VERDICT: ISSUES_FOUND\nCODES: ENGLISH_LEAK\nSEVERITY: warning\nDETAILS:\nACTION: AUTOFIX";
     let issues = parse_ai_verdict(response);
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].message, "[AI] ENGLISH_LEAK");

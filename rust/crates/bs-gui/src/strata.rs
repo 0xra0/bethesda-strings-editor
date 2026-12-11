@@ -47,6 +47,9 @@ pub struct TranslationRequest {
     pub index: usize,
     pub string_id: String,
     pub source: String,
+    /// Per-row character-voice addendum (a Character Profile assigned to this
+    /// string). Empty for unassigned rows.
+    pub character_addendum: String,
 }
 
 pub struct TranslationResult {
@@ -401,6 +404,17 @@ pub fn start_batch(
                     with_glossary_snippet(&cfg.system_prompt, &snippet)
                 }
                 None => cfg.system_prompt.clone(),
+            };
+            // Per-row character profile: appended where the prompt builder puts
+            // it ("## Character Voice"), so an assigned persona shapes this one
+            // string without touching the batch-wide system prompt.
+            let system_prompt = if req.character_addendum.trim().is_empty() {
+                system_prompt
+            } else {
+                format!(
+                    "{system_prompt}\n\n## Character Voice\n{}",
+                    req.character_addendum.trim()
+                )
             };
             // Lore context per string (user turn, prefixed like Python's to_prompt).
             let lore_prefix = match &cfg.lore {

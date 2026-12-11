@@ -12,9 +12,21 @@ use bs_gui::ko_particles::{
 fn stub_word(token: &str) -> Option<bool> {
     const WORDS: &[&str] = &[
         // nouns the stems resolve to
-        "사람", "함선", "바다", "우주", "가을", "효과", "모험가", "반응로", "항목", "자세", "하늘",
+        "사람",
+        "함선",
+        "바다",
+        "우주",
+        "가을",
+        "효과",
+        "모험가",
+        "반응로",
+        "항목",
+        "자세",
+        "하늘",
         // words that must NOT be split into stem+particle
-        "없는", "안는", "먹는",
+        "없는",
+        "안는",
+        "먹는",
     ];
     Some(WORDS.contains(&token))
 }
@@ -26,7 +38,10 @@ fn hangul_syllable_detection() {
     assert!(is_hangul_syllable('가'));
     assert!(is_hangul_syllable('힣'));
     assert!(!is_hangul_syllable('A'));
-    assert!(!is_hangul_syllable('ㄱ'), "a bare jamo is not a syllable block");
+    assert!(
+        !is_hangul_syllable('ㄱ'),
+        "a bare jamo is not a syllable block"
+    );
 }
 
 #[test]
@@ -126,9 +141,9 @@ fn placeholder_particles_not_flagged() {
         "%s이(가) 도착했습니다.",
         "{path}(으)로 내보냄",
         "<Alias=X>은행에 갔다",   // 은행 = bank; 은 heads the next word
-        "{count}개 항목",          // 개 is not a particle
-        "<b>사라</b>는 떠났다",    // formatting tag: the noun is known
-        "우주선이 도착했습니다.",  // no placeholder at all
+        "{count}개 항목",         // 개 is not a particle
+        "<b>사라</b>는 떠났다",   // formatting tag: the noun is known
+        "우주선이 도착했습니다.", // no placeholder at all
     ] {
         assert!(
             check_placeholder_particles(text).is_empty(),
@@ -177,9 +192,18 @@ fn batchim_not_flagged() {
         ("안는 자세", "안 is a one-syllable verb stem"),
         ("먹는 것", "adnominal verb ending"),
         ("가을 하늘", "가을 = autumn, a word, not 가 + 을"),
-        ("모험가 등록", "가 is the Sino-Korean -家 suffix; 이/가 excluded"),
-        ("반응로 동력", "로 is the Sino-Korean -爐 suffix; (으)로 excluded"),
-        ("효과 없음", "과 is the Sino-Korean -果 suffix; 과/와 excluded"),
+        (
+            "모험가 등록",
+            "가 is the Sino-Korean -家 suffix; 이/가 excluded",
+        ),
+        (
+            "반응로 동력",
+            "로 is the Sino-Korean -爐 suffix; (으)로 excluded",
+        ),
+        (
+            "효과 없음",
+            "과 is the Sino-Korean -果 suffix; 과/와 excluded",
+        ),
     ] {
         let issues = check_batchim_particles(text, Some(stub_word));
         assert!(issues.is_empty(), "{text} ({why}): {issues:?}");

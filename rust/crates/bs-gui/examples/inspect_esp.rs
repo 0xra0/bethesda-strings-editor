@@ -24,17 +24,25 @@ fn main() {
     let version = u16::from_le_bytes([bytes[4], bytes[5]]);
     println!("version   {version}");
     let flags = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
-    println!("flags     {flags:#010x} (bit 0x80 set = localized: {})",
-        flags & 0x80 != 0);
+    println!(
+        "flags     {flags:#010x} (bit 0x80 set = localized: {})",
+        flags & 0x80 != 0
+    );
 
     // the translatable-field path (what the editor table shows)
     let mut esp = bs_core::esp_handler::EspFile::default();
-    let enc = if flags & 0x80 != 0 { "utf-8" } else { "windows-1252" };
+    let enc = if flags & 0x80 != 0 {
+        "utf-8"
+    } else {
+        "windows-1252"
+    };
     let started = std::time::Instant::now();
-    esp.load(path, enc).map_err(|e| {
-        eprintln!("✗ EspFile::load: {e}");
-        std::process::exit(1)
-    }).ok();
+    esp.load(path, enc)
+        .map_err(|e| {
+            eprintln!("✗ EspFile::load: {e}");
+            std::process::exit(1)
+        })
+        .ok();
     let strings = esp.strings.clone();
     println!(
         "table     {} translatable field(s) in {:.1}s (localized={})",
@@ -53,21 +61,40 @@ fn main() {
         if !entry.original.trim().is_empty() {
             non_empty += 1;
         }
-        cyr += entry.original.chars().filter(|c| c.is_alphabetic() && !c.is_ascii()).count();
-        latin += entry.original.chars().filter(|c| c.is_ascii_alphabetic()).count();
+        cyr += entry
+            .original
+            .chars()
+            .filter(|c| c.is_alphabetic() && !c.is_ascii())
+            .count();
+        latin += entry
+            .original
+            .chars()
+            .filter(|c| c.is_ascii_alphabetic())
+            .count();
     }
-    println!("non-empty {non_empty}/{}, letters: {cyr} non-ASCII + {latin} ASCII", strings.len());
+    println!(
+        "non-empty {non_empty}/{}, letters: {cyr} non-ASCII + {latin} ASCII",
+        strings.len()
+    );
     let top = |m: &std::collections::BTreeMap<String, usize>, label| {
         let mut v: Vec<_> = m.iter().collect();
         v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
         println!(
             "{label}: {}",
-            v.iter().take(8).map(|(k, n)| format!("{k}×{n}")).collect::<Vec<_>>().join("  ")
+            v.iter()
+                .take(8)
+                .map(|(k, n)| format!("{k}×{n}"))
+                .collect::<Vec<_>>()
+                .join("  ")
         );
     };
     top(&by_record, "records   ");
     top(&by_field, "fields    ");
-    for entry in strings.iter().filter(|e| !e.original.trim().is_empty()).take(show) {
+    for entry in strings
+        .iter()
+        .filter(|e| !e.original.trim().is_empty())
+        .take(show)
+    {
         println!(
             "   {:08X} {}:{} {}",
             entry.form_id, entry.record_sig, entry.field_sig, entry.original

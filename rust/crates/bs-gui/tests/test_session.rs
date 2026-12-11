@@ -13,8 +13,7 @@ fn session_round_trip() {
     s.filter_text = "Starborn".into();
     s.filter_untranslated_only = true;
     s.selected = Some(7);
-    s.translations
-        .insert("0000ABCD".into(), "Зоряний".into());
+    s.translations.insert("0000ABCD".into(), "Зоряний".into());
     store.upsert(s).unwrap();
 
     // A fresh store over the same directory sees it.
@@ -23,20 +22,25 @@ fn session_round_trip() {
     assert_eq!(found.filter_text, "Starborn");
     assert!(found.filter_untranslated_only);
     assert_eq!(found.selected, Some(7));
-    assert_eq!(found.translations.get("0000ABCD").map(String::as_str), Some("Зоряний"));
+    assert_eq!(
+        found.translations.get("0000ABCD").map(String::as_str),
+        Some("Зоряний")
+    );
 }
 
 #[test]
 fn upsert_replaces_by_name() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = SessionStore::new(dir.path());
-    store
-        .upsert(WorkSession::new("A", "/f1.strings"))
-        .unwrap();
+    store.upsert(WorkSession::new("A", "/f1.strings")).unwrap();
     let mut second = WorkSession::new("A", "/f2.strings");
     second.selected = Some(3);
     store.upsert(second).unwrap();
-    assert_eq!(store.list().len(), 1, "same name replaces, never duplicates");
+    assert_eq!(
+        store.list().len(),
+        1,
+        "same name replaces, never duplicates"
+    );
     assert_eq!(store.list()[0].file_path, "/f2.strings");
 }
 

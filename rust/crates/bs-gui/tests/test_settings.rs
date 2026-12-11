@@ -15,9 +15,15 @@ fn defaults_are_strata_with_qwen4() {
     assert_eq!(s.strata_url, DEFAULT_URL);
     assert_eq!(s.strata_model, DEFAULT_MODEL);
     assert_eq!(s.strata_model, "qwen4-35b");
-    assert_eq!(s.ai_qc_model, "qwen4-35b", "one model serves translation and QA");
+    assert_eq!(
+        s.ai_qc_model, "qwen4-35b",
+        "one model serves translation and QA"
+    );
     assert_eq!(s.config_version, CONFIG_VERSION);
-    assert!(s.strata_disable_thinking, "thinking off by default for translation");
+    assert!(
+        s.strata_disable_thinking,
+        "thinking off by default for translation"
+    );
     assert!(s.strata_workers >= 1);
     assert!(s.strata_max_tokens >= 256);
     assert!(s.strata_timeout_secs >= 30);
@@ -77,7 +83,10 @@ fn current_config_is_left_alone() {
     s.strata_model = "qwen3.8-flash-next".into();
     s.config_version = CONFIG_VERSION;
     s.migrate_public();
-    assert_eq!(s.strata_url, "http://127.0.0.1:9000", "a current config is respected");
+    assert_eq!(
+        s.strata_url, "http://127.0.0.1:9000",
+        "a current config is respected"
+    );
     assert_eq!(s.strata_model, "qwen3.8-flash-next");
 }
 
@@ -89,11 +98,20 @@ fn locale_is_read_from_the_file_name() {
         locale_from_file_name(Path::new("/x/kinggathcreations_spaceship_ru.ILSTRINGS")),
         Some("ru")
     );
-    assert_eq!(locale_from_file_name(Path::new("starfield_de.STRINGS")), Some("de"));
+    assert_eq!(
+        locale_from_file_name(Path::new("starfield_de.STRINGS")),
+        Some("de")
+    );
     // case-insensitive, and the three extensions all work
-    assert_eq!(locale_from_file_name(Path::new("a_PTBR.dlstrings")), Some("ptbr"));
+    assert_eq!(
+        locale_from_file_name(Path::new("a_PTBR.dlstrings")),
+        Some("ptbr")
+    );
     // a year or an unknown word in that position is not a locale
-    assert_eq!(locale_from_file_name(Path::new("my_mod_2024.STRINGS")), None);
+    assert_eq!(
+        locale_from_file_name(Path::new("my_mod_2024.STRINGS")),
+        None
+    );
     assert_eq!(locale_from_file_name(Path::new("foo_bar.STRINGS")), None);
     assert_eq!(locale_from_file_name(Path::new("plain.STRINGS")), None);
 }
@@ -130,7 +148,6 @@ fn target_language_chooses_the_plugin_save_encoding() {
     let _ = path;
 }
 
-
 /// Env-var based config tests must not race each other: load/save reads
 /// `XDG_CONFIG_HOME`/`HOME` at call time, and cargo runs tests in parallel.
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -152,8 +169,15 @@ fn mcp_tokens_are_obfuscated_on_disk_and_plain_in_memory() {
     std::env::set_var("HOME", dir.path());
     std::env::set_var("XDG_CONFIG_HOME", dir.path().join("cfg"));
     settings.save_settings().unwrap();
-    let raw = std::fs::read_to_string(dir.path().join("cfg/bethesda-strings-editor-rs/settings.json")).unwrap();
-    assert!(!raw.contains("secret-token"), "plaintext token leaked to disk");
+    let raw = std::fs::read_to_string(
+        dir.path()
+            .join("cfg/bethesda-strings-editor-rs/settings.json"),
+    )
+    .unwrap();
+    assert!(
+        !raw.contains("secret-token"),
+        "plaintext token leaked to disk"
+    );
     assert!(raw.contains("enc:"), "token is stored obfuscated");
 
     let loaded = bs_gui::settings::AppSettings::load_settings();
@@ -176,7 +200,11 @@ fn nexusmods_sso_secrets_are_obfuscated_on_disk() {
     settings.nexusmods_api_key = "sso-issued-key".into();
     settings.nexusmods_sso_token = "connection-token".into();
     settings.save_settings().unwrap();
-    let raw = std::fs::read_to_string(dir.path().join("cfg/bethesda-strings-editor-rs/settings.json")).unwrap();
+    let raw = std::fs::read_to_string(
+        dir.path()
+            .join("cfg/bethesda-strings-editor-rs/settings.json"),
+    )
+    .unwrap();
     assert!(!raw.contains("sso-issued-key"), "plaintext key on disk");
     assert!(!raw.contains("connection-token"), "plaintext token on disk");
 

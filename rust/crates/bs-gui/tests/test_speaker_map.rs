@@ -67,7 +67,11 @@ fn generic_faction_gender_number() {
     assert_eq!(info.category, CAT_GENERIC);
     assert_eq!(info.faction, "Crimson Fleet");
     assert_eq!(info.gender, "female");
-    assert!(info.display_name.contains("Female 03"), "{}", info.display_name);
+    assert!(
+        info.display_name.contains("Female 03"),
+        "{}",
+        info.display_name
+    );
 }
 
 #[test]
@@ -275,11 +279,7 @@ fn empty_input() {
 
 #[test]
 fn describe_many_dedup() {
-    let out = describe_voice_types(&[
-        "npcfsarahmorgan",
-        "npcfsarahmorgan",
-        "crimsonfleetmale01",
-    ]);
+    let out = describe_voice_types(&["npcfsarahmorgan", "npcfsarahmorgan", "crimsonfleetmale01"]);
     let names: Vec<&str> = out.iter().map(|i| i.display_name.as_str()).collect();
     assert_eq!(names, ["Sarah Morgan", "Crimson Fleet — Male 01"]);
 }

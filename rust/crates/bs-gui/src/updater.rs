@@ -9,8 +9,7 @@ use serde_json::Value;
 
 const GITHUB_API: &str =
     "https://api.github.com/repos/0xra0/bethesda-strings-editor/releases/latest";
-const RELEASES_API: &str =
-    "https://api.github.com/repos/0xra0/bethesda-strings-editor/releases";
+const RELEASES_API: &str = "https://api.github.com/repos/0xra0/bethesda-strings-editor/releases";
 pub const RELEASES_URL: &str = "https://github.com/0xra0/bethesda-strings-editor/releases";
 
 /// `'v0.2.3'` → `(0, 2, 3)`. Non-numeric parts become 0.
@@ -189,7 +188,10 @@ pub fn markdown_to_html(body: &str) -> String {
     };
     let flush_paragraph = |html: &mut String, paragraph: &mut Vec<&str>| {
         if !paragraph.is_empty() {
-            html.push_str(&format!("<p>{}</p>\n", markdown_inline(&paragraph.join(" "))));
+            html.push_str(&format!(
+                "<p>{}</p>\n",
+                markdown_inline(&paragraph.join(" "))
+            ));
             paragraph.clear();
         }
     };
@@ -259,7 +261,9 @@ pub fn changelog_html(releases: &[Release], current_version: &str) -> String {
     };
     let mut blocks = Vec::new();
     for rel in releases {
-        let is_current = cur.map(|c| version_key(&parse_version(&rel.tag)) == c).unwrap_or(false);
+        let is_current = cur
+            .map(|c| version_key(&parse_version(&rel.tag)) == c)
+            .unwrap_or(false);
         let badge = if is_current { " (installed)" } else { "" };
         let pre = if rel.prerelease { " pre-release" } else { "" };
         let date = if rel.date.is_empty() {
@@ -341,7 +345,11 @@ pub fn fetch_latest() -> Result<Option<LatestRelease>, UpdateError> {
             }
         }
     }
-    Ok(Some((tag.trim_start_matches('v').to_string(), changelog, assets)))
+    Ok(Some((
+        tag.trim_start_matches('v').to_string(),
+        changelog,
+        assets,
+    )))
 }
 
 /// `Some(new_version)` when the latest release is newer than `current`.
@@ -370,7 +378,10 @@ pub fn fetch_releases(limit: usize) -> Result<Vec<Release>, String> {
         .call()
         .map_err(|e| e.to_string())?;
     let data: Value = response.into_json().map_err(|e| e.to_string())?;
-    Ok(parse_releases(data.as_array().map(Vec::as_slice).unwrap_or(&[]), limit))
+    Ok(parse_releases(
+        data.as_array().map(Vec::as_slice).unwrap_or(&[]),
+        limit,
+    ))
 }
 
 use std::time::Duration;

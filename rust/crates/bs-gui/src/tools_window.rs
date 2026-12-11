@@ -300,34 +300,36 @@ fn draw_width_fit(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, St
         }
         return;
     }
-    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-        egui::Grid::new("width_grid")
-            .num_columns(6)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.strong("ID");
-                ui.strong("Translation");
-                ui.strong("Width");
-                ui.strong("Budget");
-                ui.strong("Fill %");
-                ui.strong("vs Source");
-                ui.end_row();
-                for (id, text, width, budget, fill, ratio) in &state.width.rows {
-                    ui.label(id);
-                    ui.label(truncate(text, 52));
-                    ui.label(format!("{width:.0}px"));
-                    ui.label(format!("{budget:.0}px"));
-                    let color = if *fill >= 100.0 {
-                        egui::Color32::from_rgb(220, 90, 90)
-                    } else {
-                        egui::Color32::from_rgb(220, 175, 80)
-                    };
-                    ui.colored_label(color, format!("{fill:.0}%"));
-                    ui.label(format!("{ratio:.0}%"));
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            egui::Grid::new("width_grid")
+                .num_columns(6)
+                .striped(true)
+                .show(ui, |ui| {
+                    ui.strong("ID");
+                    ui.strong("Translation");
+                    ui.strong("Width");
+                    ui.strong("Budget");
+                    ui.strong("Fill %");
+                    ui.strong("vs Source");
                     ui.end_row();
-                }
-            });
-    });
+                    for (id, text, width, budget, fill, ratio) in &state.width.rows {
+                        ui.label(id);
+                        ui.label(truncate(text, 52));
+                        ui.label(format!("{width:.0}px"));
+                        ui.label(format!("{budget:.0}px"));
+                        let color = if *fill >= 100.0 {
+                            egui::Color32::from_rgb(220, 90, 90)
+                        } else {
+                            egui::Color32::from_rgb(220, 175, 80)
+                        };
+                        ui.colored_label(color, format!("{fill:.0}%"));
+                        ui.label(format!("{ratio:.0}%"));
+                        ui.end_row();
+                    }
+                });
+        });
 }
 
 fn draw_font_check(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, String, String)]) {
@@ -349,7 +351,11 @@ fn draw_font_check(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, S
             "{} font source(s), {} string(s) scanned, metrics {}",
             state.font.loaded_fonts,
             state.font.total_scanned,
-            if state.font.has_metrics { "available" } else { "unavailable" }
+            if state.font.has_metrics {
+                "available"
+            } else {
+                "unavailable"
+            }
         ));
     });
     ui.separator();
@@ -359,23 +365,25 @@ fn draw_font_check(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, S
         }
         return;
     }
-    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-        egui::Grid::new("font_grid")
-            .num_columns(3)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.strong("ID");
-                ui.strong("Missing glyphs");
-                ui.strong("Suggested fix");
-                ui.end_row();
-                for (id, missing, fix) in &state.font.issues {
-                    ui.label(id);
-                    ui.colored_label(egui::Color32::from_rgb(220, 90, 90), missing);
-                    ui.label(truncate(fix, 60));
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            egui::Grid::new("font_grid")
+                .num_columns(3)
+                .striped(true)
+                .show(ui, |ui| {
+                    ui.strong("ID");
+                    ui.strong("Missing glyphs");
+                    ui.strong("Suggested fix");
                     ui.end_row();
-                }
-            });
-    });
+                    for (id, missing, fix) in &state.font.issues {
+                        ui.label(id);
+                        ui.colored_label(egui::Color32::from_rgb(220, 90, 90), missing);
+                        ui.label(truncate(fix, 60));
+                        ui.end_row();
+                    }
+                });
+        });
 }
 
 fn draw_validate(ui: &mut egui::Ui, state: &mut ToolsState) {
@@ -430,28 +438,30 @@ fn draw_validate(ui: &mut egui::Ui, state: &mut ToolsState) {
     if state.validate.files.is_empty() {
         return;
     }
-    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-        egui::Grid::new("validate_grid")
-            .num_columns(3)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.strong("File");
-                ui.strong("Status");
-                ui.strong("Detail");
-                ui.end_row();
-                for (file, status, detail) in &state.validate.files {
-                    ui.label(file);
-                    let color = match status.as_str() {
-                        "ok" => egui::Color32::from_rgb(120, 200, 120),
-                        "incomplete" | "orphan" => egui::Color32::from_rgb(220, 175, 80),
-                        _ => egui::Color32::from_rgb(220, 90, 90),
-                    };
-                    ui.colored_label(color, status);
-                    ui.label(truncate(detail, 70));
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            egui::Grid::new("validate_grid")
+                .num_columns(3)
+                .striped(true)
+                .show(ui, |ui| {
+                    ui.strong("File");
+                    ui.strong("Status");
+                    ui.strong("Detail");
                     ui.end_row();
-                }
-            });
-    });
+                    for (file, status, detail) in &state.validate.files {
+                        ui.label(file);
+                        let color = match status.as_str() {
+                            "ok" => egui::Color32::from_rgb(120, 200, 120),
+                            "incomplete" | "orphan" => egui::Color32::from_rgb(220, 175, 80),
+                            _ => egui::Color32::from_rgb(220, 90, 90),
+                        };
+                        ui.colored_label(color, status);
+                        ui.label(truncate(detail, 70));
+                        ui.end_row();
+                    }
+                });
+        });
 }
 
 fn draw_vmad(ui: &mut egui::Ui, state: &mut ToolsState) {
@@ -484,10 +494,7 @@ fn draw_vmad(ui: &mut egui::Ui, state: &mut ToolsState) {
                 .unwrap_or_else(|| "(none)".into()),
         );
         let can = state.vmad.plugin.is_some();
-        if ui
-            .add_enabled(can, egui::Button::new("Scan"))
-            .clicked()
-        {
+        if ui.add_enabled(can, egui::Button::new("Scan")).clicked() {
             run_vmad_scan(state);
         }
     });
@@ -495,7 +502,11 @@ fn draw_vmad(ui: &mut egui::Ui, state: &mut ToolsState) {
         ui.label(format!(
             "{} propert{} across {} record(s){}",
             state.vmad.rows.len(),
-            if state.vmad.rows.len() == 1 { "y" } else { "ies" },
+            if state.vmad.rows.len() == 1 {
+                "y"
+            } else {
+                "ies"
+            },
             state.vmad.records_with_vmad,
             if state.vmad.parse_warnings > 0 {
                 format!(", {} record(s) partially parsed", state.vmad.parse_warnings)
@@ -513,37 +524,39 @@ fn draw_vmad(ui: &mut egui::Ui, state: &mut ToolsState) {
         "Allow editing locked properties (advanced)",
     );
     ui.separator();
-    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-        egui::Grid::new("vmad_grid")
-            .num_columns(6)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.strong("FormID");
-                ui.strong("Script · Property");
-                ui.strong("Risk");
-                ui.strong("Original");
-                ui.strong("Translation");
-                ui.strong("");
-                ui.end_row();
-                for row in &mut state.vmad.rows {
-                    ui.label(format!("{:08X}", row.form_id));
-                    ui.label(format!("{} · {}", row.script, row.prop));
-                    let color = match row.risk.as_str() {
-                        "translatable" => egui::Color32::from_rgb(120, 200, 120),
-                        "review" => egui::Color32::from_rgb(220, 175, 80),
-                        _ => egui::Color32::from_rgb(220, 90, 90),
-                    };
-                    ui.colored_label(color, &row.risk);
-                    ui.label(truncate(&row.original, 34));
-                    let editable = row.risk != "locked" || state.vmad.allow_locked;
-                    ui.add_enabled(
-                        editable,
-                        egui::TextEdit::singleline(&mut row.translation).desired_width(220.0),
-                    );
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            egui::Grid::new("vmad_grid")
+                .num_columns(6)
+                .striped(true)
+                .show(ui, |ui| {
+                    ui.strong("FormID");
+                    ui.strong("Script · Property");
+                    ui.strong("Risk");
+                    ui.strong("Original");
+                    ui.strong("Translation");
+                    ui.strong("");
                     ui.end_row();
-                }
-            });
-    });
+                    for row in &mut state.vmad.rows {
+                        ui.label(format!("{:08X}", row.form_id));
+                        ui.label(format!("{} · {}", row.script, row.prop));
+                        let color = match row.risk.as_str() {
+                            "translatable" => egui::Color32::from_rgb(120, 200, 120),
+                            "review" => egui::Color32::from_rgb(220, 175, 80),
+                            _ => egui::Color32::from_rgb(220, 90, 90),
+                        };
+                        ui.colored_label(color, &row.risk);
+                        ui.label(truncate(&row.original, 34));
+                        let editable = row.risk != "locked" || state.vmad.allow_locked;
+                        ui.add_enabled(
+                            editable,
+                            egui::TextEdit::singleline(&mut row.translation).desired_width(220.0),
+                        );
+                        ui.end_row();
+                    }
+                });
+        });
     ui.separator();
     if ui
         .button("Apply && Save")
@@ -587,10 +600,7 @@ fn draw_version_diff(ui: &mut egui::Ui, state: &mut ToolsState) {
         });
     }
     let can = state.diff.old_file.is_some() && state.diff.new_file.is_some();
-    if ui
-        .add_enabled(can, egui::Button::new("Compare"))
-        .clicked()
-    {
+    if ui.add_enabled(can, egui::Button::new("Compare")).clicked() {
         run_version_diff(state);
     }
     if !state.diff.summary.is_empty() {
@@ -599,24 +609,26 @@ fn draw_version_diff(ui: &mut egui::Ui, state: &mut ToolsState) {
     ui.horizontal(|ui| {
         ui.checkbox(&mut state.diff.only_changed, "Changed only");
         if ui
-            .add_enabled(!state.diff.entries.is_empty(), egui::Button::new("Export CSV…"))
+            .add_enabled(
+                !state.diff.entries.is_empty(),
+                egui::Button::new("Export CSV…"),
+            )
             .clicked()
         {
             if let Some(path) = rfd::FileDialog::new()
                 .set_file_name("version_diff.csv")
                 .save_file()
             {
-                let csv = bs_core::version_diff::to_csv(
-                    &state.diff.entries,
-                    "old",
-                    "new",
-                    "translation",
-                );
+                let csv =
+                    bs_core::version_diff::to_csv(&state.diff.entries, "old", "new", "translation");
                 let _ = std::fs::write(&path, csv);
             }
         }
         if ui
-            .add_enabled(!state.diff.entries.is_empty(), egui::Button::new("Export HTML…"))
+            .add_enabled(
+                !state.diff.entries.is_empty(),
+                egui::Button::new("Export HTML…"),
+            )
             .clicked()
         {
             if let Some(path) = rfd::FileDialog::new()
@@ -639,40 +651,42 @@ fn draw_version_diff(ui: &mut egui::Ui, state: &mut ToolsState) {
     if state.diff.rows.is_empty() {
         return;
     }
-    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-        egui::Grid::new("diff_grid")
-            .num_columns(5)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.strong("ID");
-                ui.strong("Status");
-                ui.strong("Old source");
-                ui.strong("New source");
-                ui.strong("Translation to carry");
-                ui.end_row();
-                for row in &state.diff.rows {
-                    if state.diff.only_changed
-                        && row.old_text == row.new_text
-                        && row.status != "added"
-                        && row.status != "removed"
-                    {
-                        continue;
-                    }
-                    ui.label(format!("{:08X}", row.string_id));
-                    let color = match row.status.as_str() {
-                        "added" => egui::Color32::from_rgb(120, 200, 120),
-                        "removed" => egui::Color32::from_rgb(220, 90, 90),
-                        "modified" => egui::Color32::from_rgb(220, 175, 80),
-                        _ => egui::Color32::GRAY,
-                    };
-                    ui.colored_label(color, &row.status);
-                    ui.label(truncate(&row.old_text, 30));
-                    ui.label(truncate(&row.new_text, 30));
-                    ui.label(truncate(&row.existing_translation, 30));
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            egui::Grid::new("diff_grid")
+                .num_columns(5)
+                .striped(true)
+                .show(ui, |ui| {
+                    ui.strong("ID");
+                    ui.strong("Status");
+                    ui.strong("Old source");
+                    ui.strong("New source");
+                    ui.strong("Translation to carry");
                     ui.end_row();
-                }
-            });
-    });
+                    for row in &state.diff.rows {
+                        if state.diff.only_changed
+                            && row.old_text == row.new_text
+                            && row.status != "added"
+                            && row.status != "removed"
+                        {
+                            continue;
+                        }
+                        ui.label(format!("{:08X}", row.string_id));
+                        let color = match row.status.as_str() {
+                            "added" => egui::Color32::from_rgb(120, 200, 120),
+                            "removed" => egui::Color32::from_rgb(220, 90, 90),
+                            "modified" => egui::Color32::from_rgb(220, 175, 80),
+                            _ => egui::Color32::GRAY,
+                        };
+                        ui.colored_label(color, &row.status);
+                        ui.label(truncate(&row.old_text, 30));
+                        ui.label(truncate(&row.new_text, 30));
+                        ui.label(truncate(&row.existing_translation, 30));
+                        ui.end_row();
+                    }
+                });
+        });
 }
 
 fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
@@ -708,9 +722,13 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
         {
             if let Some(dir) = state.data_dir.clone() {
                 let lang = state.official.target_lang.clone();
-                let language = if lang.is_empty() { "en".to_string() } else { lang };
-                let mut index = bs_core::wwise_voice::VoiceIndex::new(&dir)
-                    .with_language(&language);
+                let language = if lang.is_empty() {
+                    "en".to_string()
+                } else {
+                    lang
+                };
+                let mut index =
+                    bs_core::wwise_voice::VoiceIndex::new(&dir).with_language(&language);
                 let count = index.build();
                 state.voice.status = format!(
                     "Indexed {count} FormID(s) across {} archive(s) (lang={language})",
@@ -749,7 +767,10 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
         ui.label(egui::RichText::new(speaker).strong());
     }
     if !state.voice.voice_types.is_empty() {
-        ui.label(format!("Voice types: {}", state.voice.voice_types.join(", ")));
+        ui.label(format!(
+            "Voice types: {}",
+            state.voice.voice_types.join(", ")
+        ));
     }
     if let Some(path) = &state.voice.wav_path {
         ui.horizontal(|ui| {
@@ -762,7 +783,10 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
 }
 
 fn parse_form_id(text: &str) -> Option<u32> {
-    let cleaned = text.trim().trim_start_matches("0x").trim_start_matches("0X");
+    let cleaned = text
+        .trim()
+        .trim_start_matches("0x")
+        .trim_start_matches("0X");
     u32::from_str_radix(cleaned, 16).ok()
 }
 
@@ -790,7 +814,11 @@ fn run_voice_lookup(state: &mut ToolsState) {
                 "{}  ·  {}  ·  {}{}",
                 s.display_name,
                 s.category,
-                if s.gender.is_empty() { "unspecified" } else { &s.gender },
+                if s.gender.is_empty() {
+                    "unspecified"
+                } else {
+                    &s.gender
+                },
                 if s.source.is_empty() {
                     String::new()
                 } else {
@@ -818,8 +846,7 @@ fn decode_voice(state: &mut ToolsState) {
             state.voice.status = "Decoded (vgmstream-cli)".into();
         }
         None => {
-            state.voice.status =
-                "Could not decode — is vgmstream-cli installed?".into();
+            state.voice.status = "Could not decode — is vgmstream-cli installed?".into();
         }
     }
 }
@@ -898,31 +925,35 @@ fn draw_official_tm(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
             }
         });
         ui.separator();
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            egui::Grid::new("official_grid")
-                .num_columns(4)
-                .striped(true)
-                .show(ui, |ui| {
-                    ui.strong("Source term");
-                    ui.strong("Official target");
-                    ui.strong("Count");
-                    ui.strong("Consistency");
-                    ui.end_row();
-                    for g in result.glossary.iter().take(300) {
-                        ui.label(&g.source);
-                        ui.label(&g.target);
-                        ui.label(g.count.to_string());
-                        ui.label(format!("{:.0}%", g.consistency * 100.0));
+        egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                egui::Grid::new("official_grid")
+                    .num_columns(4)
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.strong("Source term");
+                        ui.strong("Official target");
+                        ui.strong("Count");
+                        ui.strong("Consistency");
                         ui.end_row();
-                    }
-                });
-        });
+                        for g in result.glossary.iter().take(300) {
+                            ui.label(&g.source);
+                            ui.label(&g.target);
+                            ui.label(g.count.to_string());
+                            ui.label(format!("{:.0}%", g.consistency * 100.0));
+                            ui.end_row();
+                        }
+                    });
+            });
     }
     action
 }
 
 fn run_official_mine(state: &mut ToolsState) {
-    let Some(dir) = state.data_dir.clone() else { return };
+    let Some(dir) = state.data_dir.clone() else {
+        return;
+    };
     let refs: Vec<String> = state
         .official
         .reference_langs
@@ -1011,39 +1042,42 @@ fn draw_esp_migrate(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
                 .collect();
             action = Some(ToolsAction::MigrateEsp(items));
         }
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            egui::Grid::new("esp_migrate_grid")
-                .num_columns(5)
-                .striped(true)
-                .show(ui, |ui| {
-                    ui.strong("FormID");
-                    ui.strong("EditorID");
-                    ui.strong("Record · Field");
-                    ui.strong("Status");
-                    ui.strong("New source");
-                    ui.end_row();
-                    for row in &state.esp.rows {
-                        ui.label(format!("{:08X}", row.0));
-                        ui.label(truncate(&row.1, 18));
-                        ui.label(&row.2);
-                        let color = match row.3.as_str() {
-                            "added" => egui::Color32::from_rgb(120, 200, 120),
-                            "removed" => egui::Color32::from_rgb(220, 90, 90),
-                            "modified" => egui::Color32::from_rgb(220, 175, 80),
-                            _ => egui::Color32::GRAY,
-                        };
-                        ui.colored_label(color, &row.3);
-                        ui.label(truncate(&row.4, 40));
+        egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                egui::Grid::new("esp_migrate_grid")
+                    .num_columns(5)
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.strong("FormID");
+                        ui.strong("EditorID");
+                        ui.strong("Record · Field");
+                        ui.strong("Status");
+                        ui.strong("New source");
                         ui.end_row();
-                    }
-                });
-        });
+                        for row in &state.esp.rows {
+                            ui.label(format!("{:08X}", row.0));
+                            ui.label(truncate(&row.1, 18));
+                            ui.label(&row.2);
+                            let color = match row.3.as_str() {
+                                "added" => egui::Color32::from_rgb(120, 200, 120),
+                                "removed" => egui::Color32::from_rgb(220, 90, 90),
+                                "modified" => egui::Color32::from_rgb(220, 175, 80),
+                                _ => egui::Color32::GRAY,
+                            };
+                            ui.colored_label(color, &row.3);
+                            ui.label(truncate(&row.4, 40));
+                            ui.end_row();
+                        }
+                    });
+            });
     }
     action
 }
 
 fn run_esp_diff(state: &mut ToolsState) {
-    let (Some(old), Some(new)) = (state.esp.old_plugin.clone(), state.esp.new_plugin.clone()) else {
+    let (Some(old), Some(new)) = (state.esp.old_plugin.clone(), state.esp.new_plugin.clone())
+    else {
         return;
     };
     let read = |p: &std::path::Path| -> Option<Vec<bs_core::esp_handler::EspStringEntry>> {
@@ -1058,17 +1092,10 @@ fn run_esp_diff(state: &mut ToolsState) {
         state.esp.summary = "Cannot read the new plugin".into();
         return;
     };
-    let translated = state
-        .esp
-        .translated_plugin
-        .clone()
-        .and_then(|p| read(&p));
+    let translated = state.esp.translated_plugin.clone().and_then(|p| read(&p));
 
-    let entries = bs_core::esp_diff::compute_esp_diff(
-        &old_entries,
-        &new_entries,
-        translated.as_deref(),
-    );
+    let entries =
+        bs_core::esp_diff::compute_esp_diff(&old_entries, &new_entries, translated.as_deref());
     let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for e in &entries {
         *counts.entry(e.status().value()).or_default() += 1;
@@ -1096,7 +1123,9 @@ fn run_esp_diff(state: &mut ToolsState) {
 }
 
 fn run_vmad_scan(state: &mut ToolsState) {
-    let Some(plugin) = state.vmad.plugin.clone() else { return };
+    let Some(plugin) = state.vmad.plugin.clone() else {
+        return;
+    };
     match bs_core::esp_handler::scan_vmad(&plugin, "windows-1252") {
         Ok(result) => {
             state.vmad.rows = result
@@ -1125,7 +1154,9 @@ fn run_vmad_scan(state: &mut ToolsState) {
 }
 
 fn apply_vmad(state: &mut ToolsState) {
-    let Some(plugin) = state.vmad.plugin.clone() else { return };
+    let Some(plugin) = state.vmad.plugin.clone() else {
+        return;
+    };
     let mut edits: std::collections::HashMap<(u32, usize), String> =
         std::collections::HashMap::new();
     for row in &state.vmad.rows {
@@ -1139,7 +1170,11 @@ fn apply_vmad(state: &mut ToolsState) {
     }
     match bs_core::esp_handler::apply_vmad_translations(&plugin, &edits, "windows-1252", true) {
         Ok(_) => {
-            state.validate.summary = format!("Applied {} VMAD edit(s) to {}", edits.len(), plugin.display());
+            state.validate.summary = format!(
+                "Applied {} VMAD edit(s) to {}",
+                edits.len(),
+                plugin.display()
+            );
             for row in &mut state.vmad.rows {
                 row.original = row.translation.clone();
             }
@@ -1219,8 +1254,16 @@ fn run_width_fit(state: &mut ToolsState, rows: &[(String, String, String)]) {
                 r.translated.clone(),
                 r.width_px,
                 r.budget_px,
-                if r.budget_px > 0.0 { r.width_px / r.budget_px * 100.0 } else { 0.0 },
-                if r.source_width_px > 0.0 { r.width_px / r.source_width_px * 100.0 } else { 100.0 },
+                if r.budget_px > 0.0 {
+                    r.width_px / r.budget_px * 100.0
+                } else {
+                    0.0
+                },
+                if r.source_width_px > 0.0 {
+                    r.width_px / r.source_width_px * 100.0
+                } else {
+                    100.0
+                },
             )
         })
         .collect();
@@ -1263,19 +1306,24 @@ fn run_validate(state: &mut ToolsState) {
     let mut translated_index = source_index.clone();
 
     let scan = |dir: &std::path::Path, index: &mut bs_core::strings_validator::IdIndex| {
-        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
-            let Some(e) = path.extension().and_then(|e| e.to_str()) else { continue };
+            let Some(e) = path.extension().and_then(|e| e.to_str()) else {
+                continue;
+            };
             if !ext.contains(&e) {
                 continue;
             }
-            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { continue };
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
             // "<plugin>_<lang>" → key on plugin + ext.
             let plugin = stem.rsplit_once('_').map(|(p, _)| p).unwrap_or(stem);
             if let Ok(f) = bs_core::strings_file::BethesdaStringFile::load(&path) {
-                let ids: std::collections::HashSet<u32> =
-                    f.strings.iter().map(|s| s.id).collect();
+                let ids: std::collections::HashSet<u32> = f.strings.iter().map(|s| s.id).collect();
                 index.insert((plugin.to_string(), e.to_string()), Some(ids));
             }
         }
@@ -1299,16 +1347,12 @@ fn run_validate(state: &mut ToolsState) {
         } else {
             format!("{} missing ID(s)", f.missing_ids.len())
         };
-        state.validate.files.push((
-            format!("{}.{}", f.base, f.ext),
-            status.to_string(),
-            detail,
-        ));
+        state
+            .validate
+            .files
+            .push((format!("{}.{}", f.base, f.ext), status.to_string(), detail));
     }
-    state.validate.summary = format!(
-        "{} file(s) checked, {bad} with problems",
-        report.len(),
-    );
+    state.validate.summary = format!("{} file(s) checked, {bad} with problems", report.len(),);
     state.validate.scanned = true;
 }
 
@@ -1371,7 +1415,8 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
         let flag = if result.is_localized {
             egui::RichText::new("Localized ✓").color(egui::Color32::from_rgb(120, 200, 120))
         } else {
-            egui::RichText::new("Localized ✗ (missing flag)").color(egui::Color32::from_rgb(220, 90, 90))
+            egui::RichText::new("Localized ✗ (missing flag)")
+                .color(egui::Color32::from_rgb(220, 90, 90))
         };
         ui.label(flag);
         ui.separator();
@@ -1384,20 +1429,25 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
     });
 
     ui.add_space(4.0);
-    egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-        for issue in &result.issues {
-            let (glyph, colour) = match issue.severity.as_str() {
-                "error" => ("✗", egui::Color32::from_rgb(220, 90, 90)),
-                "warning" => ("⚠", egui::Color32::from_rgb(230, 170, 60)),
-                _ => ("ℹ", egui::Color32::from_rgb(90, 140, 230)),
-            };
-            ui.colored_label(colour, format!("{glyph} [{}] {}", issue.code, issue.message));
-            if !issue.detail.is_empty() {
-                ui.label(egui::RichText::new(&issue.detail).small().weak());
+    egui::ScrollArea::vertical()
+        .max_height(320.0)
+        .show(ui, |ui| {
+            for issue in &result.issues {
+                let (glyph, colour) = match issue.severity.as_str() {
+                    "error" => ("✗", egui::Color32::from_rgb(220, 90, 90)),
+                    "warning" => ("⚠", egui::Color32::from_rgb(230, 170, 60)),
+                    _ => ("ℹ", egui::Color32::from_rgb(90, 140, 230)),
+                };
+                ui.colored_label(
+                    colour,
+                    format!("{glyph} [{}] {}", issue.code, issue.message),
+                );
+                if !issue.detail.is_empty() {
+                    ui.label(egui::RichText::new(&issue.detail).small().weak());
+                }
+                ui.add_space(2.0);
             }
-            ui.add_space(2.0);
-        }
-    });
+        });
 
     // the patcher: only meaningful when the flag is missing
     ui.add_space(6.0);
@@ -1411,9 +1461,7 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
                         Ok(backup) => {
                             state.plugin.message =
                                 Some(format!("Flag set. Original saved to {}", backup.display()));
-                            if let Ok(updated) =
-                                bs_core::plugin_validator::validate_plugin(path)
-                            {
+                            if let Ok(updated) = bs_core::plugin_validator::validate_plugin(path) {
                                 state.plugin.result = Some(updated);
                             }
                         }
@@ -1421,7 +1469,10 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
                     }
                 }
             }
-            ui.label(egui::RichText::new("A localization plugin needs this flag — see the error above.").weak());
+            ui.label(
+                egui::RichText::new("A localization plugin needs this flag — see the error above.")
+                    .weak(),
+            );
         }
     });
     if let Some(message) = &state.plugin.message {
@@ -1484,7 +1535,10 @@ fn draw_batch_folder(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsA
             }
             ui.spinner();
         } else if ui
-            .add_enabled(state.batch.target_dir.is_some(), egui::Button::new("Start batch"))
+            .add_enabled(
+                state.batch.target_dir.is_some(),
+                egui::Button::new("Start batch"),
+            )
             .clicked()
         {
             action = Some(ToolsAction::StartBatchFolder);
@@ -1496,11 +1550,14 @@ fn draw_batch_folder(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsA
 
     if !state.batch.log.is_empty() {
         ui.add_space(4.0);
-        egui::ScrollArea::vertical().max_height(260.0).stick_to_bottom(true).show(ui, |ui| {
-            for line in &state.batch.log {
-                ui.label(egui::RichText::new(line).small().monospace());
-            }
-        });
+        egui::ScrollArea::vertical()
+            .max_height(260.0)
+            .stick_to_bottom(true)
+            .show(ui, |ui| {
+                for line in &state.batch.log {
+                    ui.label(egui::RichText::new(line).small().monospace());
+                }
+            });
     }
     action
 }
@@ -1561,51 +1618,52 @@ fn draw_dialogue_tree(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<Tools
     let filter = state.dialogue.filter.to_lowercase();
     let matches = |text: &str| filter.is_empty() || text.to_lowercase().contains(&filter);
 
-    egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-        for (quest_id, quest) in &tree.quests {
-            let topics = tree.quest_topics(*quest_id);
-            let visible = matches(&quest.name)
-                || topics.iter().any(|t| matches(&t.name));
-            if !visible {
-                continue;
-            }
-            let header = if quest.name.is_empty() {
-                format!("{quest_id:08X}")
-            } else {
-                quest.name.clone()
-            };
-            egui::CollapsingHeader::new(format!("◆ {header}"))
-                .default_open(!filter.is_empty())
-                .show(ui, |ui| {
-                    for topic in &topics {
-                        let responses = tree.topic_response_list(topic.form_id);
-                        let topic_visible = matches(&topic.name)
-                            || responses.iter().any(|r| {
-                                matches(&r.npc_line) || matches(&r.player_prompt)
-                            });
-                        if !topic_visible {
-                            continue;
+    egui::ScrollArea::vertical()
+        .max_height(420.0)
+        .show(ui, |ui| {
+            for (quest_id, quest) in &tree.quests {
+                let topics = tree.quest_topics(*quest_id);
+                let visible = matches(&quest.name) || topics.iter().any(|t| matches(&t.name));
+                if !visible {
+                    continue;
+                }
+                let header = if quest.name.is_empty() {
+                    format!("{quest_id:08X}")
+                } else {
+                    quest.name.clone()
+                };
+                egui::CollapsingHeader::new(format!("◆ {header}"))
+                    .default_open(!filter.is_empty())
+                    .show(ui, |ui| {
+                        for topic in &topics {
+                            let responses = tree.topic_response_list(topic.form_id);
+                            let topic_visible = matches(&topic.name)
+                                || responses
+                                    .iter()
+                                    .any(|r| matches(&r.npc_line) || matches(&r.player_prompt));
+                            if !topic_visible {
+                                continue;
+                            }
+                            ui_collapsing_topic(ui, topic, &responses, &filter, &mut action);
                         }
-                        ui_collapsing_topic(ui, topic, &responses, &filter, &mut action);
-                    }
-                    // orphan topics with no quest still deserve their responses
-                });
-        }
-        for topic in tree.orphan_topics() {
-            if !matches(&topic.name) {
-                continue;
+                        // orphan topics with no quest still deserve their responses
+                    });
             }
-            let responses = tree.topic_response_list(topic.form_id);
-            if !filter.is_empty()
-                && !responses
-                    .iter()
-                    .any(|r| matches(&r.npc_line) || matches(&r.player_prompt))
-            {
-                continue;
+            for topic in tree.orphan_topics() {
+                if !matches(&topic.name) {
+                    continue;
+                }
+                let responses = tree.topic_response_list(topic.form_id);
+                if !filter.is_empty()
+                    && !responses
+                        .iter()
+                        .any(|r| matches(&r.npc_line) || matches(&r.player_prompt))
+                {
+                    continue;
+                }
+                ui_collapsing_topic(ui, topic, &responses, &filter, &mut action);
             }
-            ui_collapsing_topic(ui, topic, &responses, &filter, &mut action);
-        }
-    });
+        });
     action
 }
 
@@ -1633,7 +1691,9 @@ fn ui_collapsing_topic(
                 ui.horizontal(|ui| {
                     ui.monospace(format!("{:08X}", response.form_id));
                     if !response.player_prompt.is_empty() {
-                        ui.label(egui::RichText::new(format!("» {}", response.player_prompt)).strong());
+                        ui.label(
+                            egui::RichText::new(format!("» {}", response.player_prompt)).strong(),
+                        );
                     }
                     if !response.npc_line.is_empty() {
                         ui.label(&response.npc_line);

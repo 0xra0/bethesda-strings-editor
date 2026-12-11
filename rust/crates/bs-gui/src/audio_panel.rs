@@ -37,7 +37,8 @@ impl AudioEngine {
     pub fn play(&mut self, path: &std::path::Path) -> Result<(), String> {
         self.ensure_stream()?;
         self.stop();
-        let file = std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+        let file =
+            std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
         let source = rodio::Decoder::new(std::io::BufReader::new(file))
             .map_err(|e| format!("decode {}: {e}", path.display()))?;
         let (_, handle) = self.stream.as_ref().unwrap();
@@ -153,10 +154,7 @@ impl AudioPanel {
             self.original_wav = None;
             return;
         }
-        self.status = Some(format!(
-            "{} voice type(s) for {form_id:08X}",
-            types.len()
-        ));
+        self.status = Some(format!("{} voice type(s) for {form_id:08X}", types.len()));
         self.voice_types = types;
         self.selected_voice = 0;
         self.load_original(slots);
@@ -266,11 +264,7 @@ impl AudioPanel {
 }
 
 /// Build a VoiceIndex in the background and store voice types for a FormID.
-pub fn resolve_voice_types_async(
-    data_dir: PathBuf,
-    form_id: u32,
-    slots: &AudioSlots,
-) {
+pub fn resolve_voice_types_async(data_dir: PathBuf, form_id: u32, slots: &AudioSlots) {
     let index_slot = slots.index.clone();
     let types_slot = slots.voice_types.clone();
     let building = slots.building.clone();

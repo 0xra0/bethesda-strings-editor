@@ -1,9 +1,7 @@
 //! Ports of `tests/test_diff_viewer.py` semantics — lossless scripts, change
 //! detection, and side-by-side pairing.
 
-use bs_gui::diff_view::{
-    apply_ops, change_counts, diff, side_by_side, DiffOp, Granularity,
-};
+use bs_gui::diff_view::{apply_ops, change_counts, diff, side_by_side, DiffOp, Granularity};
 
 #[test]
 fn identical_text_is_all_equal() {
@@ -17,8 +15,13 @@ fn word_insert_detected() {
     let ops = diff("The ship", "The large ship", Granularity::Word);
     let (left, right) = apply_ops(&ops);
     assert_eq!(left, "The ship", "script must be lossless on the left");
-    assert_eq!(right, "The large ship", "script must be lossless on the right");
-    assert!(ops.iter().any(|o| matches!(o, DiffOp::Insert(t) if t.contains("large"))));
+    assert_eq!(
+        right, "The large ship",
+        "script must be lossless on the right"
+    );
+    assert!(ops
+        .iter()
+        .any(|o| matches!(o, DiffOp::Insert(t) if t.contains("large"))));
 }
 
 #[test]
@@ -27,12 +30,18 @@ fn word_delete_detected() {
     let (left, right) = apply_ops(&ops);
     assert_eq!(left, "The very large ship");
     assert_eq!(right, "The large ship");
-    assert!(ops.iter().any(|o| matches!(o, DiffOp::Delete(t) if t.contains("very"))));
+    assert!(ops
+        .iter()
+        .any(|o| matches!(o, DiffOp::Delete(t) if t.contains("very"))));
 }
 
 #[test]
 fn translation_change_is_visible() {
-    let ops = diff("To Ukrainian:\nHello", "До української:\nПривіт", Granularity::Word);
+    let ops = diff(
+        "To Ukrainian:\nHello",
+        "До української:\nПривіт",
+        Granularity::Word,
+    );
     let (_, right) = apply_ops(&ops);
     assert_eq!(right, "До української:\nПривіт");
     let (changed_left, changed_right) = change_counts(&ops);

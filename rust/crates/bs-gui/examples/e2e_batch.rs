@@ -23,10 +23,10 @@ fn main() {
     let count: usize = args.next().and_then(|c| c.parse().ok()).unwrap_or(50);
     let path = PathBuf::from(path);
 
-    let url = std::env::var("STRATA_URL")
-        .unwrap_or_else(|_| bs_gui::strata::DEFAULT_URL.to_string());
-    let model = std::env::var("STRATA_MODEL")
-        .unwrap_or_else(|_| bs_gui::strata::DEFAULT_MODEL.to_string());
+    let url =
+        std::env::var("STRATA_URL").unwrap_or_else(|_| bs_gui::strata::DEFAULT_URL.to_string());
+    let model =
+        std::env::var("STRATA_MODEL").unwrap_or_else(|_| bs_gui::strata::DEFAULT_MODEL.to_string());
     let source_lang = std::env::var("SRC_LANG").unwrap_or_else(|_| "ru".into());
     let target_lang = std::env::var("TGT_LANG").unwrap_or_else(|_| "uk".into());
 
@@ -94,6 +94,7 @@ fn main() {
             index: i,
             string_id: String::new(),
             source: text.clone(),
+            character_addendum: String::new(),
         })
         .collect();
 
@@ -159,8 +160,7 @@ fn main() {
                     }
                 }
                 if report.has_issues() {
-                    let (fixed, applied) =
-                        checker.auto_fix(source, &text, &report);
+                    let (fixed, applied) = checker.auto_fix(source, &text, &report);
                     if !applied.is_empty() {
                         autofixed += 1;
                         final_text = fixed;
@@ -178,9 +178,7 @@ fn main() {
             }
         }
     }
-    println!(
-        "QC       {errors} error(s), {warnings} warning(s), {autofixed} row(s) auto-fixed"
-    );
+    println!("QC       {errors} error(s), {warnings} warning(s), {autofixed} row(s) auto-fixed");
     for (code, n) in &codes {
         println!("         {code} × {n}");
     }
@@ -213,7 +211,10 @@ fn main() {
     }
     for (before, after) in file.strings.iter().zip(reloaded.strings.iter()) {
         if before.id != after.id {
-            println!("✗ id order changed at {:#010X} → {:#010X}", before.id, after.id);
+            println!(
+                "✗ id order changed at {:#010X} → {:#010X}",
+                before.id, after.id
+            );
             std::process::exit(1);
         }
         if before.get_string(&encoding) != after.get_string(&encoding) {
@@ -256,11 +257,8 @@ fn main() {
         (base.clone(), ext.clone()),
         Some(reloaded.strings.iter().map(|s| s.id).collect()),
     );
-    let reports = bs_core::strings_validator::validate_translation(
-        &source_index,
-        &translated_index,
-        20,
-    );
+    let reports =
+        bs_core::strings_validator::validate_translation(&source_index, &translated_index, 20);
     for report in &reports {
         println!(
             "validate {} .{}: {} (source {} / translated {})",

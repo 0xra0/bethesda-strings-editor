@@ -83,8 +83,25 @@ fn trim_punct(word: &str) -> &str {
     word.trim_matches(|c: char| {
         matches!(
             c,
-            '.' | ',' | ';' | ':' | '!' | '?' | '"' | '\'' | '(' | ')' | '[' | ']' | '«' | '»'
-                | '…' | '—' | '–' | '-' | 'ʼ' | '`'
+            '.' | ','
+                | ';'
+                | ':'
+                | '!'
+                | '?'
+                | '"'
+                | '\''
+                | '('
+                | ')'
+                | '['
+                | ']'
+                | '«'
+                | '»'
+                | '…'
+                | '—'
+                | '–'
+                | '-'
+                | 'ʼ'
+                | '`'
         )
     })
 }
@@ -221,7 +238,9 @@ pub fn parse_pipe_output(stdout: &str, words: &[String]) -> Vec<(String, Vec<Str
         if line.starts_with('@') || line.is_empty() {
             continue;
         }
-        let Some(word) = words.get(answered) else { break };
+        let Some(word) = words.get(answered) else {
+            break;
+        };
         answered += 1;
         if line.starts_with('*') || line.starts_with('-') || line.starts_with('+') {
             continue; // correct
@@ -249,11 +268,7 @@ pub fn parse_pipe_output(stdout: &str, words: &[String]) -> Vec<(String, Vec<Str
 ///
 /// Returns `(misspelled_word, suggestions)` pairs. Empty when no dictionary is
 /// available for the language.
-pub fn check_spelling(
-    text: &str,
-    lang: &str,
-    source_text: &str,
-) -> Vec<(String, Vec<String>)> {
+pub fn check_spelling(text: &str, lang: &str, source_text: &str) -> Vec<(String, Vec<String>)> {
     let backend = detect_backend(lang);
     if backend == Backend::None {
         return Vec::new();

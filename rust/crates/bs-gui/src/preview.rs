@@ -243,19 +243,15 @@ pub fn render(
         (box_w, box_h, preset.font_size, top_y, x)
     };
 
-    let box_rect = egui::Rect::from_min_size(
-        egui::pos2(text_x, top_y),
-        egui::vec2(box_w, box_h),
-    );
+    let box_rect = egui::Rect::from_min_size(egui::pos2(text_x, top_y), egui::vec2(box_w, box_h));
     ui.painter()
         .rect_filled(box_rect, preset.corner_r, preset.frame_bg);
-    ui.painter()
-        .rect_stroke(
-            box_rect,
-            preset.corner_r,
-            egui::Stroke::new(1.0_f32, preset.border),
-            egui::StrokeKind::Inside,
-        );
+    ui.painter().rect_stroke(
+        box_rect,
+        preset.corner_r,
+        egui::Stroke::new(1.0_f32, preset.border),
+        egui::StrokeKind::Inside,
+    );
 
     // speaker label above the dialogue panel
     let mut text_top = box_rect.top() + preset.pad;
@@ -280,9 +276,14 @@ pub fn render(
     let lines = wrap_lines(ui.painter(), &clean, font_id.clone(), wrap_width, font_size);
     let line_height = font_size * 1.35;
     for (i, line) in lines.iter().enumerate().take(preset.max_lines) {
-        let galley = ui.painter().layout_no_wrap(line.clone(), font_id.clone(), preset.fg);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(line.clone(), font_id.clone(), preset.fg);
         ui.painter().galley(
-            egui::pos2(box_rect.left() + preset.pad, text_top + i as f32 * line_height),
+            egui::pos2(
+                box_rect.left() + preset.pad,
+                text_top + i as f32 * line_height,
+            ),
             galley,
             preset.fg,
         );

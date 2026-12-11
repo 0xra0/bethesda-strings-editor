@@ -12,8 +12,8 @@ fn main() {
         std::process::exit(2);
     };
     let show: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
-    let file = bs_core::strings_file::BethesdaStringFile::load(std::path::Path::new(path))
-        .expect("load");
+    let file =
+        bs_core::strings_file::BethesdaStringFile::load(std::path::Path::new(path)).expect("load");
     let enc = file.encoding.clone();
     let mut non_empty = 0;
     let mut cyr = 0usize;
@@ -29,7 +29,10 @@ fn main() {
         if !text.trim().is_empty() {
             non_empty += 1;
         }
-        cyr += text.chars().filter(|c| c.is_alphabetic() && !c.is_ascii()).count();
+        cyr += text
+            .chars()
+            .filter(|c| c.is_alphabetic() && !c.is_ascii())
+            .count();
         latin += text.chars().filter(|c| c.is_ascii_alphabetic()).count();
         if text.chars().any(|c| RU_ONLY.contains(c)) {
             russian_only += 1;
@@ -50,7 +53,10 @@ fn main() {
     }
 
     println!("file        {path}");
-    println!("encoding    {enc} (confidence {:.0}%)", file.encoding_confidence * 100.0);
+    println!(
+        "encoding    {enc} (confidence {:.0}%)",
+        file.encoding_confidence * 100.0
+    );
     println!("entries     {} ({non_empty} non-empty)", file.strings.len());
     println!("ids ordered {ids_sorted}");
     println!("letters     {cyr} non-ASCII alphabetic, {latin} ASCII");
@@ -58,6 +64,10 @@ fn main() {
     println!("leaks       {leaks}");
 
     for entry in file.strings.iter().take(show) {
-        println!("{:08X}  {}", entry.id, entry.get_string(&enc).replace('\n', "⏎"));
+        println!(
+            "{:08X}  {}",
+            entry.id,
+            entry.get_string(&enc).replace('\n', "⏎")
+        );
     }
 }

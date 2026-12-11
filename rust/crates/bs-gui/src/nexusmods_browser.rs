@@ -181,7 +181,11 @@ impl NexusBrowser {
         let Some(result) = self.results.iter().find(|r| r.mod_id == mod_id).cloned() else {
             return;
         };
-        if self.selected_mod.as_ref().is_some_and(|m| m.mod_id == mod_id) {
+        if self
+            .selected_mod
+            .as_ref()
+            .is_some_and(|m| m.mod_id == mod_id)
+        {
             return;
         }
         self.selected_mod = Some(result);
@@ -251,8 +255,8 @@ impl NexusBrowser {
         let total2 = total.clone();
         std::thread::spawn(move || {
             let outcome = run_download(
-                &client, domain, mod_id, file_id, &file_name, &mod_name, &dest_dir,
-                action, &cancel2, &done2, &total2,
+                &client, domain, mod_id, file_id, &file_name, &mod_name, &dest_dir, action,
+                &cancel2, &done2, &total2,
             );
             if let Ok(mut guard) = dl_slot.lock() {
                 *guard = Some(outcome);
@@ -287,8 +291,11 @@ impl NexusBrowser {
                     Ok(results) => {
                         let n = results.len();
                         self.results = results;
-                        self.count_label =
-                            if n == 1 { "1 result".into() } else { format!("{n} results") };
+                        self.count_label = if n == 1 {
+                            "1 result".into()
+                        } else {
+                            format!("{n} results")
+                        };
                         self.set_status("", false);
                     }
                     Err(e) => self.set_status(format!("Search failed: {e}"), true),
@@ -935,13 +942,15 @@ impl NexusBrowser {
                                 );
                             }
                             None => {
-                                let (rect, _) = ui
-                                    .allocate_exact_size(
-                                        egui::vec2(213.0, 121.0),
-                                        egui::Sense::hover(),
-                                    );
-                                ui.painter()
-                                    .rect_filled(rect, 0.0, Color32::from_rgb(0x0d, 0x0d, 0x1a));
+                                let (rect, _) = ui.allocate_exact_size(
+                                    egui::vec2(213.0, 121.0),
+                                    egui::Sense::hover(),
+                                );
+                                ui.painter().rect_filled(
+                                    rect,
+                                    0.0,
+                                    Color32::from_rgb(0x0d, 0x0d, 0x1a),
+                                );
                                 ui.painter().text(
                                     rect.center(),
                                     egui::Align2::CENTER_CENTER,
@@ -955,7 +964,9 @@ impl NexusBrowser {
                         ui.label(egui::RichText::new(&result.name).strong().size(10.0));
                         if !result.author.is_empty() {
                             ui.label(
-                                egui::RichText::new(format!("by {}", result.author)).weak().small(),
+                                egui::RichText::new(format!("by {}", result.author))
+                                    .weak()
+                                    .small(),
                             );
                         }
                         let mut stats = Vec::new();
@@ -970,7 +981,9 @@ impl NexusBrowser {
                         }
                         if result.updated_ts > 0 {
                             ui.label(
-                                egui::RichText::new(fmt_date(result.updated_ts)).weak().small(),
+                                egui::RichText::new(fmt_date(result.updated_ts))
+                                    .weak()
+                                    .small(),
                             );
                         }
                     });
@@ -989,7 +1002,9 @@ fn open_in_browser(url: &str) {
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(url).spawn();
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", "start", "", url])
+        .spawn();
 }
 
 /// 1234 → "1.2k" (the Python `_fmt`).

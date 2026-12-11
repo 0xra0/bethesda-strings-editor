@@ -5,7 +5,9 @@
 use bs_gui::nexusmods::NexusClient;
 
 fn main() {
-    let key = std::env::args().nth(2).expect("usage: nexus_groups <api-key>");
+    let key = std::env::args()
+        .nth(2)
+        .expect("usage: nexus_groups <api-key>");
     let client = NexusClient::new(&key).expect("client");
     let domain = "starfield";
 
@@ -45,7 +47,10 @@ fn main() {
             }
             Err(ureq::Error::Status(code, r)) => {
                 let text = r.into_string().unwrap_or_default();
-                println!("group {id}: GET {code} {}", text.chars().take(200).collect::<String>());
+                println!(
+                    "group {id}: GET {code} {}",
+                    text.chars().take(200).collect::<String>()
+                );
             }
             Err(e) => println!("group {id}: {e}"),
         }

@@ -78,7 +78,8 @@ impl SessionStore {
             Some(existing) => *existing = session,
             None => self.sessions.push(session),
         }
-        self.sessions.sort_by_key(|s| std::cmp::Reverse(s.updated_at));
+        self.sessions
+            .sort_by_key(|s| std::cmp::Reverse(s.updated_at));
         self.save()
     }
 

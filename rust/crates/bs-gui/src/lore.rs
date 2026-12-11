@@ -72,10 +72,9 @@ pub fn strip_markup(text: &str) -> String {
             if j - i >= 2 {
                 // Find the closing run and skip *both* runs, so a heading
                 // `== History ==` leaves only its text.
-                if let Some(k) = (j..chars.len()).find(|&k| {
-                    chars[k] == '='
-                        && (k + 1 >= chars.len() || chars[k + 1] == '=')
-                }) {
+                if let Some(k) = (j..chars.len())
+                    .find(|&k| chars[k] == '=' && (k + 1 >= chars.len() || chars[k + 1] == '='))
+                {
                     // Keep the heading text between the two runs.
                     out.push(' ');
                     out.extend(chars[j..k].iter());
@@ -118,9 +117,8 @@ fn find_seq(chars: &[char], from: usize, seq: &str) -> Option<usize> {
     if needle.is_empty() {
         return None;
     }
-    (from..chars.len().saturating_sub(needle.len() - 1)).find(|&j| {
-        j + needle.len() <= chars.len() && chars[j..j + needle.len()] == needle[..]
-    })
+    (from..chars.len().saturating_sub(needle.len() - 1))
+        .find(|&j| j + needle.len() <= chars.len() && chars[j..j + needle.len()] == needle[..])
 }
 
 /// Tokenise for the inverted index: lowercase alphanumeric runs.
@@ -209,10 +207,7 @@ impl LoreDb {
         if content.chars().count() > MAX_CONTENT_CHARS {
             content = content.chars().take(MAX_CONTENT_CHARS).collect();
         }
-        let article = LoreArticle {
-            content,
-            ..article
-        };
+        let article = LoreArticle { content, ..article };
         match self.articles.iter_mut().find(|a| a.title == article.title) {
             Some(existing) => *existing = article,
             None => self.articles.push(article),
@@ -266,7 +261,13 @@ impl LoreDb {
         // "Va'ruun" — the original strips them, and so does this.
         let safe: String = query
             .chars()
-            .map(|c| if c.is_alphanumeric() || c.is_whitespace() || c == '-' { c } else { ' ' })
+            .map(|c| {
+                if c.is_alphanumeric() || c.is_whitespace() || c == '-' {
+                    c
+                } else {
+                    ' '
+                }
+            })
             .collect();
         let terms = tokenize(&safe);
         if terms.is_empty() {
@@ -457,9 +458,7 @@ fn clean_for_query(text: &str) -> String {
                     .next()
                     .map(|c| c.is_uppercase())
                     .unwrap_or(false)
-                    && inner
-                        .chars()
-                        .all(|c| c.is_alphanumeric() || c == '_')
+                    && inner.chars().all(|c| c.is_alphanumeric() || c == '_')
                 {
                     i = close + 1;
                     out.push(' ');
@@ -483,7 +482,12 @@ pub fn extract_query_terms(text: &str) -> String {
         nouns.truncate(6);
         return nouns.join(" ");
     }
-    clean.chars().take(60).collect::<String>().trim().to_string()
+    clean
+        .chars()
+        .take(60)
+        .collect::<String>()
+        .trim()
+        .to_string()
 }
 
 /// Queries the lore database and formats context snippets for AI prompts.

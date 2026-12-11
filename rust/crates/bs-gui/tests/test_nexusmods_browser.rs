@@ -7,7 +7,10 @@ fn games_table_matches_the_python_dict() {
     // (name, domain, id) rows — pinned so a typo in a domain slug fails here
     assert_eq!(GAMES.len(), 6);
     assert_eq!(GAMES[0], ("Starfield", "starfield", 4853));
-    assert_eq!(GAMES[1], ("Skyrim Special Edition", "skyrimspecialedition", 1704));
+    assert_eq!(
+        GAMES[1],
+        ("Skyrim Special Edition", "skyrimspecialedition", 1704)
+    );
     assert_eq!(GAMES[2], ("Skyrim (Legendary Edition)", "skyrim", 110));
     assert_eq!(GAMES[3], ("Fallout 4", "fallout4", 1151));
     assert_eq!(GAMES[4], ("Fallout: New Vegas", "falloutnv", 130));
@@ -61,8 +64,11 @@ fn zip_extraction_pulls_only_wanted_extensions() {
     let zip_path = dir.path().join("bundle.zip");
     let file = std::fs::File::create(&zip_path).unwrap();
     let mut zip = zip::ZipWriter::new(file);
-    zip.start_file("mytranslation_de.strings", zip::write::FileOptions::default())
-        .unwrap();
+    zip.start_file(
+        "mytranslation_de.strings",
+        zip::write::FileOptions::default(),
+    )
+    .unwrap();
     zip.write_all(b"\x00\x00\x00\x00hi").unwrap();
     zip.start_file("readme.txt", zip::write::FileOptions::default())
         .unwrap();
@@ -78,7 +84,11 @@ fn zip_extraction_pulls_only_wanted_extensions() {
         &out,
         bs_gui::nexusmods::STRINGS_EXTS,
     );
-    assert_eq!(strings.len(), 1, "only the .strings member matches: {strings:?}");
+    assert_eq!(
+        strings.len(),
+        1,
+        "only the .strings member matches: {strings:?}"
+    );
     assert!(strings[0].ends_with("mytranslation_de.strings"));
 
     let plugins = bs_gui::nexusmods_browser::extract_archive_for_test(
@@ -106,5 +116,10 @@ fn upload_xml_lists_parts_in_order() {
 #[test]
 fn uploader_progress_slot_starts_at_zero() {
     let uploader = bs_gui::nexusmods_upload::NexusModsUploader::new("key");
-    assert_eq!(uploader.progress_bytes.load(std::sync::atomic::Ordering::Relaxed), 0);
+    assert_eq!(
+        uploader
+            .progress_bytes
+            .load(std::sync::atomic::Ordering::Relaxed),
+        0
+    );
 }

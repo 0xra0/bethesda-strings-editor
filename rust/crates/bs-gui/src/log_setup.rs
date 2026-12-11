@@ -88,11 +88,7 @@ fn timestamp() -> String {
 
 /// Where the log file lives (for the About/help text).
 pub fn log_path() -> Option<PathBuf> {
-    LOGGER
-        .lock()
-        .unwrap()
-        .as_ref()
-        .map(|l| l.path.clone())
+    LOGGER.lock().unwrap().as_ref().map(|l| l.path.clone())
 }
 
 #[cfg(test)]

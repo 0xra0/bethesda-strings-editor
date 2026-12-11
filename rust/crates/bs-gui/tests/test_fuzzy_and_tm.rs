@@ -118,11 +118,7 @@ fn index_matches_full_scan_winner() {
         "Reload",
         "Completely different",
     ] {
-        let full = best_fuzzy_match(
-            query,
-            pool.iter().map(|s| (*s, translations[*s])),
-            5.0,
-        );
+        let full = best_fuzzy_match(query, pool.iter().map(|s| (*s, translations[*s])), 5.0);
         let via_index = {
             let candidates: Vec<(&str, &str)> = index
                 .candidates(query)
@@ -150,7 +146,10 @@ fn index_narrows_the_pool() {
         index.add(s);
     }
     let candidates = index.candidates("Alpha beta gamma");
-    assert!(candidates.len() < 3, "filter must drop unreachable candidates");
+    assert!(
+        candidates.len() < 3,
+        "filter must drop unreachable candidates"
+    );
 }
 
 #[test]
@@ -209,10 +208,7 @@ fn tm_size_counts_both_indexes() {
 
     // source-keyed (miner-style) entries alone must make the TM non-empty —
     // this is the regression that silently switched the TM off everywhere.
-    let added = tm.add_pairs(
-        [("Search".to_string(), "Durchsuchen".to_string())],
-        false,
-    );
+    let added = tm.add_pairs([("Search".to_string(), "Durchsuchen".to_string())], false);
     assert_eq!(added, 1);
     assert!(!tm.is_empty());
     assert_eq!(tm.len(), 1);
@@ -269,7 +265,10 @@ fn tm_snapshot_hex_id_shape() {
     let path = tmp.path().join("tm.json");
     tm.save_snapshot(Some(&path)).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"1234\""), "ids stored as hex strings: {text}");
+    assert!(
+        text.contains("\"1234\""),
+        "ids stored as hex strings: {text}"
+    );
 
     let mut tm2 = TranslationMemory::new();
     tm2.load_snapshot(Some(&path));
@@ -280,8 +279,11 @@ fn tm_snapshot_hex_id_shape() {
 fn tm_load_txt_export_fills_both_maps() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("tm.txt");
-    std::fs::write(&path, "0 0x00000007 \"Hello\" \"Привіт\"\n1 0x00000008 \"Open\" \"\"\n")
-        .unwrap();
+    std::fs::write(
+        &path,
+        "0 0x00000007 \"Hello\" \"Привіт\"\n1 0x00000008 \"Open\" \"\"\n",
+    )
+    .unwrap();
     let mut tm = TranslationMemory::new();
     let n = tm.load(&path);
     assert_eq!(n, 1, "empty translation line is skipped");
@@ -305,8 +307,14 @@ fn tm_fuzzy_lookup_after_both_exact_miss() {
     let mut tm = TranslationMemory::new();
     tm.add_pairs(
         [
-            ("Open the airlock door".to_string(), "Відчиніть двері шлюзу".to_string()),
-            ("Close the cargo bay".to_string(), "Зачиніть вантажний відсік".to_string()),
+            (
+                "Open the airlock door".to_string(),
+                "Відчиніть двері шлюзу".to_string(),
+            ),
+            (
+                "Close the cargo bay".to_string(),
+                "Зачиніть вантажний відсік".to_string(),
+            ),
         ],
         false,
     );

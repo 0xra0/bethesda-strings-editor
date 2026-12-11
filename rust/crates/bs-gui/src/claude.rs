@@ -28,7 +28,10 @@ pub const CLAUDE_MODELS: &[(&str, &str)] = &[
         "claude-sonnet-4-6",
         "Claude Sonnet 4.6 — balanced quality & speed",
     ),
-    ("claude-opus-4-8", "Claude Opus 4.8 — highest quality, slower"),
+    (
+        "claude-opus-4-8",
+        "Claude Opus 4.8 — highest quality, slower",
+    ),
 ];
 
 pub const DEFAULT_MODEL: &str = "claude-haiku-4-5";
@@ -43,9 +46,24 @@ pub struct Pricing {
 
 pub fn pricing_for(model: &str) -> Pricing {
     match model {
-        "claude-sonnet-4-6" => Pricing { input: 3.0, output: 15.0, cache_write: 3.75, cache_read: 0.30 },
-        "claude-opus-4-8" => Pricing { input: 15.0, output: 75.0, cache_write: 18.75, cache_read: 1.50 },
-        _ => Pricing { input: 0.80, output: 4.00, cache_write: 1.00, cache_read: 0.08 },
+        "claude-sonnet-4-6" => Pricing {
+            input: 3.0,
+            output: 15.0,
+            cache_write: 3.75,
+            cache_read: 0.30,
+        },
+        "claude-opus-4-8" => Pricing {
+            input: 15.0,
+            output: 75.0,
+            cache_write: 18.75,
+            cache_read: 1.50,
+        },
+        _ => Pricing {
+            input: 0.80,
+            output: 4.00,
+            cache_write: 1.00,
+            cache_read: 0.08,
+        },
     }
 }
 
@@ -192,7 +210,11 @@ impl ClaudeApiClient {
     pub fn new(api_key: &str, model: &str) -> Self {
         Self {
             api_key: api_key.to_string(),
-            model: if model.is_empty() { DEFAULT_MODEL.into() } else { model.into() },
+            model: if model.is_empty() {
+                DEFAULT_MODEL.into()
+            } else {
+                model.into()
+            },
             version: "2023-06-01".into(),
             timeout_secs: 300,
         }
@@ -219,9 +241,10 @@ impl ClaudeApiClient {
 
             match response {
                 Ok(resp) => {
-                    return resp
-                        .into_json::<Value>()
-                        .map_err(|e| ClaudeApiError { status: None, message: e.to_string() });
+                    return resp.into_json::<Value>().map_err(|e| ClaudeApiError {
+                        status: None,
+                        message: e.to_string(),
+                    });
                 }
                 Err(ureq::Error::Status(code, resp)) => {
                     let headers = resp.headers_names();
@@ -231,7 +254,10 @@ impl ClaudeApiClient {
                     let retriable = is_retriable_status(code);
                     let last = attempt == MAX_RETRIES - 1;
                     if !retriable || last {
-                        return Err(ClaudeApiError { status: Some(code), message });
+                        return Err(ClaudeApiError {
+                            status: Some(code),
+                            message,
+                        });
                     }
                     // Honour Retry-After when the server sends one.
                     let wait = retry_after_seconds(&headers)
@@ -250,7 +276,10 @@ impl ClaudeApiClient {
                     // Transport-level errors (DNS, TLS, timeout) are retriable
                     // connection failures.
                     if attempt == MAX_RETRIES - 1 {
-                        return Err(ClaudeApiError { status: None, message: e.to_string() });
+                        return Err(ClaudeApiError {
+                            status: None,
+                            message: e.to_string(),
+                        });
                     }
                     let wait = (delay + jitter()).min(MAX_DELAY);
                     delay *= 2.0;
@@ -295,7 +324,10 @@ impl ClaudeApiClient {
         let content = response
             .get("content")
             .and_then(|c| c.as_array())
-            .ok_or_else(|| ClaudeApiError { status: None, message: "missing content block".into() })?;
+            .ok_or_else(|| ClaudeApiError {
+                status: None,
+                message: "missing content block".into(),
+            })?;
         let mut text = String::new();
         for block in content {
             if block.get("type").and_then(|t| t.as_str()) == Some("text") {
@@ -314,7 +346,11 @@ impl ClaudeApiClient {
     }
 
     /// Non-streaming chat turn (single or multi-turn).
-    pub fn chat(&self, messages: &[(String, String)], system: &str) -> Result<String, ClaudeApiError> {
+    pub fn chat(
+        &self,
+        messages: &[(String, String)],
+        system: &str,
+    ) -> Result<String, ClaudeApiError> {
         let msgs: Vec<Value> = messages
             .iter()
             .map(|(role, text)| serde_json::json!({"role": role, "content": text}))
@@ -450,7 +486,11 @@ pub fn claude_code_available() -> bool {
 impl ClaudeCodeClient {
     pub fn new(model: &str) -> Self {
         Self {
-            model: if model.is_empty() { DEFAULT_MODEL.into() } else { model.into() },
+            model: if model.is_empty() {
+                DEFAULT_MODEL.into()
+            } else {
+                model.into()
+            },
             timeout: default_timeout(),
             usage: Mutex::new(Usage::default()),
         }
@@ -479,7 +519,11 @@ impl ClaudeCodeClient {
         argv
     }
 
-    fn invoke(&self, argv: &[String], prompt: &str) -> Result<std::process::Output, ClaudeCodeError> {
+    fn invoke(
+        &self,
+        argv: &[String],
+        prompt: &str,
+    ) -> Result<std::process::Output, ClaudeCodeError> {
         let mut cmd = std::process::Command::new(&argv[0]);
         cmd.args(&argv[1..])
             .stdin(std::process::Stdio::piped())
@@ -502,7 +546,6 @@ impl ClaudeCodeClient {
                 .map_err(|e| ClaudeCodeError(e.to_string()))?;
         }
         match child.wait_timeout(self.timeout) {
-
             Ok(Some(_status)) => child
                 .wait_with_output()
                 .map_err(|e| ClaudeCodeError(e.to_string())),
@@ -597,13 +640,11 @@ impl ClaudeCodeClient {
                 Ok(_) => {} // parsed despite nonzero exit — treat as success below
                 Err(_) => {
                     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-                    return Err(ClaudeCodeError(
-                        if stderr.is_empty() {
-                            format!("claude CLI exited with code {}", output.status)
-                        } else {
-                            stderr.chars().take(500).collect()
-                        },
-                    ));
+                    return Err(ClaudeCodeError(if stderr.is_empty() {
+                        format!("claude CLI exited with code {}", output.status)
+                    } else {
+                        stderr.chars().take(500).collect()
+                    }));
                 }
             }
         }
@@ -618,12 +659,20 @@ impl ClaudeCodeClient {
     }
 
     /// Multi-turn chat flattened into one CLI prompt.
-    pub fn chat(&self, messages: &[(String, String)], system: &str) -> Result<String, ClaudeCodeError> {
+    pub fn chat(
+        &self,
+        messages: &[(String, String)],
+        system: &str,
+    ) -> Result<String, ClaudeCodeError> {
         self.run(system, &flatten_messages(messages))
     }
 
     /// Non-streaming stand-in for the API's `chat_stream` (one chunk).
-    pub fn chat_stream(&self, messages: &[(String, String)], system: &str) -> Result<String, ClaudeCodeError> {
+    pub fn chat_stream(
+        &self,
+        messages: &[(String, String)],
+        system: &str,
+    ) -> Result<String, ClaudeCodeError> {
         self.chat(messages, system)
     }
 }
@@ -652,6 +701,8 @@ pub fn flatten_messages(messages: &[(String, String)]) -> String {
 pub struct ClaudeBatchRequest {
     pub index: usize,
     pub source: String,
+    /// Character-voice addendum from a Character Profile assigned to the row.
+    pub character_addendum: String,
 }
 
 pub struct ClaudeBatchResult {
@@ -695,7 +746,11 @@ pub fn start_claude_batch(
     let queue: Arc<Mutex<Vec<ClaudeBatchRequest>>> = Arc::new(Mutex::new(requests));
     let uses_cli = is_claude_code_model(&model);
     // One subprocess per request on the CLI backend, so it gets fewer workers.
-    let n_workers = if uses_cli { workers.clamp(1, 3) } else { workers.clamp(1, 16) };
+    let n_workers = if uses_cli {
+        workers.clamp(1, 3)
+    } else {
+        workers.clamp(1, 16)
+    };
 
     let api_client = if uses_cli {
         None
@@ -744,6 +799,7 @@ pub fn start_claude_batch(
                 source_lang: source_lang.clone(),
                 target_lang: target_lang.clone(),
                 original_text: protected.clone(),
+                character_profile_addendum: req.character_addendum.clone(),
                 ..Default::default()
             };
 
@@ -814,9 +870,7 @@ pub struct McpServer {
 /// name, or the API rejects the whole request, so both halves are built here
 /// together. Rows missing a name or URL are skipped rather than sent (they
 /// would 400).
-pub fn mcp_request_kwargs(
-    servers: &[McpServer],
-) -> Option<serde_json::Value> {
+pub fn mcp_request_kwargs(servers: &[McpServer]) -> Option<serde_json::Value> {
     let mut server_values = Vec::new();
     let mut tools = Vec::new();
     for entry in servers {
@@ -862,9 +916,10 @@ impl ClaudeApiClient {
         mcp_servers: &[McpServer],
     ) -> Result<String, ClaudeApiError> {
         let Some(mcp) = mcp_request_kwargs(mcp_servers) else {
-            return self
-                .chat(messages, system)
-                .map_err(|e| ClaudeApiError { status: None, message: e.to_string() });
+            return self.chat(messages, system).map_err(|e| ClaudeApiError {
+                status: None,
+                message: e.to_string(),
+            });
         };
 
         let mut convo: Vec<Value> = messages

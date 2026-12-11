@@ -5,8 +5,8 @@
 //! `choices[0].message.content` path are the load-bearing contracts.
 
 use bs_gui::strata::{
-    chat_once, chat_request_body, health_ok, is_up, list_models, parse_chat_response,
-    parse_models, with_glossary_snippet, DEFAULT_MODEL, DEFAULT_URL,
+    chat_once, chat_request_body, health_ok, is_up, list_models, parse_chat_response, parse_models,
+    with_glossary_snippet, DEFAULT_MODEL, DEFAULT_URL,
 };
 
 #[test]
@@ -53,12 +53,16 @@ fn response_content_is_extracted() {
         }],
         "usage": {"prompt_tokens": 12, "completion_tokens": 4}
     });
-    assert_eq!(parse_chat_response(&response).unwrap(), "Перезарядити зброю");
+    assert_eq!(
+        parse_chat_response(&response).unwrap(),
+        "Перезарядити зброю"
+    );
 }
 
 #[test]
 fn error_payload_surfaces() {
-    let response = serde_json::json!({"error": {"message": "context overflow", "type": "invalid_request"}});
+    let response =
+        serde_json::json!({"error": {"message": "context overflow", "type": "invalid_request"}});
     let err = parse_chat_response(&response).unwrap_err();
     assert!(err.contains("context overflow"), "{err}");
 }
@@ -133,7 +137,10 @@ fn unreachable_server_reports_cleanly() {
         2,
     )
     .unwrap_err();
-    assert!(err.contains("Strata") || err.contains("cannot reach"), "{err}");
+    assert!(
+        err.contains("Strata") || err.contains("cannot reach"),
+        "{err}"
+    );
     assert!(!is_up("http://127.0.0.1:1"));
     assert!(list_models("http://127.0.0.1:1").is_empty());
 }
@@ -150,7 +157,9 @@ fn chat_round_trip_against_a_mock_server() {
     let server = std::thread::spawn(move || {
         // Two requests: /health then /v1/chat/completions.
         for _ in 0..2 {
-            let Ok((mut stream, _)) = listener.accept() else { return };
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
             let mut buffer = [0u8; 8192];
             let read = stream.read(&mut buffer).unwrap_or(0);
             let request = String::from_utf8_lossy(&buffer[..read]).to_string();
@@ -172,8 +181,8 @@ fn chat_round_trip_against_a_mock_server() {
     let url = format!("http://127.0.0.1:{port}");
     assert!(is_up(&url), "the mock server must answer /health");
 
-    let text = chat_once(&url, "qwen4-35b", "sys", "Hello", 64, 0.0, true, 10)
-        .expect("chat completion");
+    let text =
+        chat_once(&url, "qwen4-35b", "sys", "Hello", 64, 0.0, true, 10).expect("chat completion");
     assert_eq!(text, "Привіт");
 
     let _ = server.join();
@@ -268,6 +277,7 @@ fn batch_pipeline_restores_protected_tokens() {
     let requests = vec![TranslationRequest {
         index: 7,
         string_id: "00000007".into(),
+        character_addendum: String::new(),
         // "<Alias=Player>" is a structural token the protector locks.
         source: "Welcome aboard, <Alias=Player>.".into(),
     }];
@@ -285,11 +295,7 @@ fn batch_pipeline_restores_protected_tokens() {
     assert_eq!(results.len(), 1, "one result expected");
     let result = &results[0];
     assert_eq!(result.index, 7);
-    assert!(
-        result.error.is_none(),
-        "pipeline error: {:?}",
-        result.error
-    );
+    assert!(result.error.is_none(), "pipeline error: {:?}", result.error);
     // The lock token was substituted on the way out and restored on the way back,
     // so the original tag is present and no placeholder leaked.
     assert!(
@@ -313,14 +319,20 @@ fn model_names_route_to_the_right_backend() {
     assert_eq!(backend_for_model(""), BackendKind::Strata);
     assert_eq!(backend_for_model("translategemma3-st"), BackendKind::Strata);
     // Only the Claude ids divert.
-    assert_eq!(backend_for_model("claude-haiku-4-5"), BackendKind::ClaudeApi);
+    assert_eq!(
+        backend_for_model("claude-haiku-4-5"),
+        BackendKind::ClaudeApi
+    );
     assert_eq!(backend_for_model("claude-code"), BackendKind::ClaudeCodeCli);
-    assert_eq!(backend_for_model("claude-code:opus"), BackendKind::ClaudeCodeCli);
+    assert_eq!(
+        backend_for_model("claude-code:opus"),
+        BackendKind::ClaudeCodeCli
+    );
 }
 
 #[test]
 fn transient_503_is_retried_before_failing() {
-    use bs_gui::strata::{MAX_ATTEMPTS, backoff_secs};
+    use bs_gui::strata::{backoff_secs, MAX_ATTEMPTS};
     assert_eq!(MAX_ATTEMPTS, 4, "a transient 503 gets up to 4 attempts");
     assert_eq!(backoff_secs(1), 1);
     assert_eq!(backoff_secs(2), 2);
@@ -360,7 +372,8 @@ fn a_503_server_reports_busy_after_the_last_attempt() {
             }
             let mut body = vec![0u8; content_length];
             let _ = reader.read_exact(&mut body);
-            let payload = "{\"error\":{\"message\":\"GPU busy: model unloading\",\"type\":\"memory\"}}";
+            let payload =
+                "{\"error\":{\"message\":\"GPU busy: model unloading\",\"type\":\"memory\"}}";
             let _ = stream.write_all(
                 format!(
                     "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\nRetry-After: 1\r\nConnection: close\r\n\r\n{payload}",
@@ -430,7 +443,8 @@ fn batch_consults_the_cache_before_the_server() {
             let mut body = vec![0u8; content_length];
             let _ = reader.read_exact(&mut body);
             *counter.hits.lock().unwrap() += 1;
-            let payload = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"КЕШ\"}}]}";
+            let payload =
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"КЕШ\"}}]}";
             let _ = stream.write_all(
                 format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
@@ -441,32 +455,42 @@ fn batch_consults_the_cache_before_the_server() {
         }
     });
 
-    let cache = Arc::new(bs_gui::translation_cache::TranslationCache::new(None, 100, 0));
+    let cache = Arc::new(bs_gui::translation_cache::TranslationCache::new(
+        None, 100, 0,
+    ));
     let requests = |source: &'static str| {
         vec![bs_gui::strata::TranslationRequest {
             index: 0,
             string_id: String::new(),
             source: source.into(),
+            character_addendum: String::new(),
         }]
     };
-    let config = |cache: Option<Arc<bs_gui::translation_cache::TranslationCache>>| bs_gui::strata::StrataConfig {
-        cache,
-        url: format!("http://127.0.0.1:{port}"),
-        model: DEFAULT_MODEL.into(),
-        system_prompt: "s".into(),
-        workers: 1,
-        max_tokens: 32,
-        temperature: 0.0,
-        disable_thinking: true,
-        source_lang: "ru".into(),
-        target_lang: "uk".into(),
-        glossary: None,
-        lore: None,
+    let config = |cache: Option<Arc<bs_gui::translation_cache::TranslationCache>>| {
+        bs_gui::strata::StrataConfig {
+            cache,
+            url: format!("http://127.0.0.1:{port}"),
+            model: DEFAULT_MODEL.into(),
+            system_prompt: "s".into(),
+            workers: 1,
+            max_tokens: 32,
+            temperature: 0.0,
+            disable_thinking: true,
+            source_lang: "ru".into(),
+            target_lang: "uk".into(),
+            glossary: None,
+            lore: None,
+        }
     };
     let protector = Arc::new(Mutex::new(bs_gui::term_protector::TermProtector::default()));
 
     let run = |cfg: bs_gui::strata::StrataConfig| {
-        let batch = bs_gui::strata::start_batch(requests("Щити відключені."), cfg, Some(protector.clone()), 30);
+        let batch = bs_gui::strata::start_batch(
+            requests("Щити відключені."),
+            cfg,
+            Some(protector.clone()),
+            30,
+        );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
         loop {
             if let Some(result) = batch.try_recv() {
@@ -483,7 +507,11 @@ fn batch_consults_the_cache_before_the_server() {
 
     let second = run(config(Some(cache.clone())));
     assert_eq!(second.text, "КЕШ");
-    assert_eq!(*hits.lock().unwrap(), 1, "second run must be served from the cache");
+    assert_eq!(
+        *hits.lock().unwrap(),
+        1,
+        "second run must be served from the cache"
+    );
 
     // a different language pair is a different key and does hit the server
     let mut cfg = config(Some(cache));

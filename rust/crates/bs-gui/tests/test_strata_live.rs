@@ -7,7 +7,9 @@
 //! ```
 
 fn file_path() -> Option<std::path::PathBuf> {
-    std::env::var("STRATA_FILE").ok().map(std::path::PathBuf::from)
+    std::env::var("STRATA_FILE")
+        .ok()
+        .map(std::path::PathBuf::from)
 }
 
 fn url() -> String {

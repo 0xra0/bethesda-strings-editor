@@ -2,13 +2,13 @@
 //! the working core: open/save strings·dlstrings·ilstrings·TXT·ESP, table,
 //! editor pane, quality checks, Strata batch translation, themes, settings).
 
-use crate::strata::TranslationRequest;
 use crate::quality::{QualityChecker, QualityReport};
 use crate::settings::{AppSettings, SUPPORTED_LANGUAGES};
+use crate::strata::TranslationRequest;
+use crate::translation_memory::TranslationMemory;
 use bs_core::esp_handler::EspFile;
 use bs_core::txt_handler::TxtStringFile;
 use bs_core::BethesdaStringFile;
-use crate::translation_memory::TranslationMemory;
 use std::path::PathBuf;
 
 /// Table display mode (mirrors StringTableModel._mode).
@@ -212,6 +212,39 @@ pub struct EditorApp {
     pub glossary_new_source: String,
     pub glossary_new_target: String,
     pub glossary_new_category: String,
+
+    // Character profiles (personas that adapt the AI register per string).
+    pub profiles: crate::profiles::ProfileManager,
+    pub assignments: crate::profiles::ProfileAssignments,
+    pub show_profiles: bool,
+    pub profile_selected: usize,
+    pub profile_name_edit: String,
+    pub profile_formality: String,
+    pub profile_contractions: bool,
+    pub profile_temperature: f32,
+    pub profile_addendum: String,
+
+    // Find & Replace (advanced search).
+    pub search: crate::search_window::SearchState,
+
+    // Term discovery (candidate protected terms).
+    pub show_term_discovery: bool,
+    pub discovered_terms: Vec<crate::term_discoverer::CandidateTerm>,
+
+    // Companion strings of the loaded triplet (read-only reference).
+    pub show_companion: bool,
+    pub companion: Option<bs_core::triplet::TripletReference>,
+    pub companion_filter: String,
+
+    // Help windows.
+    pub show_about: bool,
+    pub show_shortcuts: bool,
+
+    // Pre-batch player-gender nudge: the only_selected flag of the batch that
+    // was paused, so "Set Gender…" can resume it.
+    pub gender_nudge_batch: Option<bool>,
+    pub gender_nudge_dont_warn: bool,
+    pub gender_nudge_choice: String,
 }
 
 pub const THEMES: &[&str] = &["Dark", "Light", "Slate", "Nord"];
@@ -236,25 +269,15 @@ pub enum RunningBatch {
 impl RunningBatch {
     pub fn try_recv(&self) -> Option<(usize, String, Option<String>)> {
         match self {
-            RunningBatch::Strata(b) => b
-                .try_recv()
-                .map(|r| (r.index, r.text, r.error)),
-            RunningBatch::Claude(b) => b
-                .try_recv()
-                .map(|r| (r.index, r.text, r.error)),
+            RunningBatch::Strata(b) => b.try_recv().map(|r| (r.index, r.text, r.error)),
+            RunningBatch::Claude(b) => b.try_recv().map(|r| (r.index, r.text, r.error)),
         }
     }
 
     pub fn cancel(&self) {
         match self {
-            RunningBatch::Strata(b) => {
-                b.cancel
-                    .store(true, std::sync::atomic::Ordering::Relaxed)
-            }
-            RunningBatch::Claude(b) => {
-                b.cancel
-                    .store(true, std::sync::atomic::Ordering::Relaxed)
-            }
+            RunningBatch::Strata(b) => b.cancel.store(true, std::sync::atomic::Ordering::Relaxed),
+            RunningBatch::Claude(b) => b.cancel.store(true, std::sync::atomic::Ordering::Relaxed),
         }
     }
 
@@ -320,6 +343,11 @@ impl EditorApp {
                 &settings.default_source_lang,
                 Some(config_dir.join("estimator-weights.json")),
             )),
+            // Character profiles and their per-file assignments (never written
+            // into the game file itself).
+            profiles: crate::profiles::ProfileManager::new(&config_dir),
+            assignments: crate::profiles::ProfileAssignments::new(&config_dir),
+            profile_formality: "neutral".into(),
             settings,
             theme_index,
             ..Default::default()
@@ -333,7 +361,8 @@ impl EditorApp {
         if !app.tm.is_empty() {
             app.status_message = format!("Translation memory loaded: {} entries", app.tm.len());
         }
-        app.cache.set_path(Some(config_dir.join("translation-cache.json")));
+        app.cache
+            .set_path(Some(config_dir.join("translation-cache.json")));
         app.nexus_browser = crate::nexusmods_browser::NexusBrowser::new(
             &app.settings.nexusmods_api_key,
             config_dir.clone(),
@@ -431,20 +460,20 @@ impl EditorApp {
                     let source_text = s.get_string(&enc);
                     let kind = crate::string_type::classify(&source_text, &ext);
                     StringRow {
-                    index: i,
-                    string_id: format!("{:08X}", s.id),
-                    kind: format!("{} {}", kind.glyph(), kind.display()),
-                    source: s.get_string(&enc),
-                    translation: String::new(),
-                    status: RowStatus::Pending,
-                    meta: String::new(),
-                    length: {
-                        let mut d: &[u8] = &s.string_array;
-                        if s.has_length_prefix && d.len() >= 4 {
-                            d = &d[4..];
-                        }
-                        d.iter().take_while(|&&b| b != 0).count()
-                    },
+                        index: i,
+                        string_id: format!("{:08X}", s.id),
+                        kind: format!("{} {}", kind.glyph(), kind.display()),
+                        source: s.get_string(&enc),
+                        translation: String::new(),
+                        status: RowStatus::Pending,
+                        meta: String::new(),
+                        length: {
+                            let mut d: &[u8] = &s.string_array;
+                            if s.has_length_prefix && d.len() >= 4 {
+                                d = &d[4..];
+                            }
+                            d.iter().take_while(|&&b| b != 0).count()
+                        },
                     }
                 })
                 .collect();
@@ -459,6 +488,33 @@ impl EditorApp {
             .to_string();
         self.selected = None;
         self.quality_reports.clear();
+        // Companion strings of a triplet load as read-only reference. They are
+        // never merged into the saved file: the three extensions have
+        // independent ID spaces (see bs_core::triplet).
+        self.companion = None;
+        self.show_companion = false;
+        if matches!(self.mode, TableMode::Strings) {
+            let mut reference = bs_core::triplet::TripletReference::new();
+            for ext in ["strings", "dlstrings", "ilstrings"] {
+                let sibling = path.with_extension(ext);
+                if sibling == path || !sibling.is_file() {
+                    continue;
+                }
+                if let Ok(sf) = BethesdaStringFile::load(&sibling) {
+                    reference.add_file(&sibling, &sf, None);
+                }
+            }
+            if reference.is_empty() {
+                self.companion = None;
+            } else {
+                let total = reference.len();
+                self.companion = Some(reference);
+                self.status_message = format!(
+                    "Loaded {total} companion string(s) from the sibling files (read-only)"
+                );
+            }
+            self.assignments.load(path);
+        }
         self.settings.add_recent_file(&path.to_string_lossy());
         self.settings.last_open_dir = path
             .parent()
@@ -469,7 +525,8 @@ impl EditorApp {
         // file name declares, unless it would collide with the target.
         let mut adopted = String::new();
         if let Some(code) = crate::settings::locale_from_file_name(path) {
-            if code != self.settings.default_source_lang && code != self.settings.default_target_lang
+            if code != self.settings.default_source_lang
+                && code != self.settings.default_target_lang
             {
                 self.settings.default_source_lang = code.to_string();
                 adopted = format!(" · source: {code}");
@@ -490,7 +547,9 @@ impl EditorApp {
 
     /// Score every row's source complexity before any AI call is made.
     pub fn refresh_estimates(&mut self) {
-        let Some(estimator) = &self.estimator else { return };
+        let Some(estimator) = &self.estimator else {
+            return;
+        };
         let lang = self.settings.default_source_lang.clone();
         self.estimator_reports.clear();
         for (index, row) in self.rows.iter().enumerate() {
@@ -509,8 +568,8 @@ impl EditorApp {
         // replacing just its own entry (the Python app keeps the archive handle
         // for exactly this).
         if let (Some(archive_path), Some(entry)) = (&self.ba2_path, &self.ba2_entry.clone()) {
-            let mut archive = bs_core::ba2_handler::Ba2File::open(archive_path)
-                .map_err(|e| e.to_string())?;
+            let mut archive =
+                bs_core::ba2_handler::Ba2File::open(archive_path).map_err(|e| e.to_string())?;
             let enc = match bs_core::encoding::encoding_pair_for_key(
                 &self.settings.default_target_lang,
             ) {
@@ -549,9 +608,8 @@ impl EditorApp {
         // does not know. Saving a Ukrainian plugin as windows-1252 silently
         // writes `?` for every Cyrillic letter — the first ESP run did exactly
         // that, and the field looked translated while the game showed garbage.
-        let enc = match bs_core::encoding::encoding_pair_for_key(
-            &self.settings.default_target_lang,
-        ) {
+        let enc = match bs_core::encoding::encoding_pair_for_key(&self.settings.default_target_lang)
+        {
             Some((primary, _)) => primary.to_string(),
             None => self.settings.target_encoding.clone(),
         };
@@ -609,7 +667,10 @@ impl EditorApp {
         self.quality_reports = checker.check_all(&rows);
         self.status_message = format!(
             "Quality check: {} issue(s) in {} row(s)",
-            self.quality_reports.iter().map(|r| r.issues.len()).sum::<usize>(),
+            self.quality_reports
+                .iter()
+                .map(|r| r.issues.len())
+                .sum::<usize>(),
             self.quality_reports.len()
         );
     }
@@ -618,9 +679,8 @@ impl EditorApp {
     pub fn run_spell_check(&mut self) {
         let lang = self.settings.default_target_lang.clone();
         if !crate::spell_checker::is_available(&lang) {
-            self.status_message = format!(
-                "No spell-check dictionary for {lang} — install hunspell or aspell"
-            );
+            self.status_message =
+                format!("No spell-check dictionary for {lang} — install hunspell or aspell");
             return;
         }
         let mut found = 0usize;
@@ -651,7 +711,11 @@ impl EditorApp {
                 .collect();
             found += issues.len();
             let string_id = row.string_id.clone();
-            match self.quality_reports.iter_mut().find(|r| r.row_index == index) {
+            match self
+                .quality_reports
+                .iter_mut()
+                .find(|r| r.row_index == index)
+            {
                 Some(report) => report.issues.extend(issues),
                 None => self.quality_reports.push(crate::quality::QualityReport {
                     row_index: index,
@@ -694,7 +758,11 @@ impl EditorApp {
                 message: mismatch.message(),
                 detail: mismatch.pattern.clone(),
             };
-            match self.quality_reports.iter_mut().find(|r| r.row_index == index) {
+            match self
+                .quality_reports
+                .iter_mut()
+                .find(|r| r.row_index == index)
+            {
                 Some(report) => report.issues.push(issue),
                 None => {
                     let string_id = self
@@ -808,6 +876,7 @@ impl EditorApp {
                     index: *index,
                     string_id: string_id.clone(),
                     source: source.clone(),
+                    character_addendum: self.character_addendum_for(*index, string_id),
                 }),
             }
         }
@@ -820,28 +889,40 @@ impl EditorApp {
             }
             return;
         }
+        // Pre-batch player-gender nudge: an unset gender is only a problem when
+        // the batch holds player-referring lines and the target inflects. It is
+        // checked here, the single choke point for both Translate Selected and
+        // Translate All, so the AI never has to guess a gender and be paid for
+        // it. The dialog resumes the batch after the choice is made.
+        if !self.check_player_gender_nudge(&requests, only_selected) {
+            return;
+        }
         let requests_len = requests.len();
         // Pre-flight: show what the batch will do before spending anything. The
         // Claude API gets a dollar estimate (prompt-caching aware); the local
         // Strata server and the CLI get counts only, because nothing is billed.
         let backend = crate::strata::backend_for_model(&self.settings.strata_model);
         if self.pending_batch.is_none() && !self.skip_preflight_once {
-            let (with_cache, without_cache, savings) = if backend != crate::strata::BackendKind::Strata {
-                let estimate = crate::claude::estimate_batch_cost(
-                    &self.settings.strata_model,
-                    &requests.iter().map(|r| crate::prompts::TranslationRequest {
-                        original_text: r.source.clone(),
-                        ..Default::default()
-                    }).collect::<Vec<_>>(),
-                );
-                (
-                    Some(estimate["cost_with_cache"].as_f64().unwrap_or(0.0)),
-                    Some(estimate["cost_without_cache"].as_f64().unwrap_or(0.0)),
-                    estimate["cache_savings_pct"].as_f64().unwrap_or(0.0),
-                )
-            } else {
-                (None, None, 0.0)
-            };
+            let (with_cache, without_cache, savings) =
+                if backend != crate::strata::BackendKind::Strata {
+                    let estimate = crate::claude::estimate_batch_cost(
+                        &self.settings.strata_model,
+                        &requests
+                            .iter()
+                            .map(|r| crate::prompts::TranslationRequest {
+                                original_text: r.source.clone(),
+                                ..Default::default()
+                            })
+                            .collect::<Vec<_>>(),
+                    );
+                    (
+                        Some(estimate["cost_with_cache"].as_f64().unwrap_or(0.0)),
+                        Some(estimate["cost_without_cache"].as_f64().unwrap_or(0.0)),
+                        estimate["cache_savings_pct"].as_f64().unwrap_or(0.0),
+                    )
+                } else {
+                    (None, None, 0.0)
+                };
             self.pending_batch = Some(PreflightBatch {
                 only_selected,
                 count: requests_len,
@@ -856,9 +937,17 @@ impl EditorApp {
         self.batch_total = requests.len();
         self.batch_done = 0;
         self.batch_errors = 0;
-        let protector: crate::strata::SharedProtector = std::sync::Arc::new(std::sync::Mutex::new(
-            crate::term_protector::TermProtector::default(),
-        ));
+        // User-added protected terms (Discover Protected Terms / a hand-edited
+        // file) ride the same protector as the built-ins.
+        let protector: crate::strata::SharedProtector =
+            std::sync::Arc::new(std::sync::Mutex::new({
+                let mut protector = crate::term_protector::TermProtector::default();
+                let user_terms = crate::settings::config_dir().join("protected_terms.txt");
+                if user_terms.is_file() {
+                    protector.load_custom_terms(&user_terms);
+                }
+                protector
+            }));
         if let Some(audit) = &self.audit {
             audit.translation_start(
                 &self.settings.strata_model,
@@ -876,6 +965,7 @@ impl EditorApp {
                 .map(|r| crate::claude::ClaudeBatchRequest {
                     index: r.index,
                     source: r.source,
+                    character_addendum: r.character_addendum,
                 })
                 .collect();
             RunningBatch::Claude(crate::claude::start_claude_batch(
@@ -937,10 +1027,8 @@ impl EditorApp {
                         if existing.contains(&cand.source) {
                             continue;
                         }
-                        let mut entry = crate::glossary::GlossaryEntry::new(
-                            &cand.source,
-                            &cand.target,
-                        );
+                        let mut entry =
+                            crate::glossary::GlossaryEntry::new(&cand.source, &cand.target);
                         entry.category = "Official".into();
                         g.global_glossary.add_entry(entry);
                         added += 1;
@@ -958,11 +1046,9 @@ impl EditorApp {
                     .position(|row| row.source == text || row.translation == text)
                 {
                     self.selected = Some(index);
-                    self.status_message =
-                        format!("Jumped to {text}");
+                    self.status_message = format!("Jumped to {text}");
                 } else {
-                    self.status_message =
-                        format!("No row matches: {text}");
+                    self.status_message = format!("No row matches: {text}");
                 }
             }
             ToolsAction::StartBatchFolder => {
@@ -1007,7 +1093,11 @@ impl EditorApp {
                         }
                         // ESP mode rows carry the FormID and record·field in
                         // their id; match loosely on FormID when present.
-                        if row.string_id.to_uppercase().starts_with(&format!("{form_id:08X}")) {
+                        if row
+                            .string_id
+                            .to_uppercase()
+                            .starts_with(&format!("{form_id:08X}"))
+                        {
                             row.translation = translation.clone();
                             row.status = RowStatus::Translated;
                             filled += 1;
@@ -1016,7 +1106,8 @@ impl EditorApp {
                         let _ = (&record, &field);
                     }
                 }
-                self.status_message = format!("Migrated {filled} translation(s) from the prior plugin");
+                self.status_message =
+                    format!("Migrated {filled} translation(s) from the prior plugin");
             }
         }
     }
@@ -1104,7 +1195,13 @@ impl EditorApp {
                     {
                         let name = self.session_name_edit.trim().to_string();
                         let session = self.current_session(&name);
-                        let result = self.sessions.as_ref().unwrap().lock().unwrap().upsert(session);
+                        let result = self
+                            .sessions
+                            .as_ref()
+                            .unwrap()
+                            .lock()
+                            .unwrap()
+                            .upsert(session);
                         self.status_message = match result {
                             Ok(()) => format!("Saved session \"{name}\""),
                             Err(e) => format!("Session save failed: {e}"),
@@ -1112,39 +1209,54 @@ impl EditorApp {
                     }
                 });
                 ui.separator();
-                let sessions = self.sessions.as_ref().unwrap().lock().unwrap().list().to_vec();
+                let sessions = self
+                    .sessions
+                    .as_ref()
+                    .unwrap()
+                    .lock()
+                    .unwrap()
+                    .list()
+                    .to_vec();
                 if sessions.is_empty() {
                     ui.label("No saved sessions yet.");
                 }
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    egui::Grid::new("session_grid")
-                        .num_columns(3)
-                        .striped(true)
-                        .show(ui, |ui| {
-                            ui.strong("Name");
-                            ui.strong("File");
-                            ui.strong("");
-                            ui.end_row();
-                            for session in &sessions {
-                                ui.label(&session.name);
-                                ui.label(truncate(&session.file_path, 46));
-                                ui.horizontal(|ui| {
-                                    if ui.small_button("Load").clicked() {
-                                        load_name = Some(session.name.clone());
-                                    }
-                                    if ui.small_button("🗑").clicked() {
-                                        delete_name = Some(session.name.clone());
-                                    }
-                                });
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        egui::Grid::new("session_grid")
+                            .num_columns(3)
+                            .striped(true)
+                            .show(ui, |ui| {
+                                ui.strong("Name");
+                                ui.strong("File");
+                                ui.strong("");
                                 ui.end_row();
-                            }
-                        });
-                });
+                                for session in &sessions {
+                                    ui.label(&session.name);
+                                    ui.label(truncate(&session.file_path, 46));
+                                    ui.horizontal(|ui| {
+                                        if ui.small_button("Load").clicked() {
+                                            load_name = Some(session.name.clone());
+                                        }
+                                        if ui.small_button("🗑").clicked() {
+                                            delete_name = Some(session.name.clone());
+                                        }
+                                    });
+                                    ui.end_row();
+                                }
+                            });
+                    });
             });
         self.show_sessions = open;
 
         if let Some(name) = delete_name {
-            let _ = self.sessions.as_ref().unwrap().lock().unwrap().remove(&name);
+            let _ = self
+                .sessions
+                .as_ref()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .remove(&name);
             self.status_message = format!("Deleted session \"{name}\"");
         }
         if let Some(name) = load_name {
@@ -1155,7 +1267,15 @@ impl EditorApp {
     /// Restore a session: open its file (if it is not the current one) and
     /// re-apply the filter, selection and in-progress translations.
     fn load_session(&mut self, name: &str) {
-        let Some(session) = self.sessions.as_ref().unwrap().lock().unwrap().get(name).cloned() else {
+        let Some(session) = self
+            .sessions
+            .as_ref()
+            .unwrap()
+            .lock()
+            .unwrap()
+            .get(name)
+            .cloned()
+        else {
             return;
         };
         let current = self
@@ -1171,8 +1291,7 @@ impl EditorApp {
                     return;
                 }
             } else {
-                self.status_message =
-                    format!("Session file not found: {}", session.file_path);
+                self.status_message = format!("Session file not found: {}", session.file_path);
             }
         }
         self.filter_text = session.filter_text.clone();
@@ -1255,10 +1374,7 @@ impl EditorApp {
         if now.saturating_sub(LAST.load(Ordering::Relaxed)) < 15 {
             return;
         }
-        if self
-            .strata_probe_busy
-            .swap(true, Ordering::Relaxed)
-        {
+        if self.strata_probe_busy.swap(true, Ordering::Relaxed) {
             return; // a probe is still running
         }
         LAST.store(now, Ordering::Relaxed);
@@ -1330,10 +1446,16 @@ impl EditorApp {
             .show(ctx, |ui| {
                 if let Some(index) = self.selected {
                     if let Some(row) = self.rows.get(index) {
-                        ui.label(egui::RichText::new(truncate(&row.source, 70)).small().weak());
+                        ui.label(
+                            egui::RichText::new(truncate(&row.source, 70))
+                                .small()
+                                .weak(),
+                        );
                         if !row.translation.is_empty() {
                             ui.label(
-                                egui::RichText::new(truncate(&row.translation, 70)).small().weak(),
+                                egui::RichText::new(truncate(&row.translation, 70))
+                                    .small()
+                                    .weak(),
                             );
                         }
                     }
@@ -1375,7 +1497,10 @@ impl EditorApp {
                     }
                     let suggestion = crate::chat::last_code_block(&self.chat_history);
                     if ui
-                        .add_enabled(!suggestion.is_empty(), egui::Button::new("Use as translation"))
+                        .add_enabled(
+                            !suggestion.is_empty(),
+                            egui::Button::new("Use as translation"),
+                        )
                         .clicked()
                     {
                         apply = true;
@@ -1431,7 +1556,8 @@ impl EditorApp {
         } else {
             text
         };
-        self.chat_history.push(crate::chat::ChatMessage::user(&message));
+        self.chat_history
+            .push(crate::chat::ChatMessage::user(&message));
         self.chat_input.clear();
 
         let messages = crate::chat::to_client_messages(&self.chat_history);
@@ -1462,7 +1588,12 @@ impl EditorApp {
                     &model,
                 );
                 client
-                    .chat_mcp(&messages, crate::chat::CHAT_SYSTEM_PROMPT, None, &mcp_servers)
+                    .chat_mcp(
+                        &messages,
+                        crate::chat::CHAT_SYSTEM_PROMPT,
+                        None,
+                        &mcp_servers,
+                    )
                     .map_err(|e| e.to_string())
             };
             if let Ok(mut guard) = slot_for_thread.lock() {
@@ -1514,7 +1645,11 @@ impl EditorApp {
             .map(|(_, p)| p.clone())
             .unwrap();
 
-        let which = if translation.is_empty() { &source } else { &translation };
+        let which = if translation.is_empty() {
+            &source
+        } else {
+            &translation
+        };
         egui::Window::new("Visual preview")
             .open(&mut self.show_preview)
             .default_width(720.0)
@@ -1589,17 +1724,17 @@ impl EditorApp {
             .resizable(false)
             .default_width(460.0)
             .show(ctx, |ui| {
-                ui.label(
-                    "This archive carries several localisation files — pick the one to edit.",
-                );
+                ui.label("This archive carries several localisation files — pick the one to edit.");
                 ui.add_space(4.0);
-                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    for entry in &entries {
-                        if ui.button(entry.clone()).clicked() {
-                            chosen = Some(entry.clone());
+                egui::ScrollArea::vertical()
+                    .max_height(300.0)
+                    .show(ui, |ui| {
+                        for entry in &entries {
+                            if ui.button(entry.clone()).clicked() {
+                                chosen = Some(entry.clone());
+                            }
                         }
-                    }
-                });
+                    });
                 ui.add_space(4.0);
                 if ui.button("Cancel").clicked() {
                     cancel = true;
@@ -1674,15 +1809,13 @@ impl EditorApp {
                             );
                             if ui
                                 .add(
-                                    egui::Button::new(
-                                        egui::RichText::new(&label).monospace(),
-                                    )
-                                    .fill(if is_selected {
-                                        egui::Color32::from_rgb(70, 90, 140)
-                                    } else {
-                                        egui::Color32::TRANSPARENT
-                                    })
-                                    .min_size(egui::vec2(ui.available_width(), 20.0)),
+                                    egui::Button::new(egui::RichText::new(&label).monospace())
+                                        .fill(if is_selected {
+                                            egui::Color32::from_rgb(70, 90, 140)
+                                        } else {
+                                            egui::Color32::TRANSPARENT
+                                        })
+                                        .min_size(egui::vec2(ui.available_width(), 20.0)),
                                 )
                                 .clicked()
                             {
@@ -1769,7 +1902,11 @@ impl EditorApp {
         }
         if start {
             // one-shot: start_translation again, past the pre-flight
-            let only_selected = self.pending_batch.as_ref().map(|p| p.only_selected).unwrap_or(false);
+            let only_selected = self
+                .pending_batch
+                .as_ref()
+                .map(|p| p.only_selected)
+                .unwrap_or(false);
             self.pending_batch = None;
             self.skip_preflight_once = true;
             self.start_translation(only_selected);
@@ -1807,7 +1944,11 @@ impl EditorApp {
     }
 
     /// Load one entry out of a held BA2 archive into the table.
-    fn open_ba2_entry(&mut self, archive: &mut bs_core::ba2_handler::Ba2File, name: &str) -> Result<(), String> {
+    fn open_ba2_entry(
+        &mut self,
+        archive: &mut bs_core::ba2_handler::Ba2File,
+        name: &str,
+    ) -> Result<(), String> {
         let bytes = archive.extract(name).map_err(|e| e.to_string())?;
         let file = BethesdaStringFile::from_buffer(bytes, None).map_err(|e| e.to_string())?;
         let enc = file.encoding.clone();
@@ -1819,7 +1960,9 @@ impl EditorApp {
             .map(|(i, s)| StringRow {
                 index: i,
                 string_id: format!("{:08X}", s.id),
-                kind: crate::string_type::classify(&s.get_string(&enc), "strings").display().to_string(),
+                kind: crate::string_type::classify(&s.get_string(&enc), "strings")
+                    .display()
+                    .to_string(),
                 source: s.get_string(&enc),
                 translation: String::new(),
                 status: RowStatus::Pending,
@@ -1831,8 +1974,7 @@ impl EditorApp {
         self.file_path = None;
         self.file_name = name.to_string();
         self.ba2_entry = Some(name.to_string());
-        self.status_message =
-            format!("Loaded {} strings from BA2 entry {name}", self.rows.len());
+        self.status_message = format!("Loaded {} strings from BA2 entry {name}", self.rows.len());
         Ok(())
     }
 
@@ -1908,9 +2050,7 @@ impl EditorApp {
                             .hint_text("00082C7A")
                             .desired_width(110.0),
                     );
-                    if response.lost_focus()
-                        && ui.input(|i| i.key_pressed(egui::Key::Enter))
-                    {
+                    if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         resolve = true;
                     }
                     if ui.button("Load voice").clicked() {
@@ -1931,15 +2071,14 @@ impl EditorApp {
                     if !voices.is_empty() {
                         egui::ComboBox::from_id_salt("voice_type")
                             .selected_text(
-                                voices.get(self.audio.selected_voice).cloned().unwrap_or_default(),
+                                voices
+                                    .get(self.audio.selected_voice)
+                                    .cloned()
+                                    .unwrap_or_default(),
                             )
                             .show_ui(ui, |ui| {
                                 for (i, voice) in voices.iter().enumerate() {
-                                    ui.selectable_value(
-                                        &mut self.audio.selected_voice,
-                                        i,
-                                        voice,
-                                    );
+                                    ui.selectable_value(&mut self.audio.selected_voice, i, voice);
                                 }
                             });
                     }
@@ -1954,7 +2093,10 @@ impl EditorApp {
                         }
                     }
                     if ui
-                        .add_enabled(context.translation.is_empty(), egui::Button::new("Speak translation"))
+                        .add_enabled(
+                            context.translation.is_empty(),
+                            egui::Button::new("Speak translation"),
+                        )
                         .clicked()
                     {
                         speak = true;
@@ -1970,9 +2112,7 @@ impl EditorApp {
                 let original_estimate = self
                     .selected
                     .and_then(|i| self.rows.get(i))
-                    .map(|r| {
-                        crate::tts_engine::estimate_duration(&r.source, "en")
-                    })
+                    .map(|r| crate::tts_engine::estimate_duration(&r.source, "en"))
                     .unwrap_or(0.0);
                 let ratio = self.audio.timing_ratio(original_estimate);
                 if let Some(ratio) = ratio {
@@ -2004,7 +2144,10 @@ impl EditorApp {
                     let speaker = crate::speaker_map::describe_voice_type(voice);
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(format!("Speaker: {}", speaker.display_name)).strong());
+                        ui.label(
+                            egui::RichText::new(format!("Speaker: {}", speaker.display_name))
+                                .strong(),
+                        );
                         if !speaker.gender.is_empty() {
                             ui.label(egui::RichText::new(&speaker.gender).small().weak());
                         }
@@ -2064,55 +2207,58 @@ impl EditorApp {
             .frame(egui::Frame::new().fill(egui::Color32::from_rgb(0x0d, 0x11, 0x17)))
             .show(ctx, |ui| {
                 ui.add_space(24.0);
-                ui.with_layout(egui::Layout::top_down_justified(egui::Align::Center), |ui| {
-                    ui.set_max_width(ui.available_width() - 80.0);
-                    ui.label(
-                        egui::RichText::new(format!("{} / {}", index + 1, self.rows.len()))
-                            .small()
-                            .color(egui::Color32::GRAY),
-                    );
-                    ui.add_space(10.0);
-                    ui.label(
-                        egui::RichText::new(&row_source)
-                            .size(17.0)
-                            .color(egui::Color32::from_rgb(0xc9, 0xd1, 0xd9)),
-                    );
-                    ui.add_space(16.0);
-                    let edit = ui.add(
-                        egui::TextEdit::multiline(&mut self.focus_draft)
-                            .desired_rows(6)
-                            .font(egui::TextStyle::Body)
-                            .desired_width(f32::INFINITY)
-                            .code_editor(),
-                    );
-                    if edit.changed() {
-                        if let Some(row) = self.rows.get_mut(index) {
-                            row.translation = self.focus_draft.clone();
-                            row.status = if self.focus_draft.trim().is_empty() {
-                                RowStatus::Pending
-                            } else {
-                                RowStatus::Translated
-                            };
+                ui.with_layout(
+                    egui::Layout::top_down_justified(egui::Align::Center),
+                    |ui| {
+                        ui.set_max_width(ui.available_width() - 80.0);
+                        ui.label(
+                            egui::RichText::new(format!("{} / {}", index + 1, self.rows.len()))
+                                .small()
+                                .color(egui::Color32::GRAY),
+                        );
+                        ui.add_space(10.0);
+                        ui.label(
+                            egui::RichText::new(&row_source)
+                                .size(17.0)
+                                .color(egui::Color32::from_rgb(0xc9, 0xd1, 0xd9)),
+                        );
+                        ui.add_space(16.0);
+                        let edit = ui.add(
+                            egui::TextEdit::multiline(&mut self.focus_draft)
+                                .desired_rows(6)
+                                .font(egui::TextStyle::Body)
+                                .desired_width(f32::INFINITY)
+                                .code_editor(),
+                        );
+                        if edit.changed() {
+                            if let Some(row) = self.rows.get_mut(index) {
+                                row.translation = self.focus_draft.clone();
+                                row.status = if self.focus_draft.trim().is_empty() {
+                                    RowStatus::Pending
+                                } else {
+                                    RowStatus::Translated
+                                };
+                            }
                         }
-                    }
-                    ui.add_space(16.0);
-                    ui.horizontal(|ui| {
-                        if ui.button("◀ Prev").clicked() && index > 0 {
-                            self.selected = Some(index - 1);
-                            self.focus_draft.clear();
-                        }
-                        if ui.button("Next untranslated (F7)").clicked() {
-                            self.focus_next_untranslated();
-                        }
-                        if ui.button("Approve & Next (Ctrl+Enter)").clicked() {
-                            self.approve_current();
-                            self.focus_next_untranslated();
-                        }
-                        if ui.button("Exit (Esc)").clicked() {
-                            self.focus_open = false;
-                        }
-                    });
-                });
+                        ui.add_space(16.0);
+                        ui.horizontal(|ui| {
+                            if ui.button("◀ Prev").clicked() && index > 0 {
+                                self.selected = Some(index - 1);
+                                self.focus_draft.clear();
+                            }
+                            if ui.button("Next untranslated (F7)").clicked() {
+                                self.focus_next_untranslated();
+                            }
+                            if ui.button("Approve & Next (Ctrl+Enter)").clicked() {
+                                self.approve_current();
+                                self.focus_next_untranslated();
+                            }
+                            if ui.button("Exit (Esc)").clicked() {
+                                self.focus_open = false;
+                            }
+                        });
+                    },
+                );
             });
 
         // overlay keyboard shortcuts
@@ -2178,46 +2324,54 @@ impl EditorApp {
                     close = true;
                 }
                 if ui.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
-                    self.palette_selected = (self.palette_selected + 1).min(entries.len().saturating_sub(1));
+                    self.palette_selected =
+                        (self.palette_selected + 1).min(entries.len().saturating_sub(1));
                 }
                 if ui.input(|i| i.key_pressed(egui::Key::ArrowUp)) {
                     self.palette_selected = self.palette_selected.saturating_sub(1);
                 }
-                if ui.input(|i| i.key_pressed(egui::Key::Enter)) && self.palette_selected < entries.len() {
+                if ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    && self.palette_selected < entries.len()
+                {
                     run_id = Some(entries[self.palette_selected].id.to_string());
                 }
 
-                egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
-                    if entries.is_empty() {
-                        ui.weak("No matching command");
-                    }
-                    for (i, entry) in entries.iter().enumerate() {
-                        let label = format!("{}  ·  {}", entry.name, entry.category);
-                        let shortcut = if entry.shortcut.is_empty() {
-                            String::new()
-                        } else {
-                            format!("  {}", entry.shortcut)
-                        };
-                        let selected = i == self.palette_selected;
-                        if ui
-                            .add(
-                                egui::Button::new(egui::RichText::new(format!("{label}{shortcut}")).monospace())
+                egui::ScrollArea::vertical()
+                    .max_height(380.0)
+                    .show(ui, |ui| {
+                        if entries.is_empty() {
+                            ui.weak("No matching command");
+                        }
+                        for (i, entry) in entries.iter().enumerate() {
+                            let label = format!("{}  ·  {}", entry.name, entry.category);
+                            let shortcut = if entry.shortcut.is_empty() {
+                                String::new()
+                            } else {
+                                format!("  {}", entry.shortcut)
+                            };
+                            let selected = i == self.palette_selected;
+                            if ui
+                                .add(
+                                    egui::Button::new(
+                                        egui::RichText::new(format!("{label}{shortcut}"))
+                                            .monospace(),
+                                    )
                                     .fill(if selected {
                                         egui::Color32::from_rgb(70, 90, 140)
                                     } else {
                                         egui::Color32::TRANSPARENT
                                     })
                                     .min_size(egui::vec2(620.0, 22.0)),
-                            )
-                            .clicked()
-                        {
-                            run_id = Some(entry.id.to_string());
+                                )
+                                .clicked()
+                            {
+                                run_id = Some(entry.id.to_string());
+                            }
+                            if selected {
+                                ui.scroll_to_cursor(Some(egui::Align::Center));
+                            }
                         }
-                        if selected {
-                            ui.scroll_to_cursor(Some(egui::Align::Center));
-                        }
-                    }
-                });
+                    });
             });
         let _ = &entries;
 
@@ -2235,9 +2389,18 @@ impl EditorApp {
         match id {
             "open" => {
                 if let Some(path) = rfd::FileDialog::new()
-                    .add_filter("Bethesda files", &[
-                        "strings", "dlstrings", "ilstrings", "esp", "esm", "esl", "txt",
-                    ])
+                    .add_filter(
+                        "Bethesda files",
+                        &[
+                            "strings",
+                            "dlstrings",
+                            "ilstrings",
+                            "esp",
+                            "esm",
+                            "esl",
+                            "txt",
+                        ],
+                    )
                     .set_directory(&self.settings.last_open_dir)
                     .pick_file()
                 {
@@ -2269,8 +2432,7 @@ impl EditorApp {
                     .iter()
                     .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
                     .collect();
-                self.consistency_groups =
-                    crate::quality::find_inconsistencies(&rows, 300, 2, 500);
+                self.consistency_groups = crate::quality::find_inconsistencies(&rows, 300, 2, 500);
                 self.status_message = format!(
                     "{} inconsistent source string(s)",
                     self.consistency_groups.len()
@@ -2288,7 +2450,11 @@ impl EditorApp {
                     }
                 }
             }
-            "advanced_search" => self.palette_open = false, // the search window opens from the menu
+            "advanced_search" => {
+                self.palette_open = false;
+                self.search.open = true;
+                self.search.stale = true;
+            }
             "tools" => self.tools_state.open = true,
             "batch_folder" => {
                 self.tools_state.open = true;
@@ -2442,7 +2608,10 @@ impl EditorApp {
             if let Some(Ok(outcome)) = guard.take() {
                 self.status_message = match outcome {
                     Some((tag, _changelog)) => {
-                        format!("Update available: v{tag} — see {}/releases", "github.com/0xra0/bethesda-strings-editor")
+                        format!(
+                            "Update available: v{tag} — see {}/releases",
+                            "github.com/0xra0/bethesda-strings-editor"
+                        )
                     }
                     None => "You are up to date.".into(),
                 };
@@ -2458,9 +2627,8 @@ impl EditorApp {
         if let Some(slot) = &self.sso_url_slot {
             if let Ok(mut guard) = slot.lock() {
                 if let Some(url) = guard.take() {
-                    self.settings_state.sso_status = Some(format!(
-                        "Open this URL to approve: {url}"
-                    ));
+                    self.settings_state.sso_status =
+                        Some(format!("Open this URL to approve: {url}"));
                 }
             }
         }
@@ -2518,7 +2686,9 @@ impl EditorApp {
 
     /// Pick up a finished chat reply.
     pub fn poll_chat(&mut self) {
-        let Some(slot) = &self.chat_pending else { return };
+        let Some(slot) = &self.chat_pending else {
+            return;
+        };
         let finished = {
             let guard = slot.lock().unwrap();
             guard.clone()
@@ -2527,12 +2697,14 @@ impl EditorApp {
         self.chat_pending = None;
         match result {
             Ok(reply) => {
-                self.chat_history.push(crate::chat::ChatMessage::assistant(&reply));
+                self.chat_history
+                    .push(crate::chat::ChatMessage::assistant(&reply));
             }
             Err(e) => {
-                self.chat_history.push(crate::chat::ChatMessage::assistant(&format!(
-                    "(request failed: {e})"
-                )));
+                self.chat_history
+                    .push(crate::chat::ChatMessage::assistant(&format!(
+                        "(request failed: {e})"
+                    )));
             }
         }
     }
@@ -2542,7 +2714,9 @@ impl EditorApp {
         if !self.show_lore {
             return;
         }
-        let Some(lore) = self.lore.clone() else { return };
+        let Some(lore) = self.lore.clone() else {
+            return;
+        };
         let mut open = self.show_lore;
         let mut save_needed = false;
         egui::Window::new("Lore Library")
@@ -2558,7 +2732,11 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.label(format!("{count} article(s)"));
                     for (source, n) in &sources {
-                        ui.label(egui::RichText::new(format!("· {source}: {n}")).small().weak());
+                        ui.label(
+                            egui::RichText::new(format!("· {source}: {n}"))
+                                .small()
+                                .weak(),
+                        );
                     }
                 });
                 ui.separator();
@@ -2731,16 +2909,19 @@ impl EditorApp {
                 });
                 ui.horizontal(|ui| {
                     if ui.button("+ Set status: translated").clicked() {
-                        self.macro_recorder
-                            .push(MacroStep::SetStatus { status: MacroStatus::Translated });
+                        self.macro_recorder.push(MacroStep::SetStatus {
+                            status: MacroStatus::Translated,
+                        });
                     }
                     if ui.button("+ Set status: approved").clicked() {
-                        self.macro_recorder
-                            .push(MacroStep::SetStatus { status: MacroStatus::Approved });
+                        self.macro_recorder.push(MacroStep::SetStatus {
+                            status: MacroStatus::Approved,
+                        });
                     }
                     if ui.button("+ Set status: pending").clicked() {
-                        self.macro_recorder
-                            .push(MacroStep::SetStatus { status: MacroStatus::Pending });
+                        self.macro_recorder.push(MacroStep::SetStatus {
+                            status: MacroStatus::Pending,
+                        });
                     }
                     if ui.button("Clear steps").clicked() {
                         clear = true;
@@ -2911,39 +3092,41 @@ impl EditorApp {
                     ui.label("Nothing pending to analyse.");
                     return;
                 }
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    egui::Grid::new("estimator_grid")
-                        .num_columns(4)
-                        .striped(true)
-                        .show(ui, |ui| {
-                            ui.strong("Score");
-                            ui.strong("ID");
-                            ui.strong("Source");
-                            ui.strong("Flags");
-                            ui.end_row();
-                            for (index, score, id, source, flags) in &rows {
-                                let color = if *score >= 80 {
-                                    egui::Color32::from_rgb(120, 200, 120)
-                                } else if *score >= 60 {
-                                    egui::Color32::from_rgb(220, 175, 80)
-                                } else {
-                                    egui::Color32::from_rgb(220, 90, 90)
-                                };
-                                if ui
-                                    .add(egui::Button::new(
-                                        egui::RichText::new(format!("{score}")).color(color),
-                                    ))
-                                    .clicked()
-                                {
-                                    jump = Some(*index);
-                                }
-                                ui.label(*id);
-                                ui.label(truncate(source, 58));
-                                ui.label(egui::RichText::new(flags.join(", ")).small());
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        egui::Grid::new("estimator_grid")
+                            .num_columns(4)
+                            .striped(true)
+                            .show(ui, |ui| {
+                                ui.strong("Score");
+                                ui.strong("ID");
+                                ui.strong("Source");
+                                ui.strong("Flags");
                                 ui.end_row();
-                            }
-                        });
-                });
+                                for (index, score, id, source, flags) in &rows {
+                                    let color = if *score >= 80 {
+                                        egui::Color32::from_rgb(120, 200, 120)
+                                    } else if *score >= 60 {
+                                        egui::Color32::from_rgb(220, 175, 80)
+                                    } else {
+                                        egui::Color32::from_rgb(220, 90, 90)
+                                    };
+                                    if ui
+                                        .add(egui::Button::new(
+                                            egui::RichText::new(format!("{score}")).color(color),
+                                        ))
+                                        .clicked()
+                                    {
+                                        jump = Some(*index);
+                                    }
+                                    ui.label(*id);
+                                    ui.label(truncate(source, 58));
+                                    ui.label(egui::RichText::new(flags.join(", ")).small());
+                                    ui.end_row();
+                                }
+                            });
+                    });
             });
         self.show_estimator = open;
         if let Some(index) = jump {
@@ -2990,9 +3173,7 @@ impl EditorApp {
                 ui.horizontal_wrapped(|ui| {
                     for op in &ops {
                         let (text, color) = match op {
-                            crate::diff_view::DiffOp::Equal(t) => {
-                                (t.clone(), egui::Color32::GRAY)
-                            }
+                            crate::diff_view::DiffOp::Equal(t) => (t.clone(), egui::Color32::GRAY),
                             crate::diff_view::DiffOp::Delete(t) => {
                                 (t.clone(), egui::Color32::from_rgb(220, 90, 90))
                             }
@@ -3058,37 +3239,39 @@ impl EditorApp {
                     return;
                 }
                 let filter = self.quality_severity_filter.clone();
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    egui::Grid::new("quality_grid")
-                        .num_columns(4)
-                        .striped(true)
-                        .show(ui, |ui| {
-                            ui.strong("ID");
-                            ui.strong("Severity");
-                            ui.strong("Message");
-                            ui.strong("");
-                            ui.end_row();
-                            for report in &self.quality_reports {
-                                for issue in &report.issues {
-                                    if !filter.is_empty() && issue.severity != filter {
-                                        continue;
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        egui::Grid::new("quality_grid")
+                            .num_columns(4)
+                            .striped(true)
+                            .show(ui, |ui| {
+                                ui.strong("ID");
+                                ui.strong("Severity");
+                                ui.strong("Message");
+                                ui.strong("");
+                                ui.end_row();
+                                for report in &self.quality_reports {
+                                    for issue in &report.issues {
+                                        if !filter.is_empty() && issue.severity != filter {
+                                            continue;
+                                        }
+                                        ui.label(&report.string_id);
+                                        let color = match issue.severity.as_str() {
+                                            "error" => egui::Color32::from_rgb(220, 90, 90),
+                                            "warning" => egui::Color32::from_rgb(220, 175, 80),
+                                            _ => egui::Color32::from_rgb(150, 180, 220),
+                                        };
+                                        ui.colored_label(color, &issue.severity);
+                                        ui.label(format!("{} ({})", issue.message, issue.code));
+                                        if ui.small_button("Jump").clicked() {
+                                            jump = Some(report.row_index);
+                                        }
+                                        ui.end_row();
                                     }
-                                    ui.label(&report.string_id);
-                                    let color = match issue.severity.as_str() {
-                                        "error" => egui::Color32::from_rgb(220, 90, 90),
-                                        "warning" => egui::Color32::from_rgb(220, 175, 80),
-                                        _ => egui::Color32::from_rgb(150, 180, 220),
-                                    };
-                                    ui.colored_label(color, &issue.severity);
-                                    ui.label(format!("{} ({})", issue.message, issue.code));
-                                    if ui.small_button("Jump").clicked() {
-                                        jump = Some(report.row_index);
-                                    }
-                                    ui.end_row();
                                 }
-                            }
-                        });
-                });
+                            });
+                    });
             });
         self.show_quality = open;
         if let Some(index) = jump {
@@ -3115,40 +3298,42 @@ impl EditorApp {
                     ui.label("No inconsistencies — every repeated source uses one translation.");
                     return;
                 }
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    for (gi, group) in self.consistency_groups.iter().enumerate() {
-                        ui.separator();
-                        ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new(truncate(&group.source, 70)).strong());
-                            ui.label(
-                                egui::RichText::new(format!(
-                                    "{} variant(s), {} row(s)",
-                                    group.variant_count(),
-                                    group.total_rows()
-                                ))
-                                .small()
-                                .weak(),
-                            );
-                        });
-                        for (variant, row_indices) in &group.variants {
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        for (gi, group) in self.consistency_groups.iter().enumerate() {
+                            ui.separator();
                             ui.horizontal(|ui| {
-                                ui.label(truncate(variant, 60));
+                                ui.label(egui::RichText::new(truncate(&group.source, 70)).strong());
                                 ui.label(
                                     egui::RichText::new(format!(
-                                        "({} row{})",
-                                        row_indices.len(),
-                                        if row_indices.len() == 1 { "" } else { "s" }
+                                        "{} variant(s), {} row(s)",
+                                        group.variant_count(),
+                                        group.total_rows()
                                     ))
                                     .small()
                                     .weak(),
                                 );
-                                if ui.small_button("Make canonical").clicked() {
-                                    canonical = Some((gi, variant.clone()));
-                                }
                             });
+                            for (variant, row_indices) in &group.variants {
+                                ui.horizontal(|ui| {
+                                    ui.label(truncate(variant, 60));
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "({} row{})",
+                                            row_indices.len(),
+                                            if row_indices.len() == 1 { "" } else { "s" }
+                                        ))
+                                        .small()
+                                        .weak(),
+                                    );
+                                    if ui.small_button("Make canonical").clicked() {
+                                        canonical = Some((gi, variant.clone()));
+                                    }
+                                });
+                            }
                         }
-                    }
-                });
+                    });
             });
         self.show_consistency = open;
 
@@ -3163,16 +3348,17 @@ impl EditorApp {
                         changed += 1;
                     }
                 }
-                self.status_message =
-                    format!("Made \"{}\" canonical for {changed} row(s)", truncate(&variant, 40));
+                self.status_message = format!(
+                    "Made \"{}\" canonical for {changed} row(s)",
+                    truncate(&variant, 40)
+                );
                 // Recompute so the list reflects the fix.
                 let rows: Vec<(String, String, String)> = self
                     .rows
                     .iter()
                     .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
                     .collect();
-                self.consistency_groups =
-                    crate::quality::find_inconsistencies(&rows, 300, 2, 500);
+                self.consistency_groups = crate::quality::find_inconsistencies(&rows, 300, 2, 500);
             }
         }
     }
@@ -3221,23 +3407,25 @@ impl EditorApp {
                     })
                     .take(2000)
                     .collect();
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    egui::Grid::new("tm_grid")
-                        .num_columns(3)
-                        .striped(true)
-                        .show(ui, |ui| {
-                            ui.strong("ID");
-                            ui.strong("Source");
-                            ui.strong("Translation");
-                            ui.end_row();
-                            for (id, src, tgt) in &entries {
-                                ui.label(id);
-                                ui.label(truncate(src, 44));
-                                ui.label(truncate(tgt, 44));
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        egui::Grid::new("tm_grid")
+                            .num_columns(3)
+                            .striped(true)
+                            .show(ui, |ui| {
+                                ui.strong("ID");
+                                ui.strong("Source");
+                                ui.strong("Translation");
                                 ui.end_row();
-                            }
-                        });
-                });
+                                for (id, src, tgt) in &entries {
+                                    ui.label(id);
+                                    ui.label(truncate(src, 44));
+                                    ui.label(truncate(tgt, 44));
+                                    ui.end_row();
+                                }
+                            });
+                    });
             });
         self.show_tm_browser = open;
     }
@@ -3247,7 +3435,9 @@ impl EditorApp {
         if !self.show_glossary {
             return;
         }
-        let Some(glossary) = self.glossary.clone() else { return };
+        let Some(glossary) = self.glossary.clone() else {
+            return;
+        };
         let mut open = self.show_glossary;
         let mut close_requested = false;
         egui::Window::new("Glossary")
@@ -3366,11 +3556,7 @@ impl EditorApp {
                             .add_filter("CSV", &["csv"])
                             .pick_file()
                         {
-                            let result = glossary
-                                .lock()
-                                .unwrap()
-                                .global_glossary
-                                .import_csv(&path);
+                            let result = glossary.lock().unwrap().global_glossary.import_csv(&path);
                             self.status_message = match result {
                                 Ok(n) => format!("Imported {n} glossary term(s)"),
                                 Err(e) => format!("CSV import failed: {e}"),
@@ -3382,11 +3568,7 @@ impl EditorApp {
                             .add_filter("TBX", &["tbx", "xml"])
                             .pick_file()
                         {
-                            let result = glossary
-                                .lock()
-                                .unwrap()
-                                .global_glossary
-                                .import_tbx(&path);
+                            let result = glossary.lock().unwrap().global_glossary.import_tbx(&path);
                             self.status_message = match result {
                                 Ok(n) => format!("Imported {n} glossary term(s)"),
                                 Err(e) => format!("TBX import failed: {e}"),
@@ -3398,11 +3580,7 @@ impl EditorApp {
                             .set_file_name("glossary.csv")
                             .save_file()
                         {
-                            let result = glossary
-                                .lock()
-                                .unwrap()
-                                .global_glossary
-                                .export_csv(&path);
+                            let result = glossary.lock().unwrap().global_glossary.export_csv(&path);
                             self.status_message = match result {
                                 Ok(()) => format!("Exported to {}", path.display()),
                                 Err(e) => format!("CSV export failed: {e}"),
@@ -3414,11 +3592,7 @@ impl EditorApp {
                             .set_file_name("glossary.tbx")
                             .save_file()
                         {
-                            let result = glossary
-                                .lock()
-                                .unwrap()
-                                .global_glossary
-                                .export_tbx(&path);
+                            let result = glossary.lock().unwrap().global_glossary.export_tbx(&path);
                             self.status_message = match result {
                                 Ok(()) => format!("Exported to {}", path.display()),
                                 Err(e) => format!("TBX export failed: {e}"),
@@ -3438,6 +3612,508 @@ impl EditorApp {
                 });
             });
         self.show_glossary = open && !close_requested;
+    }
+
+    // ── new windows (search, profiles, discovery, companions, help) ─────────
+
+    fn draw_search_window(&mut self, ctx: &egui::Context) {
+        let rows: Vec<(String, String, String)> = self
+            .rows
+            .iter()
+            .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
+            .collect();
+        match crate::search_window::draw(ctx, &mut self.search, &rows) {
+            Some(crate::search_window::SearchAction::Jump(index)) => {
+                self.selected = Some(index);
+            }
+            Some(crate::search_window::SearchAction::Replace(pairs)) => {
+                let mut changed = 0usize;
+                for (index, text) in pairs {
+                    if let Some(row) = self.rows.get_mut(index) {
+                        row.translation = text;
+                        row.status = RowStatus::Translated;
+                        changed += 1;
+                    }
+                }
+                self.status_message = format!("Replaced in {changed} row(s)");
+            }
+            None => {}
+        }
+    }
+
+    fn draw_profiles_window(&mut self, ctx: &egui::Context) {
+        if !self.show_profiles {
+            return;
+        }
+        let mut open = self.show_profiles;
+        let ids: Vec<String> = self
+            .profiles
+            .all()
+            .iter()
+            .map(|p| p.profile_id.clone())
+            .collect();
+        if self.profile_selected >= ids.len() {
+            self.profile_selected = 0;
+        }
+        let mut assign_requested = false;
+        egui::Window::new("Character Profiles")
+            .open(&mut open)
+            .default_width(760.0)
+            .default_height(540.0)
+            .resizable(true)
+            .show(ctx, |ui| {
+                // Assign the selected profile to the current row.
+                ui.horizontal(|ui| {
+                    ui.label("Assign to selected row:");
+                    let current = ids.get(self.profile_selected).cloned().unwrap_or_default();
+                    egui::ComboBox::from_id_salt("profile_assign")
+                        .selected_text(current.clone())
+                        .show_ui(ui, |ui| {
+                            for id in &ids {
+                                if ui
+                                    .selectable_label(self.profile_selected == ids.iter().position(|x| x == id).unwrap_or(0), id)
+                                    .clicked()
+                                {
+                                    self.profile_selected = ids.iter().position(|x| x == id).unwrap_or(0);
+                                }
+                            }
+                        });
+                    if ui.button("Assign").clicked() {
+                        assign_requested = true;
+                    }
+                    if ui.button("Clear").clicked() {
+                        if let Some(index) = self.selected {
+                            if let Some(id) = self
+                                .rows
+                                .get(index)
+                                .and_then(|r| u32::from_str_radix(r.string_id.trim(), 16).ok())
+                            {
+                                self.assignments.set(id, None);
+                                self.assignments.save();
+                                self.status_message = "Character profile cleared".into();
+                            }
+                        }
+                    }
+                });
+                ui.separator();
+
+                let profiles: Vec<crate::profiles::CharacterProfile> =
+                    self.profiles.all().into_iter().cloned().collect();
+                ui.horizontal(|ui| {
+                    // Left: list
+                    ui.vertical(|ui| {
+                        ui.set_min_width(230.0);
+                        ui.label(egui::RichText::new("Profiles").strong());
+                        egui::ScrollArea::vertical()
+                            .max_height(380.0)
+                            .show(ui, |ui| {
+                                for (i, p) in profiles.iter().enumerate() {
+                                    let badge = if p.is_builtin { "⚫" } else { "●" };
+                                    if ui
+                                        .selectable_label(
+                                            self.profile_selected == i,
+                                            format!("{badge} {}", p.name),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.profile_selected = i;
+                                        self.profile_name_edit = p.name.clone();
+                                        self.profile_formality = p.formality.clone();
+                                        self.profile_contractions = p.allow_contractions;
+                                        self.profile_temperature = p.temperature.unwrap_or(0.0);
+                                        self.profile_addendum = p.system_addendum.clone();
+                                    }
+                                }
+                            });
+                        ui.horizontal(|ui| {
+                            if ui.small_button("＋ Add").clicked() {
+                                let p = self.profiles.new_profile();
+                                self.profile_selected = ids.len();
+                                self.profile_name_edit = p.name.clone();
+                                self.profile_formality = p.formality.clone();
+                                self.profile_contractions = p.allow_contractions;
+                                self.profile_temperature = 0.0;
+                                self.profile_addendum = p.system_addendum.clone();
+                                self.profiles.upsert(p);
+                            }
+                            if ui.small_button("⊞ Duplicate").clicked() {
+                                if let Some(id) = ids.get(self.profile_selected) {
+                                    let _ = self.profiles.duplicate(id);
+                                }
+                            }
+                            if ui.small_button("✕ Delete").clicked() {
+                                if let Some(id) = ids.get(self.profile_selected) {
+                                    if !self.profiles.delete(id) {
+                                        self.status_message =
+                                            "Built-in profiles cannot be deleted".into();
+                                    }
+                                }
+                            }
+                        });
+                    });
+                    ui.separator();
+                    // Right: edit form
+                    ui.vertical(|ui| {
+                        ui.set_min_width(440.0);
+                        let builtin = ids
+                            .get(self.profile_selected)
+                            .and_then(|id| self.profiles.get(id).map(|p| p.is_builtin))
+                            .unwrap_or(false);
+                        if builtin {
+                            ui.label(
+                                egui::RichText::new(
+                                    "ℹ Built-in profile: name and color are read-only; the addendum is editable.",
+                                )
+                                .small()
+                                .weak(),
+                            );
+                        }
+                        egui::Grid::new("profile_form").num_columns(2).show(ui, |ui| {
+                            ui.label("Name:");
+                            ui.add_enabled_ui(!builtin, |ui| {
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.profile_name_edit)
+                                        .desired_width(300.0),
+                                );
+                            });
+                            ui.end_row();
+                            ui.label("Formality:");
+                            ui.horizontal(|ui| {
+                                for option in ["casual", "neutral", "formal"] {
+                                    if ui
+                                        .selectable_label(self.profile_formality == option, option)
+                                        .clicked()
+                                    {
+                                        self.profile_formality = option.into();
+                                    }
+                                }
+                            });
+                            ui.end_row();
+                            ui.label("Temperature:");
+                            ui.add(
+                                egui::Slider::new(&mut self.profile_temperature, 0.0..=1.0)
+                                    .fixed_decimals(2)
+                                    .text("0.00 = worker default"),
+                            );
+                            ui.end_row();
+                            ui.label("");
+                            ui.checkbox(&mut self.profile_contractions, "Allow contractions");
+                            ui.end_row();
+                        });
+                        ui.label("System prompt addendum:");
+                        ui.add(
+                            egui::TextEdit::multiline(&mut self.profile_addendum)
+                                .desired_rows(7)
+                                .desired_width(f32::INFINITY),
+                        );
+                        ui.horizontal(|ui| {
+                            if ui.button("⟲ Regenerate from fields").clicked() {
+                                let tmp = crate::profiles::CharacterProfile {
+                                    name: self.profile_name_edit.clone(),
+                                    formality: self.profile_formality.clone(),
+                                    allow_contractions: self.profile_contractions,
+                                    ..Default::default()
+                                };
+                                self.profile_addendum = tmp.generate_addendum();
+                            }
+                            if ui.button("Save changes").clicked() {
+                                if let Some(id) = ids.get(self.profile_selected) {
+                                    let is_builtin = self
+                                        .profiles
+                                        .get(id)
+                                        .map(|p| p.is_builtin)
+                                        .unwrap_or(false);
+                                    if let Some(p) = self.profiles.get_mut(id) {
+                                        if !is_builtin {
+                                            p.name = self.profile_name_edit.trim().to_string();
+                                        }
+                                        p.formality = self.profile_formality.clone();
+                                        p.allow_contractions = self.profile_contractions;
+                                        p.temperature = if self.profile_temperature > 0.0 {
+                                            Some(self.profile_temperature)
+                                        } else {
+                                            None
+                                        };
+                                        p.system_addendum = self.profile_addendum.trim().to_string();
+                                    }
+                                    if let Some(p) = self.profiles.get(id).cloned() {
+                                        self.profiles.upsert(p);
+                                    }
+                                    self.status_message = "Profile saved".into();
+                                }
+                            }
+                        });
+                    });
+                });
+            });
+        if assign_requested {
+            if let (Some(index), Some(profile_id)) = (self.selected, ids.get(self.profile_selected))
+            {
+                if let Some(id) = self
+                    .rows
+                    .get(index)
+                    .and_then(|r| u32::from_str_radix(r.string_id.trim(), 16).ok())
+                {
+                    self.assignments.set(id, Some(profile_id));
+                    self.assignments.save();
+                    self.status_message = format!("Assigned {profile_id} to the selected row");
+                }
+            }
+        }
+        self.show_profiles = open;
+    }
+
+    fn draw_term_discovery_window(&mut self, ctx: &egui::Context) {
+        if !self.show_term_discovery {
+            return;
+        }
+        let mut open = self.show_term_discovery;
+        let mut to_protect: Option<String> = None;
+        egui::Window::new("Discover Protected Terms")
+            .open(&mut open)
+            .default_width(640.0)
+            .default_height(460.0)
+            .resizable(true)
+            .show(ctx, |ui| {
+                ui.label(
+                    egui::RichText::new(
+                        "Candidate proper nouns found mid-sentence. \
+                         A term kept unchanged in the translation scores higher.",
+                    )
+                    .small()
+                    .weak(),
+                );
+                ui.separator();
+                if self.discovered_terms.is_empty() {
+                    ui.label("No candidates found.");
+                    return;
+                }
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        egui::Grid::new("discovered_grid")
+                            .num_columns(4)
+                            .striped(true)
+                            .show(ui, |ui| {
+                                ui.strong("Term");
+                                ui.strong("Count");
+                                ui.strong("Kept");
+                                ui.strong("");
+                                ui.end_row();
+                                for term in &self.discovered_terms {
+                                    ui.label(&term.term);
+                                    ui.label(term.frequency.to_string());
+                                    ui.label(term.cross_matches.to_string());
+                                    if ui.small_button("Protect").clicked() {
+                                        to_protect = Some(term.term.clone());
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                    });
+            });
+        if let Some(term) = to_protect {
+            self.protect_term(&term);
+            self.discovered_terms.retain(|t| t.term != term);
+        }
+        self.show_term_discovery = open;
+    }
+
+    /// Add a term to the user protected-terms file (loaded by every batch).
+    fn protect_term(&mut self, term: &str) {
+        let path = crate::settings::config_dir().join("protected_terms.txt");
+        let mut text = std::fs::read_to_string(&path).unwrap_or_default();
+        if !text.ends_with('\n') && !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&format!("{term},discovered\n"));
+        match std::fs::write(&path, text) {
+            Ok(()) => self.status_message = format!("Protected \"{term}\""),
+            Err(e) => self.status_message = format!("Could not save protected term: {e}"),
+        }
+    }
+
+    fn draw_companion_window(&mut self, ctx: &egui::Context) {
+        if !self.show_companion {
+            return;
+        }
+        let Some(companion) = &self.companion else {
+            self.show_companion = false;
+            return;
+        };
+        let mut open = self.show_companion;
+        let mut rows: Vec<(String, u32, String, String)> = companion
+            .iter_entries()
+            .map(|e| (e.ext.clone(), e.string_id, e.text.clone(), e.source.clone()))
+            .collect();
+        rows.sort_by_key(|(ext, id, _, _)| (ext.clone(), *id));
+        let filter = self.companion_filter.to_lowercase();
+        egui::Window::new("Companion Strings (read-only)")
+            .open(&mut open)
+            .default_width(720.0)
+            .default_height(480.0)
+            .resizable(true)
+            .show(ctx, |ui| {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{} entries from {} sibling file(s). \
+                         Each extension has its own ID space; these are never saved into the open file.",
+                        companion.len(),
+                        companion.file_count()
+                    ))
+                    .small()
+                    .weak(),
+                );
+                ui.horizontal(|ui| {
+                    ui.label("🔍");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.companion_filter)
+                            .hint_text("Filter ID or text…")
+                            .desired_width(ui.available_width() - 8.0),
+                    );
+                });
+                ui.separator();
+                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                    egui::Grid::new("companion_grid")
+                        .num_columns(4)
+                        .striped(true)
+                        .show(ui, |ui| {
+                            ui.strong("Type");
+                            ui.strong("ID");
+                            ui.strong("Text");
+                            ui.strong("File");
+                            ui.end_row();
+                            for (ext, id, text, source) in rows.iter().take(2000) {
+                                let id_hex = format!("{id:08X}");
+                                if !filter.is_empty()
+                                    && !id_hex.to_lowercase().contains(&filter)
+                                    && !text.to_lowercase().contains(&filter)
+                                {
+                                    continue;
+                                }
+                                ui.label(ext);
+                                ui.label(id_hex);
+                                ui.label(truncate(text, 52));
+                                ui.label(egui::RichText::new(source).small().weak());
+                                ui.end_row();
+                            }
+                        });
+                });
+            });
+        self.show_companion = open;
+    }
+
+    fn draw_help_windows(&mut self, ctx: &egui::Context) {
+        if self.show_about {
+            let mut open = self.show_about;
+            egui::Window::new("About")
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    ui.heading("Bethesda Strings Editor (Rust)");
+                    ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
+                    ui.label("Rust/egui port of the Python/PySide6 editor.");
+                    ui.label("Licence: GPL-3.0.");
+                    ui.separator();
+                    let log_path = crate::log_setup::log_path()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| "(none)".into());
+                    ui.label(format!("Log file: {log_path}"));
+                    ui.label(format!(
+                        "Config: {}",
+                        crate::settings::config_dir().display()
+                    ));
+                });
+            self.show_about = open;
+        }
+        if self.show_shortcuts {
+            let mut open = self.show_shortcuts;
+            egui::Window::new("Keyboard Shortcuts")
+                .open(&mut open)
+                .default_width(420.0)
+                .show(ctx, |ui| {
+                    egui::Grid::new("shortcut_grid")
+                        .num_columns(2)
+                        .striped(true)
+                        .show(ui, |ui| {
+                            for (key, action) in [
+                                ("Ctrl+O", "Open a file"),
+                                ("Ctrl+S", "Save"),
+                                ("Ctrl+K", "Command palette"),
+                                ("Ctrl+F", "Find & Replace"),
+                                ("Ctrl+M", "Macros"),
+                                ("Ctrl+Enter", "Approve the current row"),
+                                ("F7", "Next untranslated"),
+                                ("Shift+F7", "Previous untranslated (focus mode)"),
+                                ("Ctrl+Alt+D", "Apply translation to identical sources"),
+                                ("Ctrl+Alt+K", "Consistency check"),
+                                ("F1", "This dialog"),
+                                ("Escape", "Close / cancel"),
+                            ] {
+                                ui.label(egui::RichText::new(key).monospace());
+                                ui.label(action);
+                                ui.end_row();
+                            }
+                        });
+                });
+            self.show_shortcuts = open;
+        }
+    }
+
+    fn draw_gender_nudge(&mut self, ctx: &egui::Context) {
+        if self.gender_nudge_batch.is_none() {
+            return;
+        }
+        let mut resume: Option<bool> = None; // Some(continue_with_choice)
+        let mut cancel = false;
+        egui::Window::new("Player Gender")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label(format!(
+                    "This batch contains player-referring strings and the target ({}) \
+                     inflects for gender. Choose how the player is addressed:",
+                    language_name(&self.settings.default_target_lang)
+                ));
+                ui.add_space(6.0);
+                for (value, label) in [
+                    ("male", "Masculine forms"),
+                    ("female", "Feminine forms"),
+                    ("neutral", "Gender-neutral phrasing"),
+                ] {
+                    ui.radio_value(&mut self.gender_nudge_choice, value.to_string(), label);
+                }
+                ui.checkbox(&mut self.gender_nudge_dont_warn, "Don't warn me again");
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Set Gender & Continue").clicked() {
+                        resume = Some(true);
+                    }
+                    if ui.button("Translate Anyway").clicked() {
+                        resume = Some(false);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                });
+            });
+        if let Some(with_choice) = resume {
+            if with_choice {
+                self.settings.player_gender = self.gender_nudge_choice.clone();
+                crate::prompts::set_player_gender(&self.settings.player_gender);
+            }
+            if self.gender_nudge_dont_warn {
+                self.settings.warn_player_gender_unset = false;
+            }
+            let _ = self.settings.save_settings();
+            let only_selected = self.gender_nudge_batch.take().unwrap_or(false);
+            self.start_translation(only_selected);
+        } else if cancel {
+            self.gender_nudge_batch = None;
+            self.status_message = "Translation cancelled (player gender not set)".into();
+        }
     }
 
     pub fn poll_batch(&mut self) {
@@ -3560,17 +4236,16 @@ impl EditorApp {
                 }
             }
         }
-        let total = self
-            .ai_qc
-            .as_ref()
-            .map(|b| b.total)
-            .unwrap_or(0);
+        let total = self.ai_qc.as_ref().map(|b| b.total).unwrap_or(0);
         if self.ai_qc_done >= total {
             self.ai_qc_running = false;
             self.ai_qc = None;
-            let flagged = self.quality_reports.iter().filter(|r| !r.issues.is_empty()).count();
-            self.status_message =
-                format!("AI quality check finished — {flagged} row(s) flagged");
+            let flagged = self
+                .quality_reports
+                .iter()
+                .filter(|r| !r.issues.is_empty())
+                .count();
+            self.status_message = format!("AI quality check finished — {flagged} row(s) flagged");
             self.show_quality = true;
         }
     }
@@ -3587,7 +4262,314 @@ impl EditorApp {
     // ── helpers ──────────────────────────────────────────────────────────────
 
     fn row_has_quality_issue(&self, row_index: usize) -> Option<&QualityReport> {
-        self.quality_reports.iter().find(|r| r.row_index == row_index)
+        self.quality_reports
+            .iter()
+            .find(|r| r.row_index == row_index)
+    }
+
+    // ── import / export actions ───────────────────────────────────────────────
+
+    fn export_sst_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("translations.sst.xml")
+            .add_filter("xTranslator SST XML", &["xml", "sst"])
+            .save_file()
+        else {
+            return;
+        };
+        let rows: Vec<(String, String, String)> = self
+            .rows
+            .iter()
+            .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
+            .collect();
+        let list_idx = self
+            .file_path
+            .as_ref()
+            .and_then(|p| p.extension().and_then(|e| e.to_str()))
+            .map(crate::exports::sst_list_index)
+            .unwrap_or(0);
+        let result = crate::exports::export_sst(
+            &rows,
+            &path,
+            list_idx,
+            &self.settings.default_source_lang,
+            &self.settings.default_target_lang,
+        );
+        self.status_message = match result {
+            Ok(n) => format!("Exported {n} entr(y/ies) to {}", path.display()),
+            Err(e) => format!("SST export failed: {e}"),
+        };
+    }
+
+    fn import_sst_file(&mut self) {
+        if self.rows.is_empty() {
+            self.status_message = "Open a file before importing an SST XML".into();
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("xTranslator SST XML", &["xml", "sst"])
+            .pick_file()
+        else {
+            return;
+        };
+        let result = crate::exports::import_sst(&path);
+        let pairs = match result {
+            Ok(p) => p,
+            Err(e) => {
+                self.status_message = format!("SST import failed: {e}");
+                return;
+            }
+        };
+        // Match by sID first (xTranslator's primary key), then by source text.
+        let index_by_id: std::collections::HashMap<u32, usize> = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| {
+                u32::from_str_radix(r.string_id.trim(), 16)
+                    .ok()
+                    .map(|id| (id, i))
+            })
+            .collect();
+        let mut applied = 0usize;
+        for (id, translation) in pairs {
+            if let Some(&index) = index_by_id.get(&id) {
+                if let Some(row) = self.rows.get_mut(index) {
+                    if row.translation.is_empty() && !translation.trim().is_empty() {
+                        row.translation = translation;
+                        row.status = RowStatus::Translated;
+                        applied += 1;
+                    }
+                }
+            }
+        }
+        self.status_message = format!("Imported {applied} SST translation(s) (pending rows only)");
+    }
+
+    fn export_tmx_file(&mut self) {
+        if self.tm.is_empty() {
+            self.status_message = "No translation memory loaded".into();
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("translation_memory.tmx")
+            .add_filter("TMX", &["tmx"])
+            .save_file()
+        else {
+            return;
+        };
+        let pairs: Vec<(String, String)> = self
+            .tm
+            .entries()
+            .into_iter()
+            .filter(|(_, source, _)| !source.is_empty())
+            .map(|(_, source, translation)| (source, translation))
+            .collect();
+        let result = crate::exports::export_tmx(
+            &pairs,
+            &path,
+            &self.settings.default_source_lang,
+            &self.settings.default_target_lang,
+        );
+        self.status_message = match result {
+            Ok(n) => format!("Exported {n} TM unit(s) to {}", path.display()),
+            Err(e) => format!("TMX export failed: {e}"),
+        };
+    }
+
+    fn export_training_file(&mut self) {
+        let rows: Vec<(String, String, String)> = self
+            .rows
+            .iter()
+            .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
+            .collect();
+        let system_prompt = crate::prompts::TranslationRequest {
+            source_lang: self.settings.default_source_lang.clone(),
+            target_lang: self.settings.default_target_lang.clone(),
+            ..Default::default()
+        }
+        .to_system_prompt();
+        let target_name = language_name(&self.settings.default_target_lang);
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("training_data.jsonl")
+            .add_filter("JSONL dataset", &["jsonl"])
+            .save_file()
+        else {
+            return;
+        };
+        let result = crate::exports::export_training_jsonl(
+            &rows,
+            &self.quality_reports,
+            &system_prompt,
+            &target_name,
+            &path,
+            true, // clean only: rows with a quality error are excluded
+        );
+        self.status_message = match result {
+            Ok(n) => format!("Exported {n} training example(s) to {}", path.display()),
+            Err(e) => format!("Training-data export failed: {e}"),
+        };
+    }
+
+    fn export_quality_report(&mut self) {
+        if self.quality_reports.is_empty() {
+            self.status_message = "No quality report to export — run a check first".into();
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("quality_report.json")
+            .add_filter("JSON quality report", &["json"])
+            .save_file()
+        else {
+            return;
+        };
+        let json = crate::exports::build_quality_json(&self.quality_reports);
+        self.status_message = match std::fs::write(&path, json) {
+            Ok(()) => format!("Quality report exported to {}", path.display()),
+            Err(e) => format!("Quality report export failed: {e}"),
+        };
+    }
+
+    fn import_quality_report(&mut self) {
+        if self.rows.is_empty() {
+            self.status_message = "Open a file before importing a quality report".into();
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("JSON quality report", &["json"])
+            .pick_file()
+        else {
+            return;
+        };
+        let rows: Vec<(String, String, String)> = self
+            .rows
+            .iter()
+            .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
+            .collect();
+        match crate::exports::load_quality_json(&path, &rows) {
+            Ok(reports) => {
+                self.quality_reports = reports;
+                self.show_quality = true;
+                self.status_message = format!(
+                    "Imported quality report — {} row(s) flagged",
+                    self.quality_reports.len()
+                );
+            }
+            Err(e) => self.status_message = format!("Quality report import failed: {e}"),
+        }
+    }
+
+    fn export_settings_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("settings.json")
+            .add_filter("JSON", &["json"])
+            .save_file()
+        else {
+            return;
+        };
+        self.status_message = match crate::exports::export_settings(&self.settings, &path) {
+            Ok(()) => format!("Settings exported to {}", path.display()),
+            Err(e) => format!("Settings export failed: {e}"),
+        };
+    }
+
+    fn import_settings_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("JSON", &["json"])
+            .pick_file()
+        else {
+            return;
+        };
+        match crate::exports::import_settings(&path) {
+            Ok(settings) => {
+                self.settings = settings;
+                self.apply_settings();
+                self.settings_state.reload_from_installed();
+                let _ = self.settings.save_settings();
+                self.status_message = format!("Settings imported from {}", path.display());
+            }
+            Err(e) => self.status_message = format!("Settings import failed: {e}"),
+        }
+    }
+
+    fn select_player_referring_rows(&mut self) {
+        let count = self
+            .rows
+            .iter()
+            .filter(|r| crate::quality::is_player_referring(&r.source))
+            .count();
+        self.filter_text.clear();
+        if let Some(index) = self
+            .rows
+            .iter()
+            .position(|r| crate::quality::is_player_referring(&r.source))
+        {
+            self.selected = Some(index);
+        }
+        self.status_message =
+            format!("{count} player-referring string(s) found — the player gender applies to them");
+    }
+
+    fn refresh_discovered_terms(&mut self) {
+        let pairs: Vec<(String, String)> = self
+            .rows
+            .iter()
+            .map(|r| (r.source.clone(), r.translation.clone()))
+            .collect();
+        let existing: std::collections::HashSet<String> = std::collections::HashSet::new();
+        self.discovered_terms =
+            crate::term_discoverer::discover_terms(&pairs, Some(&existing), 3, 300);
+        self.show_term_discovery = true;
+        self.status_message = format!(
+            "{} candidate term(s) — review before adding to the protected list",
+            self.discovered_terms.len()
+        );
+    }
+
+    /// The system-prompt addendum for one row, from its assigned character
+    /// profile (empty when unassigned or the profile has no addendum).
+    fn character_addendum_for(&self, _row_index: usize, string_id: &str) -> String {
+        let Ok(id) = u32::from_str_radix(string_id.trim(), 16) else {
+            return String::new();
+        };
+        let Some(profile_id) = self.assignments.get(id) else {
+            return String::new();
+        };
+        self.profiles
+            .get(profile_id)
+            .map(|p| p.prompt_directive())
+            .unwrap_or_default()
+    }
+
+    /// True to continue the batch, false when the nudge dialog was shown and
+    /// the batch paused (the dialog resumes it).
+    fn check_player_gender_nudge(
+        &mut self,
+        requests: &[TranslationRequest],
+        only_selected: bool,
+    ) -> bool {
+        if !self.settings.warn_player_gender_unset {
+            return true;
+        }
+        if !self.settings.player_gender.trim().is_empty() {
+            return true;
+        }
+        if !crate::prompts::is_gendered_target(&self.settings.default_target_lang) {
+            return true;
+        }
+        let count = requests
+            .iter()
+            .filter(|r| crate::quality::is_player_referring(&r.source))
+            .count();
+        if count == 0 {
+            return true;
+        }
+        self.gender_nudge_batch = Some(only_selected);
+        self.gender_nudge_choice = "male".into();
+        self.gender_nudge_dont_warn = false;
+        self.status_message =
+            format!("{count} player-referring string(s) in the batch — choose the player gender");
+        false
     }
 
     fn visible_row_indices(&self) -> Vec<usize> {
@@ -3629,7 +4611,9 @@ impl EditorApp {
     }
 
     pub fn apply_to_identical(&mut self, row_index: usize) {
-        let Some(src) = self.rows.get(row_index) else { return };
+        let Some(src) = self.rows.get(row_index) else {
+            return;
+        };
         if src.translation.is_empty() {
             return;
         }
@@ -3676,9 +4660,18 @@ impl eframe::App for EditorApp {
                     if ui.button("Open…").clicked() {
                         ui.close();
                         if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("Bethesda files", &[
-                                "strings", "dlstrings", "ilstrings", "esp", "esm", "esl", "txt",
-                            ])
+                            .add_filter(
+                                "Bethesda files",
+                                &[
+                                    "strings",
+                                    "dlstrings",
+                                    "ilstrings",
+                                    "esp",
+                                    "esm",
+                                    "esl",
+                                    "txt",
+                                ],
+                            )
                             .set_directory(&self.settings.last_open_dir)
                             .pick_file()
                         {
@@ -3708,6 +4701,59 @@ impl eframe::App for EditorApp {
                         }
                     }
                     ui.separator();
+                    ui.menu_button("Open Recent", |ui| {
+                        let recent = self.settings.recent_files.clone();
+                        if recent.is_empty() {
+                            ui.label(egui::RichText::new("No recent files").weak());
+                        }
+                        for path in recent {
+                            if ui.button(path.clone()).clicked() {
+                                ui.close();
+                                if let Err(e) = self.open_file(std::path::Path::new(&path)) {
+                                    self.status_message = format!("Open failed: {e}");
+                                }
+                            }
+                        }
+                    });
+                    ui.separator();
+                    if ui.button("Import XML (SST)…").clicked() {
+                        ui.close();
+                        self.import_sst_file();
+                    }
+                    if ui.button("Export XML (SST)…").clicked() {
+                        ui.close();
+                        self.export_sst_file();
+                    }
+                    if ui
+                        .add_enabled(
+                            !self.tm.is_empty(),
+                            egui::Button::new("Export Translation Memory as TMX…"),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.export_tmx_file();
+                    }
+                    if ui
+                        .add_enabled(
+                            !self.rows.is_empty(),
+                            egui::Button::new("Export Training Data (JSONL)…"),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.export_training_file();
+                    }
+                    ui.separator();
+                    if ui.button("Export Settings…").clicked() {
+                        ui.close();
+                        self.export_settings_file();
+                    }
+                    if ui.button("Import Settings…").clicked() {
+                        ui.close();
+                        self.import_settings_file();
+                    }
+                    ui.separator();
                     if ui.button("Sessions…").clicked() {
                         ui.close();
                         self.show_sessions = true;
@@ -3717,6 +4763,30 @@ impl eframe::App for EditorApp {
                         ui.close();
                         let _ = self.settings.save_settings();
                         std::process::exit(0);
+                    }
+                });
+                ui.menu_button("Edit", |ui| {
+                    if ui.button("Find & Replace…  (Ctrl+F)").clicked() {
+                        ui.close();
+                        self.search.open = true;
+                        self.search.stale = true;
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(
+                            self.selected.is_some(),
+                            egui::Button::new("Copy Source → Translation  (Ctrl+Shift+V)"),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        if let Some(index) = self.selected {
+                            let source = self.rows.get(index).map(|r| r.source.clone());
+                            if let (Some(source), Some(row)) = (source, self.rows.get_mut(index)) {
+                                row.translation = source;
+                                row.status = RowStatus::Translated;
+                            }
+                        }
                     }
                 });
                 ui.menu_button("Translation", |ui| {
@@ -3769,14 +4839,20 @@ impl eframe::App for EditorApp {
                         self.show_quality = true;
                     }
                     if ui
-                        .add_enabled(self.selected.is_some(), egui::Button::new("Diff Source vs Translation"))
+                        .add_enabled(
+                            self.selected.is_some(),
+                            egui::Button::new("Diff Source vs Translation"),
+                        )
                         .clicked()
                     {
                         ui.close();
                         self.show_diff = true;
                     }
                     if ui
-                        .add_enabled(self.selected.is_some(), egui::Button::new("Ask Claude about this string…"))
+                        .add_enabled(
+                            self.selected.is_some(),
+                            egui::Button::new("Ask Claude about this string…"),
+                        )
                         .clicked()
                     {
                         ui.close();
@@ -3790,7 +4866,10 @@ impl eframe::App for EditorApp {
                         self.open_audio_panel();
                     }
                     if ui
-                        .add_enabled(self.selected.is_some(), egui::Button::new("Visual Context Preview…"))
+                        .add_enabled(
+                            self.selected.is_some(),
+                            egui::Button::new("Visual Context Preview…"),
+                        )
                         .clicked()
                     {
                         ui.close();
@@ -3843,13 +4922,64 @@ impl eframe::App for EditorApp {
                         self.show_consistency = true;
                     }
                     if ui
-                        .add_enabled(!self.quality_reports.is_empty(), egui::Button::new("Auto-fix Issues"))
+                        .add_enabled(
+                            !self.quality_reports.is_empty(),
+                            egui::Button::new("Auto-fix Issues"),
+                        )
                         .clicked()
                     {
                         ui.close();
                         self.run_auto_fix();
                     }
                     ui.separator();
+                    if ui.button("Find Player-Referring Strings").clicked() {
+                        ui.close();
+                        self.select_player_referring_rows();
+                    }
+                    if ui.button("Character Profiles…").clicked() {
+                        ui.close();
+                        self.show_profiles = true;
+                    }
+                    if ui
+                        .add_enabled(
+                            !self.rows.is_empty(),
+                            egui::Button::new("Discover Protected Terms…"),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.refresh_discovered_terms();
+                    }
+                    if ui
+                        .add_enabled(
+                            self.companion.is_some(),
+                            egui::Button::new("Companion Strings…"),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.show_companion = true;
+                    }
+                    if ui
+                        .add_enabled(
+                            !self.quality_reports.is_empty(),
+                            egui::Button::new("Export Quality Report…"),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.export_quality_report();
+                    }
+                    if ui
+                        .add_enabled(
+                            !self.rows.is_empty(),
+                            egui::Button::new("Import Quality Report…"),
+                        )
+                        .clicked()
+                    {
+                        ui.close();
+                        self.import_quality_report();
+                    }
                     if ui.button("Glossary Editor…").clicked() {
                         ui.close();
                         self.show_glossary = true;
@@ -3859,7 +4989,10 @@ impl eframe::App for EditorApp {
                         self.tools_state.open = true;
                     }
                     if ui
-                        .add_enabled(!self.tm.is_empty(), egui::Button::new("Browse Translation Memory…"))
+                        .add_enabled(
+                            !self.tm.is_empty(),
+                            egui::Button::new("Browse Translation Memory…"),
+                        )
                         .clicked()
                     {
                         ui.close();
@@ -3870,6 +5003,16 @@ impl eframe::App for EditorApp {
                     self.settings_state.reload_from_installed();
                     self.settings_state.open = true;
                 }
+                ui.menu_button("Help", |ui| {
+                    if ui.button("Keyboard Shortcuts…  (F1)").clicked() {
+                        ui.close();
+                        self.show_shortcuts = true;
+                    }
+                    if ui.button("About…").clicked() {
+                        ui.close();
+                        self.show_about = true;
+                    }
+                });
                 ui.menu_button("Theme", |ui| {
                     for (i, theme) in THEMES.iter().enumerate() {
                         if ui.selectable_label(self.theme_index == i, *theme).clicked() {
@@ -3886,12 +5029,11 @@ impl eframe::App for EditorApp {
                                 .clicked()
                             {
                                 self.settings.default_target_lang = code.to_string();
-                                self.settings.target_encoding =
-                                    match *code {
-                                        "uk" | "ru" => "windows-1251".into(),
-                                        "pl" | "cs" => "windows-1250".into(),
-                                        _ => "windows-1252".into(),
-                                    };
+                                self.settings.target_encoding = match *code {
+                                    "uk" | "ru" => "windows-1251".into(),
+                                    "pl" | "cs" => "windows-1250".into(),
+                                    _ => "windows-1252".into(),
+                                };
                                 let _ = self.settings.save_settings();
                             }
                         }
@@ -3914,7 +5056,10 @@ impl eframe::App for EditorApp {
                     self.run_quality_check();
                 }
                 if ui
-                    .add_enabled(!self.quality_reports.is_empty(), egui::Button::new("🔧 Auto-fix"))
+                    .add_enabled(
+                        !self.quality_reports.is_empty(),
+                        egui::Button::new("🔧 Auto-fix"),
+                    )
                     .clicked()
                 {
                     self.run_auto_fix();
@@ -3926,9 +5071,16 @@ impl eframe::App for EditorApp {
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 let total = self.rows.len();
-                let done = self.rows.iter().filter(|r| !r.translation.is_empty()).count();
+                let done = self
+                    .rows
+                    .iter()
+                    .filter(|r| !r.translation.is_empty())
+                    .count();
                 let pct = (done * 100).checked_div(total).unwrap_or(0);
-                ui.label(format!("Total {total} · Done {done} ({pct}%) · Left {}", total - done));
+                ui.label(format!(
+                    "Total {total} · Done {done} ({pct}%) · Left {}",
+                    total - done
+                ));
                 ui.separator();
                 if self.batch_running {
                     ui.spinner();
@@ -3968,7 +5120,7 @@ impl eframe::App for EditorApp {
                 ui.separator();
                 if let Some(sel) = self.selected {
                     let has_qc_issue = self.row_has_quality_issue(sel).map(|r| r.issues.len());
-                if let Some(row) = self.rows.get_mut(sel) {
+                    if let Some(row) = self.rows.get_mut(sel) {
                         ui.horizontal(|ui| {
                             ui.label(egui::RichText::new(&row.string_id).strong());
                             ui.label(egui::RichText::new(&row.kind).weak());
@@ -3997,8 +5149,7 @@ impl eframe::App for EditorApp {
                             let translated_before = row.translation.clone();
                             if ui
                                 .add(
-                                    egui::TextEdit::multiline(&mut row.translation)
-                                        .desired_rows(5),
+                                    egui::TextEdit::multiline(&mut row.translation).desired_rows(5),
                                 )
                                 .changed()
                             {
@@ -4010,10 +5161,8 @@ impl eframe::App for EditorApp {
                                 {
                                     if let Some(estimator) = &mut self.estimator {
                                         let lang = self.settings.default_source_lang.clone();
-                                        estimator.record_correction(
-                                            &source_for_learning,
-                                            Some(&lang),
-                                        );
+                                        estimator
+                                            .record_correction(&source_for_learning, Some(&lang));
                                     }
                                 }
                                 row.status = if row.translation.is_empty() {
@@ -4054,12 +5203,16 @@ impl eframe::App for EditorApp {
 
             let visible = self.visible_row_indices();
             let row_h = ui.text_style_height(&egui::TextStyle::Body);
-            egui::ScrollArea::vertical()
-                .auto_shrink(false)
-                .show_rows(ui, row_h, visible.len(), |ui, range| {
+            egui::ScrollArea::vertical().auto_shrink(false).show_rows(
+                ui,
+                row_h,
+                visible.len(),
+                |ui, range| {
                     for vi in range {
                         let row_index = visible[vi];
-                        let Some(row) = self.rows.get(row_index) else { continue };
+                        let Some(row) = self.rows.get(row_index) else {
+                            continue;
+                        };
                         let selected = self.selected == Some(row_index);
                         let status_mark = match row.status {
                             // Pending rows show the complexity tier instead of a
@@ -4091,7 +5244,8 @@ impl eframe::App for EditorApp {
                             self.approve_current();
                         }
                     }
-                });
+                },
+            );
         });
 
         {
@@ -4119,6 +5273,12 @@ impl eframe::App for EditorApp {
         self.draw_consistency_window(ctx);
         self.draw_tm_browser(ctx);
         self.draw_glossary_window(ctx);
+        self.draw_search_window(ctx);
+        self.draw_profiles_window(ctx);
+        self.draw_term_discovery_window(ctx);
+        self.draw_companion_window(ctx);
+        self.draw_help_windows(ctx);
+        self.draw_gender_nudge(ctx);
 
         self.draw_command_palette(ctx);
         self.draw_focus_overlay(ctx);
@@ -4132,10 +5292,7 @@ impl eframe::App for EditorApp {
 
         // keyboard shortcuts
         ctx.input(|i| {
-            if i.key_pressed(egui::Key::Enter)
-                && i.modifiers.ctrl
-                && !i.modifiers.shift
-            {
+            if i.key_pressed(egui::Key::Enter) && i.modifiers.ctrl && !i.modifiers.shift {
                 self.approve_current();
             }
             if i.key_pressed(egui::Key::M) && i.modifiers.ctrl {
@@ -4157,10 +5314,23 @@ impl eframe::App for EditorApp {
                     }
                 }
             }
-            if i.key_pressed(egui::Key::D)
-                && i.modifiers.ctrl
-                && i.modifiers.alt
-            {
+            if i.key_pressed(egui::Key::F) && i.modifiers.ctrl {
+                self.search.open = true;
+                self.search.stale = true;
+            }
+            if i.key_pressed(egui::Key::F1) {
+                self.show_shortcuts = true;
+            }
+            if i.key_pressed(egui::Key::V) && i.modifiers.ctrl && i.modifiers.shift {
+                if let Some(index) = self.selected {
+                    let source = self.rows.get(index).map(|r| r.source.clone());
+                    if let (Some(source), Some(row)) = (source, self.rows.get_mut(index)) {
+                        row.translation = source;
+                        row.status = RowStatus::Translated;
+                    }
+                }
+            }
+            if i.key_pressed(egui::Key::D) && i.modifiers.ctrl && i.modifiers.alt {
                 if let Some(sel) = self.selected {
                     self.apply_to_identical(sel);
                 }

@@ -5,7 +5,9 @@
 use bs_gui::nexusmods::NexusClient;
 
 fn main() {
-    let key = std::env::args().nth(2).expect("usage: nexus_live <api-key>");
+    let key = std::env::args()
+        .nth(2)
+        .expect("usage: nexus_live <api-key>");
     let client = NexusClient::new(&key).expect("client");
     let domain = "starfield";
 
@@ -29,7 +31,10 @@ fn main() {
             files.iter().filter(|f| f.likely_translation()).count()
         );
         for f in files.iter().take(3) {
-            println!("  {} v{} ({} KB, {})", f.file_name, f.version, f.size_kb, f.category);
+            println!(
+                "  {} v{} ({} KB, {})",
+                f.file_name, f.version, f.size_kb, f.category
+            );
         }
     }
     println!("\nOK — live API round-trip complete");

@@ -32,11 +32,16 @@ fn releases_skip_drafts_and_cap_at_the_limit() {
 
 #[test]
 fn markdown_becomes_structured_html() {
-    let html = markdown_to_html("## Fixed\n- **bold** fix\n- code `x` and [a link](https://x.y)\n\nA paragraph.");
+    let html = markdown_to_html(
+        "## Fixed\n- **bold** fix\n- code `x` and [a link](https://x.y)\n\nA paragraph.",
+    );
     assert!(html.contains("<h2>Fixed</h2>"), "{html}");
     assert!(html.contains("<li><b>bold</b> fix</li>"), "{html}");
     assert!(html.contains("<code>x</code>"), "{html}");
-    assert!(html.contains(r#"<a href="https://x.y">a link</a>"#), "{html}");
+    assert!(
+        html.contains(r#"<a href="https://x.y">a link</a>"#),
+        "{html}"
+    );
     assert!(html.contains("<p>A paragraph.</p>"), "{html}");
 }
 
@@ -52,7 +57,12 @@ fn body_truncation_marks_long_notes() {
     let short = truncate_body("one\ntwo");
     assert_eq!(short.0, "one\ntwo");
     assert!(!short.1);
-    let long = truncate_body(&(0..40).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n"));
+    let long = truncate_body(
+        &(0..40)
+            .map(|i| format!("line {i}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    );
     assert!(long.1, "40 lines exceed the cap");
     assert_eq!(long.0.lines().count(), MAX_BODY_LINES);
 }
@@ -60,8 +70,22 @@ fn body_truncation_marks_long_notes() {
 #[test]
 fn changelog_marks_the_installed_version_and_pre_releases() {
     let releases = vec![
-        Release { tag: "v1.1.0".into(), name: "New".into(), date: "2026-02-01".into(), body: "- a".into(), url: "https://x".into(), prerelease: false },
-        Release { tag: "v1.0.0".into(), name: "Old".into(), date: "2026-01-01".into(), body: String::new(), url: "https://x".into(), prerelease: true },
+        Release {
+            tag: "v1.1.0".into(),
+            name: "New".into(),
+            date: "2026-02-01".into(),
+            body: "- a".into(),
+            url: "https://x".into(),
+            prerelease: false,
+        },
+        Release {
+            tag: "v1.0.0".into(),
+            name: "Old".into(),
+            date: "2026-01-01".into(),
+            body: String::new(),
+            url: "https://x".into(),
+            prerelease: true,
+        },
     ];
     let html = changelog_html(&releases, "1.0.0");
     assert!(html.contains("New"));
@@ -76,5 +100,8 @@ fn check_for_update_logic_on_a_captured_payload() {
     let newer = parse_version("1.1.0");
     let current = parse_version("1.0.0");
     assert!(version_key(&newer) > version_key(&current));
-    assert_eq!(version_key(&parse_version("1.0.0")), version_key(&parse_version("v1.0.0")));
+    assert_eq!(
+        version_key(&parse_version("1.0.0")),
+        version_key(&parse_version("v1.0.0"))
+    );
 }

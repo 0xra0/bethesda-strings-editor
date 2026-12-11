@@ -76,13 +76,21 @@ fn high_tag_density_penalised() {
 #[test]
 fn multiple_printf_penalised() {
     let r = est("English").estimate("Complete %s out of %s missions before %s.", None);
-    assert!(codes(&r).contains(&"MULTIPLE_FORMAT_VARS".to_string()), "{:?}", codes(&r));
+    assert!(
+        codes(&r).contains(&"MULTIPLE_FORMAT_VARS".to_string()),
+        "{:?}",
+        codes(&r)
+    );
 }
 
 #[test]
 fn false_friends_english() {
     let r = est("English").estimate("Check the actual figure in the magazine.", None);
-    assert!(codes(&r).contains(&"FALSE_FRIENDS".to_string()), "{:?}", codes(&r));
+    assert!(
+        codes(&r).contains(&"FALSE_FRIENDS".to_string()),
+        "{:?}",
+        codes(&r)
+    );
     let detail = r
         .issues
         .iter()
@@ -90,7 +98,9 @@ fn false_friends_english() {
         .map(|i| i.detail.clone())
         .unwrap_or_default();
     assert!(
-        ["actual", "figure", "magazine"].iter().any(|w| detail.contains(w)),
+        ["actual", "figure", "magazine"]
+            .iter()
+            .any(|w| detail.contains(w)),
         "{detail}"
     );
 }
@@ -118,7 +128,11 @@ fn idiomatic_expression() {
 #[test]
 fn pronoun_ambiguity_short_string() {
     let r = est("English").estimate("He found it.", None);
-    assert!(codes(&r).contains(&"AMBIGUOUS_PRONOUN".to_string()), "{:?}", codes(&r));
+    assert!(
+        codes(&r).contains(&"AMBIGUOUS_PRONOUN".to_string()),
+        "{:?}",
+        codes(&r)
+    );
 }
 
 #[test]
@@ -134,7 +148,11 @@ fn pronoun_ambiguity_suppressed_with_proper_noun() {
 #[test]
 fn control_characters() {
     let r = est("English").estimate("Normal text\u{7}with bell char", None);
-    assert!(codes(&r).contains(&"CONTROL_CHARS".to_string()), "{:?}", codes(&r));
+    assert!(
+        codes(&r).contains(&"CONTROL_CHARS".to_string()),
+        "{:?}",
+        codes(&r)
+    );
 }
 
 #[test]
@@ -167,15 +185,43 @@ fn levels() {
         (59, "hard"),
         (0, "hard"),
     ] {
-        assert_eq!(ComplexityReport { score, ..Default::default() }.level(), level);
+        assert_eq!(
+            ComplexityReport {
+                score,
+                ..Default::default()
+            }
+            .level(),
+            level
+        );
     }
 }
 
 #[test]
 fn status_icons() {
-    assert_eq!(ComplexityReport { score: 80, ..Default::default() }.status_icon(), "○");
-    assert_eq!(ComplexityReport { score: 60, ..Default::default() }.status_icon(), "◑");
-    assert_eq!(ComplexityReport { score: 59, ..Default::default() }.status_icon(), "●");
+    assert_eq!(
+        ComplexityReport {
+            score: 80,
+            ..Default::default()
+        }
+        .status_icon(),
+        "○"
+    );
+    assert_eq!(
+        ComplexityReport {
+            score: 60,
+            ..Default::default()
+        }
+        .status_icon(),
+        "◑"
+    );
+    assert_eq!(
+        ComplexityReport {
+            score: 59,
+            ..Default::default()
+        }
+        .status_icon(),
+        "●"
+    );
 }
 
 // ── learning / weight persistence ───────────────────────────────────────────
@@ -200,7 +246,10 @@ fn weight_bumped_only_for_active_features() {
     }
     let w = e.get_weights();
     assert!(w["length_chars"] > 1.0, "length_chars should be bumped");
-    assert_eq!(w["ambiguous_pronoun"], 1.0, "ambiguous_pronoun must not move");
+    assert_eq!(
+        w["ambiguous_pronoun"], 1.0,
+        "ambiguous_pronoun must not move"
+    );
 }
 
 #[test]

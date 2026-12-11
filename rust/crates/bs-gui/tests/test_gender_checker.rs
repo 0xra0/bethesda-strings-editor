@@ -52,8 +52,14 @@ fn determiner_table_wins() {
 #[test]
 fn neuter_adjective_needs_a_real_stem() {
     assert!(is_neut_adj("свіже", Some(stub_word)));
-    assert!(!is_neut_adj("переможе", Some(stub_word)), "a verb is not an adjective");
-    assert!(!is_neut_adj("свіже", None), "no word list → refuse to guess");
+    assert!(
+        !is_neut_adj("переможе", Some(stub_word)),
+        "a verb is not an adjective"
+    );
+    assert!(
+        !is_neut_adj("свіже", None),
+        "no word list → refuse to guess"
+    );
 }
 
 #[test]
@@ -120,7 +126,10 @@ fn no_duplicate_reports_for_one_token() {
 
 #[test]
 fn context_snippet_brackets_the_adjective() {
-    let rows = vec![(1u32, "Дуже довгий текст, який веде до Нове корабель у кінці речення.".to_string())];
+    let rows = vec![(
+        1u32,
+        "Дуже довгий текст, який веде до Нове корабель у кінці речення.".to_string(),
+    )];
     let issues = check_gender_agreement(&rows, Some(stub_word));
     assert_eq!(issues.len(), 1);
     let context = issues[0].context();

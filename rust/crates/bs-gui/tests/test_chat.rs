@@ -1,8 +1,6 @@
 //! Ports of `tests/test_chat_apply_extraction.py` plus the chat prompt helpers.
 
-use bs_gui::chat::{
-    code_blocks, context_prompt, last_code_block, to_client_messages, ChatMessage,
-};
+use bs_gui::chat::{code_blocks, context_prompt, last_code_block, to_client_messages, ChatMessage};
 
 fn assistant(content: &str) -> ChatMessage {
     ChatMessage::assistant(content)
@@ -116,13 +114,16 @@ fn api_key_round_trip_and_obfuscation() {
         let dir = tempfile::tempdir().unwrap();
         std::env::set_var("XDG_CONFIG_HOME", dir.path());
         bs_gui::settings::save_claude_api_key(key).unwrap();
-        let stored = std::fs::read_to_string(
-            dir.path().join("bethesda-strings-editor-rs/claude-api-key"),
-        )
-        .unwrap();
+        let stored =
+            std::fs::read_to_string(dir.path().join("bethesda-strings-editor-rs/claude-api-key"))
+                .unwrap();
         assert!(!stored.contains(key), "the key must not be stored verbatim");
         let loaded = bs_gui::settings::load_claude_api_key();
-        assert_eq!(loaded.as_deref(), Some(key), "round-trip must recover the key");
+        assert_eq!(
+            loaded.as_deref(),
+            Some(key),
+            "round-trip must recover the key"
+        );
         stored
     };
     assert!(!obfuscated.is_empty());

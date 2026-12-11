@@ -4,8 +4,8 @@
 
 use bs_gui::prompts::{
     build_dials_prompt, default_style_rule, effective_style_rule, get_player_gender,
-    get_prompt_customizations, is_gendered_target, player_gender_directive,
-    set_player_gender, set_prompt_customizations, Dials, TranslationRequest,
+    get_prompt_customizations, is_gendered_target, player_gender_directive, set_player_gender,
+    set_prompt_customizations, Dials, TranslationRequest,
 };
 use std::collections::HashMap;
 
@@ -83,7 +83,10 @@ fn style_override_replaces_rule_1() {
     assert_eq!(effective_style_rule("uk"), "Custom rule: keep it short.");
     let prompt = req("en", "uk").to_system_prompt();
     assert!(prompt.contains("Custom rule: keep it short."));
-    assert!(!prompt.contains("ти/ви"), "override replaces the built-in rule");
+    assert!(
+        !prompt.contains("ти/ви"),
+        "override replaces the built-in rule"
+    );
     // Other languages keep their default.
     assert!(effective_style_rule("de").contains("Hochdeutsch"));
     reset_customizations();
@@ -122,11 +125,7 @@ fn addendum_appends_at_the_end() {
 fn token_preservation_rules_survive_customizations() {
     let _guard = LOCK.lock().unwrap();
     reset_customizations();
-    set_prompt_customizations(
-        HashMap::new(),
-        "addendum".to_string(),
-        Dials::default(),
-    );
+    set_prompt_customizations(HashMap::new(), "addendum".to_string(), Dials::default());
     let prompt = req("en", "uk").to_system_prompt();
     for needle in ["<Alias=", "[[TK_", "%s", "%d"] {
         assert!(prompt.contains(needle), "rule 2 must mention {needle}");
@@ -159,7 +158,9 @@ fn dials_single_select_renders_instruction() {
 fn dials_default_choice_renders_nothing() {
     let _guard = LOCK.lock().unwrap();
     let mut dials = Dials::default();
-    dials.single.insert("style".to_string(), "natural".to_string());
+    dials
+        .single
+        .insert("style".to_string(), "natural".to_string());
     assert_eq!(build_dials_prompt(&dials), "");
 }
 
@@ -199,7 +200,10 @@ fn dials_block_in_prompt_before_addendum() {
     let prompt = req("en", "uk").to_system_prompt();
     let dials_pos = prompt.find("Lean formal").unwrap();
     let addendum_pos = prompt.find("ADDENDUM_MARKER").unwrap();
-    assert!(dials_pos < addendum_pos, "dials block precedes the addendum");
+    assert!(
+        dials_pos < addendum_pos,
+        "dials block precedes the addendum"
+    );
     reset_customizations();
 }
 
@@ -208,7 +212,9 @@ fn dials_block_in_fix_mode() {
     let _guard = LOCK.lock().unwrap();
     reset_customizations();
     let mut dials = Dials::default();
-    dials.single.insert("rigor".to_string(), "fidelity".to_string());
+    dials
+        .single
+        .insert("rigor".to_string(), "fidelity".to_string());
     set_prompt_customizations(HashMap::new(), String::new(), dials);
     let mut fix_req = req("en", "uk");
     fix_req.fix_translation = true;
@@ -265,7 +271,11 @@ fn gender_directive_empty_for_non_gendered_targets() {
     let _guard = LOCK.lock().unwrap();
     set_player_gender("male");
     for tgt in ["en", "ko", "ja", "zhhans", "", "tr"] {
-        assert_eq!(player_gender_directive(tgt), "", "{tgt} must not be gendered");
+        assert_eq!(
+            player_gender_directive(tgt),
+            "",
+            "{tgt} must not be gendered"
+        );
     }
     assert!(is_gendered_target("uk"));
     assert!(is_gendered_target("de"));
@@ -331,7 +341,10 @@ fn fix_mode_is_a_proofreader() {
     let prompt = fix_req.to_system_prompt();
     assert!(prompt.contains("proofreader"));
     assert!(prompt.contains("Issues to fix"));
-    assert!(!prompt.contains("Examples:"), "fix mode drops the examples block");
+    assert!(
+        !prompt.contains("Examples:"),
+        "fix mode drops the examples block"
+    );
 }
 
 // ── examples & context ──────────────────────────────────────────────────────

@@ -524,7 +524,8 @@ pub fn adj_gender(token: &str, word_list: Option<UkWordFn>) -> Option<String> {
     }
 
     // 2. Masculine adjective: -ий or -ій (not a known noun).
-    if len >= 4 && (w.ends_with("ий") || w.ends_with("ій")) && !NON_ADJ_IY.contains(&w.as_str()) {
+    if len >= 4 && (w.ends_with("ий") || w.ends_with("ій")) && !NON_ADJ_IY.contains(&w.as_str())
+    {
         return Some(M.to_string());
     }
 

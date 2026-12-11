@@ -194,10 +194,7 @@ impl AppSettings {
                             }
                         }
                     }
-                    for field in [
-                        &mut s.nexusmods_api_key,
-                        &mut s.nexusmods_sso_token,
-                    ] {
+                    for field in [&mut s.nexusmods_api_key, &mut s.nexusmods_sso_token] {
                         if let Some(encoded) = field.strip_prefix("enc:") {
                             if let Some(plain) = deobfuscate(encoded) {
                                 *field = plain;
@@ -225,10 +222,14 @@ impl AppSettings {
             if !server.authorization_token.is_empty()
                 && !server.authorization_token.starts_with("enc:")
             {
-                server.authorization_token = format!("enc:{}", obfuscate(&server.authorization_token));
+                server.authorization_token =
+                    format!("enc:{}", obfuscate(&server.authorization_token));
             }
         }
-        for (value, setter_ok) in [(&mut copy.nexusmods_api_key, true), (&mut copy.nexusmods_sso_token, true)] {
+        for (value, setter_ok) in [
+            (&mut copy.nexusmods_api_key, true),
+            (&mut copy.nexusmods_sso_token, true),
+        ] {
             let _ = setter_ok;
             if !value.is_empty() && !value.starts_with("enc:") {
                 *value = format!("enc:{}", obfuscate(value));

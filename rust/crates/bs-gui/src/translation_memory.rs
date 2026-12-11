@@ -58,7 +58,9 @@ impl TranslationMemory {
         let mut count = 0usize;
         for line in text.lines() {
             let line = line.trim_start();
-            let Some(parsed) = parse_export_line(line) else { continue };
+            let Some(parsed) = parse_export_line(line) else {
+                continue;
+            };
             let (sid, orig, trans) = parsed;
             if !trans.is_empty() {
                 self.by_id.insert(sid, trans.clone());

@@ -280,9 +280,8 @@ pub fn parse_iso_timestamp(text: &str) -> i64 {
     if text.len() < 19 {
         return 0;
     }
-    let parse = |range: std::ops::Range<usize>| -> Option<i64> {
-        text.get(range)?.parse::<i64>().ok()
-    };
+    let parse =
+        |range: std::ops::Range<usize>| -> Option<i64> { text.get(range)?.parse::<i64>().ok() };
     let (Some(year), Some(month), Some(day)) = (parse(0..4), parse(5..7), parse(8..10)) else {
         return 0;
     };
@@ -376,13 +375,21 @@ impl NexusClient {
     }
 
     /// Full mod info (raw JSON).
-    pub fn get_mod(&self, game_domain: &str, mod_id: i64) -> Result<serde_json::Value, NexusModsError> {
+    pub fn get_mod(
+        &self,
+        game_domain: &str,
+        mod_id: i64,
+    ) -> Result<serde_json::Value, NexusModsError> {
         let url = format!("{API_BASE}/games/{game_domain}/mods/{mod_id}.json");
         self.get_json(&url)
     }
 
     /// A mod's downloadable files, newest likely-translation first.
-    pub fn mod_files(&self, game_domain: &str, mod_id: i64) -> Result<Vec<NexusModFile>, NexusModsError> {
+    pub fn mod_files(
+        &self,
+        game_domain: &str,
+        mod_id: i64,
+    ) -> Result<Vec<NexusModFile>, NexusModsError> {
         let url = format!("{API_BASE}/games/{game_domain}/mods/{mod_id}/files.json");
         let body = self.get_json(&url)?;
         Ok(parse_mod_files(&body))

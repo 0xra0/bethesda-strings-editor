@@ -78,7 +78,10 @@ fn longer_term_shadows_shorter() {
         .filter_map(|h| g.get_entry(&h.2).map(|e| e.source_term.as_str()))
         .collect();
     assert!(terms.contains(&"Crimson Fleet"));
-    assert!(!terms.contains(&"Fleet"), "shorter sub-match must be shadowed");
+    assert!(
+        !terms.contains(&"Fleet"),
+        "shorter sub-match must be shadowed"
+    );
 }
 
 #[test]
@@ -160,7 +163,8 @@ fn manager_project_shadows_global() {
     std::fs::create_dir_all(&config_dir).unwrap();
     let mut mgr = GlossaryManager::new(&config_dir);
 
-    mgr.global_glossary.add_entry(entry("Settled Systems", "Глобальний переклад"));
+    mgr.global_glossary
+        .add_entry(entry("Settled Systems", "Глобальний переклад"));
     // Simulate a loaded project glossary.
     let mut project = Glossary::new(None, "proj");
     project.add_entry(entry("Settled Systems", "Проєктний переклад"));
@@ -221,7 +225,9 @@ fn project_glossary_path_derivation() {
     let proj = mgr.load_project_glossary(&source);
     assert_eq!(
         proj.path.as_deref(),
-        Some(Path::new(dir.path().join("starfield_en.glossary.json").as_os_str()))
+        Some(Path::new(
+            dir.path().join("starfield_en.glossary.json").as_os_str()
+        ))
     );
     assert_eq!(proj.label, "starfield_en.strings");
     mgr.clear_project_glossary();

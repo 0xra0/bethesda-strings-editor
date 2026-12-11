@@ -103,7 +103,12 @@ pub fn last_code_block(history: &[ChatMessage]) -> String {
 
 /// Context line describing the string under discussion, prepended to the first
 /// user turn so the assistant sees what it is talking about.
-pub fn context_prompt(source: &str, translation: &str, target_lang: &str, source_lang: &str) -> String {
+pub fn context_prompt(
+    source: &str,
+    translation: &str,
+    target_lang: &str,
+    source_lang: &str,
+) -> String {
     let target = crate::prompts::lang_display(target_lang);
     let source_name = crate::prompts::lang_display(source_lang);
     if translation.trim().is_empty() {

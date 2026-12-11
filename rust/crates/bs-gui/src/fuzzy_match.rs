@@ -478,12 +478,7 @@ impl FuzzyIndex {
             .iter()
             .filter(|(cand, bound)| {
                 **bound >= required
-                    && self
-                        .meta
-                        .get::<str>(cand)
-                        .map(|m| m.1)
-                        .unwrap_or(0)
-                        <= max_words
+                    && self.meta.get::<str>(cand).map(|m| m.1).unwrap_or(0) <= max_words
             })
             .map(|(cand, _)| *cand)
             .collect();

@@ -33,10 +33,7 @@ fn is_tag_shaped(token: &str) -> bool {
         || lower.starts_with("%d")
         || (lower.starts_with('{') && lower.ends_with('}'))
         || (lower.starts_with("[[") && lower.ends_with("]]"))
-        || matches!(
-            lower.as_str(),
-            "[male]" | "[female]" | "[plyr]" | "[pter]"
-        )
+        || matches!(lower.as_str(), "[male]" | "[female]" | "[plyr]" | "[pter]")
 }
 
 /// Very common words that appear capitalized purely due to sentence position or
@@ -46,18 +43,17 @@ fn is_stopword(word: &str) -> bool {
         "the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "of", "for", "with", "by",
         "from", "as", "is", "was", "are", "were", "be", "been", "being", "have", "has", "had",
         "do", "does", "did", "will", "would", "shall", "should", "may", "might", "must", "can",
-        "could", "that", "this", "these", "those", "it", "its", "you", "your", "he", "she",
-        "they", "them", "their", "we", "our", "i", "me", "my", "not", "no", "yes", "all", "any",
-        "each", "every", "some", "new", "old", "good", "bad", "more", "most", "other", "own",
-        "same", "so", "than", "then", "there", "very", "just", "also", "only", "up", "out",
-        "about", "after", "before", "here", "now", "when", "where", "who", "which", "what",
-        "how", "if", "because", "while", "although", "though", "log", "note", "warning", "error",
-        "info", "level", "type", "name", "item", "entry", "press", "hold", "select", "return",
-        "back", "next", "save", "load",
-        // Russian common words that appear in source strings
+        "could", "that", "this", "these", "those", "it", "its", "you", "your", "he", "she", "they",
+        "them", "their", "we", "our", "i", "me", "my", "not", "no", "yes", "all", "any", "each",
+        "every", "some", "new", "old", "good", "bad", "more", "most", "other", "own", "same", "so",
+        "than", "then", "there", "very", "just", "also", "only", "up", "out", "about", "after",
+        "before", "here", "now", "when", "where", "who", "which", "what", "how", "if", "because",
+        "while", "although", "though", "log", "note", "warning", "error", "info", "level", "type",
+        "name", "item", "entry", "press", "hold", "select", "return", "back", "next", "save",
+        "load", // Russian common words that appear in source strings
         "не", "на", "и", "в", "с", "к", "о", "по", "из", "за", "от", "до", "но", "как", "что",
-        "это", "все", "для", "при", "без", "или", "уже", "так", "есть", "был", "нет", "да",
-        "вы", "мы", "он", "она", "они",
+        "это", "все", "для", "при", "без", "или", "уже", "так", "есть", "был", "нет", "да", "вы",
+        "мы", "он", "она", "они",
     ];
     STOPWORDS.binary_search(&word).is_ok() || STOPWORDS.contains(&word)
 }
@@ -106,9 +102,7 @@ fn extract_mid_sentence_tokens(text: &str) -> Vec<String> {
     let mut sentence_start = true;
 
     for word in text.split_whitespace() {
-        let clean = word.trim_matches(|c: char| {
-            "\"'«»()[]{}.,;:!?…-—–".contains(c)
-        });
+        let clean = word.trim_matches(|c: char| "\"'«»()[]{}.,;:!?…-—–".contains(c));
         if clean.is_empty() {
             sentence_start = sentence_ends(word);
             continue;
@@ -162,7 +156,9 @@ pub fn discover_terms(
             }
             let entry = freq.entry(token.clone()).or_insert((0, 0));
             entry.0 += 1;
-            if !seen_in_row.contains(&token) && !translated.is_empty() && translated_lower.contains(&lower)
+            if !seen_in_row.contains(&token)
+                && !translated.is_empty()
+                && translated_lower.contains(&lower)
             {
                 entry.1 += 1;
                 seen_in_row.insert(token);

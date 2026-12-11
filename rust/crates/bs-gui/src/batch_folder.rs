@@ -10,7 +10,7 @@
 //! Cancellation is checked between files and between batches.
 
 use std::collections::HashMap;
-use std::path::{PathBuf, Path};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -118,10 +118,7 @@ fn run(
     cancel: &AtomicBool,
     log: &BatchFolderJob,
 ) -> Result<BatchFolderOutcome, String> {
-    log.push_log(format!(
-        "Scanning {} …",
-        config.target_dir.display()
-    ));
+    log.push_log(format!("Scanning {} …", config.target_dir.display()));
     let targets = bs_core::batch_folder::find_binary_files(&config.target_dir);
     if targets.is_empty() {
         return Err("no binary string files found in the target folder".into());
@@ -185,12 +182,15 @@ fn run(
         };
         let source_lookup = sources.get(&key);
         if source_lookup.is_none() && config.translate_untranslated {
-            log.push_log(format!(
-                "  {name}: no source pair — auto-fix only"
-            ));
+            log.push_log(format!("  {name}: no source pair — auto-fix only"));
         }
-        let plan =
-            bs_core::batch_folder::plan_file(target, source_lookup, config.retranslate_leaks, &config.source_lang, &config.target_lang)?;
+        let plan = bs_core::batch_folder::plan_file(
+            target,
+            source_lookup,
+            config.retranslate_leaks,
+            &config.source_lang,
+            &config.target_lang,
+        )?;
         let mut wanted: Vec<usize> = Vec::new();
         if config.translate_untranslated {
             wanted.extend(plan.untranslated.iter().copied());
@@ -213,6 +213,7 @@ fn run(
                 index: k,
                 string_id: String::new(),
                 source: plan.rows[row].0.clone(),
+                character_addendum: String::new(),
             })
             .collect();
         let cfg = crate::strata::StrataConfig {
@@ -229,7 +230,8 @@ fn run(
             glossary: None,
             lore: None,
         };
-        let batch = crate::strata::start_batch(requests, cfg, Some(protector.clone()), config.timeout_secs);
+        let batch =
+            crate::strata::start_batch(requests, cfg, Some(protector.clone()), config.timeout_secs);
 
         let mut translations: HashMap<usize, String> = HashMap::new();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3600);
@@ -287,7 +289,8 @@ fn run(
         }
 
         if !translations.is_empty() {
-            let saved = bs_core::batch_folder::apply_and_save(target, &plan.encoding, &translations)?;
+            let saved =
+                bs_core::batch_folder::apply_and_save(target, &plan.encoding, &translations)?;
             log.push_log(format!("  {name}: wrote {saved} string(s)"));
             outcome.files_translated += 1;
         }
@@ -300,11 +303,22 @@ fn run(
 }
 
 /// Convenience for tests and previews: count what a folder *would* do.
-pub fn dry_run(target_dir: &Path, retranslate_leaks: bool, source_lang: &str, target_lang: &str) -> Result<usize, String> {
+pub fn dry_run(
+    target_dir: &Path,
+    retranslate_leaks: bool,
+    source_lang: &str,
+    target_lang: &str,
+) -> Result<usize, String> {
     let targets = bs_core::batch_folder::find_binary_files(target_dir);
     let mut total = 0usize;
     for target in &targets {
-        let plan = bs_core::batch_folder::plan_file(target, None, retranslate_leaks, source_lang, target_lang)?;
+        let plan = bs_core::batch_folder::plan_file(
+            target,
+            None,
+            retranslate_leaks,
+            source_lang,
+            target_lang,
+        )?;
         total += plan.untranslated.len() + plan.leaks.len();
     }
     Ok(total)

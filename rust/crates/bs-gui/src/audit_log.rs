@@ -123,7 +123,10 @@ impl AuditLog {
 
     pub fn file_opened(&self, path: &Path, fmt: &str, string_count: usize) {
         let mut f = serde_json::Map::new();
-        f.insert("path".into(), serde_json::Value::String(path.display().to_string()));
+        f.insert(
+            "path".into(),
+            serde_json::Value::String(path.display().to_string()),
+        );
         f.insert("format".into(), serde_json::Value::String(fmt.into()));
         f.insert("strings".into(), serde_json::Value::from(string_count));
         self.write("FILE_OPEN", f);
@@ -131,7 +134,10 @@ impl AuditLog {
 
     pub fn file_saved(&self, path: &Path, fmt: &str, string_count: usize) {
         let mut f = serde_json::Map::new();
-        f.insert("path".into(), serde_json::Value::String(path.display().to_string()));
+        f.insert(
+            "path".into(),
+            serde_json::Value::String(path.display().to_string()),
+        );
         f.insert("format".into(), serde_json::Value::String(fmt.into()));
         f.insert("strings".into(), serde_json::Value::from(string_count));
         self.write("FILE_SAVE", f);
@@ -147,8 +153,14 @@ impl AuditLog {
         let mut f = serde_json::Map::new();
         f.insert("model".into(), serde_json::Value::String(model.into()));
         f.insert("count".into(), serde_json::Value::from(count));
-        f.insert("source".into(), serde_json::Value::String(source_lang.into()));
-        f.insert("target".into(), serde_json::Value::String(target_lang.into()));
+        f.insert(
+            "source".into(),
+            serde_json::Value::String(source_lang.into()),
+        );
+        f.insert(
+            "target".into(),
+            serde_json::Value::String(target_lang.into()),
+        );
         self.write("TRANSLATION_START", f);
     }
 
@@ -183,7 +195,10 @@ impl AuditLog {
     pub fn export_performed(&self, fmt: &str, path: &Path) {
         let mut f = serde_json::Map::new();
         f.insert("format".into(), serde_json::Value::String(fmt.into()));
-        f.insert("path".into(), serde_json::Value::String(path.display().to_string()));
+        f.insert(
+            "path".into(),
+            serde_json::Value::String(path.display().to_string()),
+        );
         self.write("EXPORT", f);
     }
 

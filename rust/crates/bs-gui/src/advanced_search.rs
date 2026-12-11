@@ -8,16 +8,18 @@
 
 use regex::RegexBuilder;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Column {
     Source,
     Translation,
+    #[default]
     Both,
     All,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum StatusFilter {
+    #[default]
     Any,
     Translated,
     NotTranslated,
@@ -92,7 +94,8 @@ impl SearchQuery {
         if text.is_empty() {
             return None;
         }
-        let parsed = if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        let parsed = if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X"))
+        {
             u32::from_str_radix(hex, 16).ok()
         } else if let Ok(value) = text.parse::<u32>() {
             Some(value)

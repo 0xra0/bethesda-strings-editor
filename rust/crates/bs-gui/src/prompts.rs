@@ -38,26 +38,37 @@ pub fn default_style_rule(target_lang: &str) -> String {
          NASApunk sci-fi setting. Match the register: formal stays formal, \
          casual stays casual.";
     let static_arm: &str = match target_lang {
-        "de" => "Write formal Standard German (Hochdeutsch). Use 'Sie' when the source is \
+        "de" => {
+            "Write formal Standard German (Hochdeutsch). Use 'Sie' when the source is \
              formal, 'du' for casual dialogue. Preserve Starfield's NASApunk tone — \
              technical, precise, modern. Technical readouts use present tense \
-             ('Systeme normal'). Avoid unnecessary Anglicisms.",
-        "es" => "Write neutral Latin-American Spanish (avoid strong regional markers). \
+             ('Systeme normal'). Avoid unnecessary Anglicisms."
+        }
+        "es" => {
+            "Write neutral Latin-American Spanish (avoid strong regional markers). \
              Use 'tú' for casual address, 'usted' when the source is formal. \
-             Technical readouts use present tense. Avoid unnecessary Anglicisms.",
-        "fr" => "Write standard French (fr-FR). Use 'vous' when the source is formal, \
+             Technical readouts use present tense. Avoid unnecessary Anglicisms."
+        }
+        "fr" => {
+            "Write standard French (fr-FR). Use 'vous' when the source is formal, \
              'tu' for casual dialogue. Preserve Starfield's NASApunk tone — precise \
              and modern. Technical readouts use present tense ('Systèmes normaux'). \
-             Avoid unnecessary Anglicisms.",
-        "it" => "Write standard Italian appropriate to Starfield's NASApunk sci-fi tone. \
+             Avoid unnecessary Anglicisms."
+        }
+        "it" => {
+            "Write standard Italian appropriate to Starfield's NASApunk sci-fi tone. \
              Use 'lei' (formal) or 'tu' (informal) matching the source register. \
-             Technical readouts use present tense. Avoid unnecessary Anglicisms.",
-        "ja" => "Write Japanese appropriate to Starfield's sci-fi tone. \
+             Technical readouts use present tense. Avoid unnecessary Anglicisms."
+        }
+        "ja" => {
+            "Write Japanese appropriate to Starfield's sci-fi tone. \
              Use polite form (です/ます) for UI labels and system messages; \
              match the register (丁寧語/普通体) of the source for dialogue. \
              Use katakana for sci-fi terms and proper nouns (e.g. ニューアトランティス). \
-             Technical readouts use present tense (システム正常).",
-        "ko" => "Write Korean appropriate to Starfield's sci-fi tone. \
+             Technical readouts use present tense (システム正常)."
+        }
+        "ko" => {
+            "Write Korean appropriate to Starfield's sci-fi tone. \
              Use formal polite endings (합쇼체/해요체) for UI labels, system messages, \
              and NPC dialogue unless the source is clearly casual. \
              Render sci-fi proper nouns in Hangul transliteration \
@@ -73,21 +84,31 @@ pub fn default_style_rule(target_lang: &str) -> String {
              so write SFSE는; H3 read as 에이치삼 ends in 삼, whose ㅁ is a 받침, so write \
              H3은/H3을/H3이. When a particle follows a placeholder whose value is only \
              known at run time (<Alias=…>, <mag>, %s, {name}), its 받침 is unknowable, \
-             so write BOTH forms: <Alias=Player>은(는), %s이(가), <mag>을(를), (으)로.",
-        "pl" => "Write standard Polish with correct grammatical gender and case agreement. \
+             so write BOTH forms: <Alias=Player>은(는), %s이(가), <mag>을(를), (으)로."
+        }
+        "pl" => {
+            "Write standard Polish with correct grammatical gender and case agreement. \
              Match the source register: formal stays formal, casual stays casual. \
-             Technical readouts use present tense. Avoid unnecessary Anglicisms.",
-        "ptbr" => "Write Brazilian Portuguese (pt-BR). Use 'você' for direct address. \
+             Technical readouts use present tense. Avoid unnecessary Anglicisms."
+        }
+        "ptbr" => {
+            "Write Brazilian Portuguese (pt-BR). Use 'você' for direct address. \
              Match the source register. Technical readouts use present tense. \
-             Prefer established Brazilian Starfield localization vocabulary.",
-        "zhhans" => "Write Simplified Chinese (简体中文) using modern standard Mandarin. \
+             Prefer established Brazilian Starfield localization vocabulary."
+        }
+        "zhhans" => {
+            "Write Simplified Chinese (简体中文) using modern standard Mandarin. \
              UI labels and system messages should be concise; dialogue should match \
              the source register. Technical readouts use present tense. \
-             Use standard game-localization sci-fi terminology.",
-        "ru" => "Write standard Russian matching the source register (formal stays formal, \
+             Use standard game-localization sci-fi terminology."
+        }
+        "ru" => {
+            "Write standard Russian matching the source register (formal stays formal, \
              casual stays casual). Technical readouts use present tense ('Системы в норме'). \
-             Avoid excessive Anglicisms; prefer established Russian game-localization vocabulary.",
-        "uk" => "Write authentic, distinctly Ukrainian — not a transliteration of Russian. \
+             Avoid excessive Anglicisms; prefer established Russian game-localization vocabulary."
+        }
+        "uk" => {
+            "Write authentic, distinctly Ukrainian — not a transliteration of Russian. \
              The output MUST be entirely Ukrainian: never leave a Russian word or a \
              Russian-only letter (ы, э, ё, ъ) in the result. \
              Use Ukrainian-specific vocabulary where it diverges from Russian \
@@ -109,7 +130,8 @@ pub fn default_style_rule(target_lang: &str) -> String {
              Do NOT insert explicit or parenthetical gender pronouns (він/вона, він(вона), \
              «він або вона») — Ukrainian marks gender through verb and adjective endings, so \
              choose the single form that best fits the context; if the referent's gender is \
-             genuinely unknown, prefer neutral phrasing over naming a pronoun.",
+             genuinely unknown, prefer neutral phrasing over naming a pronoun."
+        }
         _ => {
             let _ = tgt_name;
             return FALLBACK.replace("{tgt}", tgt_name);
@@ -187,11 +209,9 @@ pub fn get_prompt_customizations() -> (HashMap<String, String>, String, Dials) {
 
 /// Rule 1 for a target language — the user override if set, else the default.
 pub fn effective_style_rule(target_lang: &str) -> String {
-    with_customizations(|c| {
-        match c.style_overrides.get(target_lang) {
-            Some(o) if !o.trim().is_empty() => o.trim().to_string(),
-            _ => default_style_rule(target_lang),
-        }
+    with_customizations(|c| match c.style_overrides.get(target_lang) {
+        Some(o) if !o.trim().is_empty() => o.trim().to_string(),
+        _ => default_style_rule(target_lang),
     })
 }
 
@@ -302,14 +322,15 @@ impl Dials {
 fn dial_instructions(key: &str) -> &'static HashMap<&'static str, &'static str> {
     static BUILD: std::sync::OnceLock<HashMap<&'static str, HashMap<&'static str, &'static str>>> =
         std::sync::OnceLock::new();
-    BUILD.get_or_init(|| {
-        PROMPT_DIALS
-            .iter()
-            .map(|d| (d.key, d.options.iter().map(|(k, _, i)| (*k, *i)).collect()))
-            .collect()
-    })
-    .get(key)
-    .unwrap_or(&EMPTY_DIAL_INSTRUCTIONS)
+    BUILD
+        .get_or_init(|| {
+            PROMPT_DIALS
+                .iter()
+                .map(|d| (d.key, d.options.iter().map(|(k, _, i)| (*k, *i)).collect()))
+                .collect()
+        })
+        .get(key)
+        .unwrap_or(&EMPTY_DIAL_INSTRUCTIONS)
 }
 
 static EMPTY_DIAL_INSTRUCTIONS: std::sync::LazyLock<HashMap<&'static str, &'static str>> =
@@ -325,7 +346,11 @@ fn dial_default(key: &str) -> &'static str {
 }
 
 fn dial_multi(key: &str) -> bool {
-    PROMPT_DIALS.iter().find(|d| d.key == key).map(|d| d.multi).unwrap_or(false)
+    PROMPT_DIALS
+        .iter()
+        .find(|d| d.key == key)
+        .map(|d| d.multi)
+        .unwrap_or(false)
 }
 
 /// Assemble the "Translation preferences" instruction block from the dials.
@@ -396,7 +421,11 @@ pub fn player_gender_directive(target_lang: &str) -> String {
              correctly for a player of any gender. Do not add explicit gender pronouns."
         )
     } else {
-        let word = if gender == "male" { "masculine" } else { "feminine" };
+        let word = if gender == "male" {
+            "masculine"
+        } else {
+            "feminine"
+        };
         format!(
             "Player gender: the player character being addressed (the «you» being spoken to) is \
              {gender}. Where {tgt} grammar requires a gender for second-person address, or for \
@@ -422,65 +451,87 @@ fn source_extra(source_lang: &str) -> &'static str {
 fn pair_extra(source_lang: &str, target_lang: &str) -> &'static str {
     match (source_lang, target_lang) {
         // Russian → Ukrainian: explicit Cyrillic letter-mapping rules.
-        ("ru", "uk") =>             "Convert Russian-specific letters: ы→и, э→е, ъ→(drop), \
-             ё→йо at word start/after vowel or ьо after consonant.",
+        ("ru", "uk") => {
+            "Convert Russian-specific letters: ы→и, э→е, ъ→(drop), \
+             ё→йо at word start/after vowel or ьо after consonant."
+        }
         _ => "",
     }
 }
 
 fn lang_examples(source_lang: &str, target_lang: &str) -> &'static str {
     match (source_lang, target_lang) {
-        ("en", "uk") =>             "I'm heading to New Atlantis to meet with Sarah. \
+        ("en", "uk") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → Я прямую до Нової Атлантиди на зустріч із Сарою.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [ЗБІЙ] Доступ заборонено. Вхід не дозволено.\n\
-             Mining Equipment → Гірниче обладнання",
-        ("ru", "uk") =>             "Склад оружия → Склад зброї\n\
+             Mining Equipment → Гірниче обладнання"
+        }
+        ("ru", "uk") => {
+            "Склад оружия → Склад зброї\n\
              Тюремная база Спейсеров → Тюремна база Спейсерів\n\
              [Солгать] Я ничего не знаю. → [Збрехати] Я нічого не знаю.\n\
              Добыча ресурсов → Видобування ресурсів\n\
              Диалог сотрудников \"ТерраБрю\" → Діалоги працівників «ТерраБрю»\n\
-             Диалог сотрудников \"Чанкса\" → Діалоги працівників «Чанкса»",
-        ("en", "de") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Диалог сотрудников \"Чанкса\" → Діалоги працівників «Чанкса»"
+        }
+        ("en", "de") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → Ich bin auf dem Weg nach Neu-Atlantis, um Sarah zu treffen.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [FEHLER] Zugriff verweigert. Eintritt nicht autorisiert.\n\
-             Mining Equipment → Bergbauausrüstung",
-        ("en", "es") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Mining Equipment → Bergbauausrüstung"
+        }
+        ("en", "es") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → Me dirijo a Nueva Atlántida para reunirme con Sarah.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [FALLO] Acceso denegado. Entrada no autorizada.\n\
-             Mining Equipment → Equipo minero",
-        ("en", "fr") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Mining Equipment → Equipo minero"
+        }
+        ("en", "fr") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → Je me dirige vers la Nouvelle-Atlantide pour rencontrer Sarah.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [ÉCHEC] Accès refusé. Entrée non autorisée.\n\
-             Mining Equipment → Équipement minier",
-        ("en", "it") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Mining Equipment → Équipement minier"
+        }
+        ("en", "it") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → Mi sto dirigendo a Nuova Atlantide per incontrare Sarah.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [ERRORE] Accesso negato. Ingresso non autorizzato.\n\
-             Mining Equipment → Attrezzatura mineraria",
-        ("en", "ja") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Mining Equipment → Attrezzatura mineraria"
+        }
+        ("en", "ja") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → サラと会うためにニューアトランティスへ向かっています。\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [失敗] アクセス拒否。入場は許可されていません。\n\
-             Mining Equipment → 採掘装備",
-        ("en", "ko") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Mining Equipment → 採掘装備"
+        }
+        ("en", "ko") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → 사라를 만나러 뉴 애틀랜티스로 향하고 있습니다.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [실패] 접근이 거부되었습니다. 입장이 승인되지 않았습니다.\n\
-             Mining Equipment → 채굴 장비",
-        ("en", "pl") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Mining Equipment → 채굴 장비"
+        }
+        ("en", "pl") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → Zmierzam do Nowej Atlantydy, aby spotkać się z Sarah.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [BŁĄD] Odmowa dostępu. Wejście nieautoryzowane.\n\
-             Mining Equipment → Sprzęt górniczy",
-        ("en", "ptbr") =>             "I'm heading to New Atlantis to meet with Sarah. \
+             Mining Equipment → Sprzęt górniczy"
+        }
+        ("en", "ptbr") => {
+            "I'm heading to New Atlantis to meet with Sarah. \
              → Estou indo para Nova Atlântida encontrar Sarah.\n\
              [FAILED] Access denied. Entry unauthorized. \
              → [FALHA] Acesso negado. Entrada não autorizada.\n\
-             Mining Equipment → Equipamento de mineração",
+             Mining Equipment → Equipamento de mineração"
+        }
         _ => "",
     }
 }
@@ -643,8 +694,7 @@ impl TranslationRequest {
                  \nIssues to fix:\n{issues_block}\n"
             );
             if !self.glossary_snippet.is_empty() {
-                fix_base
-                    .push_str("\nGlossary (use these exact translations):\n");
+                fix_base.push_str("\nGlossary (use these exact translations):\n");
                 fix_base.push_str(&self.glossary_snippet);
             }
             let gender = player_gender_directive(&self.target_lang);

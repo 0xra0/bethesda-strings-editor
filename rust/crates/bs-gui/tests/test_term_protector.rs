@@ -19,7 +19,9 @@ fn user_example_locks_both_codes() {
     assert!(originals.contains(&"WWFX"));
     assert!(originals.contains(&"VH1QCR4P$KU"));
     // The natural-language frame is left untouched for the AI to translate.
-    assert!(protected.contains("Смена") && protected.contains("фокуса") && protected.contains("это"));
+    assert!(
+        protected.contains("Смена") && protected.contains("фокуса") && protected.contains("это")
+    );
     // And neither code survives literally in the text sent to the model.
     assert!(!protected.contains("WWFX"));
     assert!(!protected.contains("VH1QCR4P$KU"));
@@ -54,14 +56,20 @@ fn protects_mixed_alnum_codes() {
 fn protects_codes_with_weak_symbols() {
     let mut tp = TermProtector::default();
     let cases = [
-        ("Смена фокуса WWFX - это VH1QCR4P$KU^ симуляции", "VH1QCR4P$KU^"),
+        (
+            "Смена фокуса WWFX - это VH1QCR4P$KU^ симуляции",
+            "VH1QCR4P$KU^",
+        ),
         ("остаточно YE3F^@TTSOZKQA, що", "YE3F^@TTSOZKQA"),
         ("краще Y!JQ71CD кінець", "Y!JQ71CD"),
         ("код YE3F^@TTSOZKQA'OBC тут", "YE3F^@TTSOZKQA'OBC"),
     ];
     for (text, code) in cases {
         let originals = protected_originals(&mut tp, text);
-        assert!(originals.iter().any(|o| o.contains(code)), "{text} → {originals:?}");
+        assert!(
+            originals.iter().any(|o| o.contains(code)),
+            "{text} → {originals:?}"
+        );
     }
 }
 
@@ -108,8 +116,12 @@ fn bare_roman_letter_before_symbol_is_still_a_code() {
 #[test]
 fn protects_vowelless_uppercase() {
     let mut tp = TermProtector::default();
-    assert!(protected_originals(&mut tp, "метка WWFX тут").iter().any(|o| o == "WWFX"));
-    assert!(protected_originals(&mut tp, "статус TBD поки").iter().any(|o| o == "TBD"));
+    assert!(protected_originals(&mut tp, "метка WWFX тут")
+        .iter()
+        .any(|o| o == "WWFX"));
+    assert!(protected_originals(&mut tp, "статус TBD поки")
+        .iter()
+        .any(|o| o == "TBD"));
 }
 
 #[test]
@@ -135,7 +147,8 @@ fn ordinary_russian_prose_untouched() {
 #[test]
 fn game_tags_are_protected() {
     let mut tp = TermProtector::default();
-    let (protected, token_map) = tp.protect_text("Damage <mag> over <dur> seconds for [PLYR]", None);
+    let (protected, token_map) =
+        tp.protect_text("Damage <mag> over <dur> seconds for [PLYR]", None);
     let originals: Vec<&str> = token_map.values().map(String::as_str).collect();
     assert!(originals.contains(&"<mag>"));
     assert!(originals.contains(&"<dur>"));
@@ -160,7 +173,10 @@ fn named_terms_protected_and_longest_first() {
     let (protected, token_map) = tp.protect_text("Report to UC Vanguard at the Lodge", None);
     let originals: Vec<&str> = token_map.values().map(String::as_str).collect();
     assert!(originals.contains(&"UC Vanguard"), "{originals:?}");
-    assert!(originals.iter().all(|o| *o != "the Lodge"), "case-sensitive term must not match lowercase text");
+    assert!(
+        originals.iter().all(|o| *o != "the Lodge"),
+        "case-sensitive term must not match lowercase text"
+    );
     assert!(!protected.contains("UC Vanguard"));
 }
 
@@ -178,8 +194,10 @@ fn never_protect_words_are_ignored() {
 #[test]
 fn exclude_categories_leaves_terms_translatable() {
     let mut tp = TermProtector::default();
-    let (protected, token_map) =
-        tp.protect_text("Sarah Morgan waits at Constellation", Some(&SOFT_CATEGORIES));
+    let (protected, token_map) = tp.protect_text(
+        "Sarah Morgan waits at Constellation",
+        Some(&SOFT_CATEGORIES),
+    );
     // Soft categories excluded → names stay for the AI to transliterate.
     assert!(token_map.values().all(|v| v != "Sarah Morgan"));
     assert!(protected.contains("Sarah Morgan"));
@@ -254,7 +272,6 @@ fn restore_reorders_multiple_tokens() {
     assert!(out.contains("<mag>") && out.contains("<dur>"));
 }
 
-
 #[test]
 fn cyrillic_translation_with_trailing_token_restores_the_term() {
     // The live ru→uk run leaked `[[TK_51319` into the saved string because the
@@ -281,13 +298,12 @@ fn cyrillic_translation_with_inner_token_restores_both_sides() {
     let token = map.keys().next().unwrap().clone();
     let translated = protected.replace(&token, &token.to_string());
     // a genuinely translated line, token kept in place
-    let restored = p.restore_text(
-        &translated,
-        &map,
-        &protected,
-    );
+    let restored = p.restore_text(&translated, &map, &protected);
     assert!(!restored.contains("TK_"), "no token fragment: {restored}");
-    assert!(restored.contains("SelectedShip"), "term restored: {restored}");
+    assert!(
+        restored.contains("SelectedShip"),
+        "term restored: {restored}"
+    );
 }
 
 #[test]
@@ -298,11 +314,7 @@ fn truncated_token_is_repaired_to_its_term() {
     let token = map.keys().next().unwrap().clone();
     // the model cut the placeholder short, exactly as qwen4-35b did live
     let truncated = &token[..token.chars().count() - 4];
-    let restored = p.restore_text(
-        &format!("Призначити {truncated}"),
-        &map,
-        &protected,
-    );
+    let restored = p.restore_text(&format!("Призначити {truncated}"), &map, &protected);
     assert_eq!(restored, "Призначити <Alias.CurrentName=Crew08>");
 }
 
@@ -313,7 +325,10 @@ fn unresolvable_token_fragment_is_removed_not_shipped() {
     let (protected, map) = p.protect_text(source, None);
     // a fragment matching no known token at all
     let restored = p.restore_text("Призначити [[TK_zzzz", &map, &protected);
-    assert!(!restored.contains("TK_"), "leaked fragment removed: {restored}");
+    assert!(
+        !restored.contains("TK_"),
+        "leaked fragment removed: {restored}"
+    );
     assert!(restored.starts_with("Призначити"));
 }
 

@@ -65,9 +65,21 @@ pub fn desktop_entry_text(exec_path: &str, icon: &str) -> String {
 /// Mirrors the Python `FILE_TYPES` table so the registry plan is generated from
 /// the same data on both platforms.
 pub const PROG_IDS: &[(&str, &str, &[&str])] = &[
-    ("Bethesda Strings File", "BethesdaStringsEditor.Strings", &["strings", "dlstrings", "ilstrings"]),
-    ("Bethesda Plugin", "BethesdaStringsEditor.Plugin", &["esp", "esm", "esl"]),
-    ("Bethesda Archive 2", "BethesdaStringsEditor.Archive", &["ba2"]),
+    (
+        "Bethesda Strings File",
+        "BethesdaStringsEditor.Strings",
+        &["strings", "dlstrings", "ilstrings"],
+    ),
+    (
+        "Bethesda Plugin",
+        "BethesdaStringsEditor.Plugin",
+        &["esp", "esm", "esl"],
+    ),
+    (
+        "Bethesda Archive 2",
+        "BethesdaStringsEditor.Archive",
+        &["ba2"],
+    ),
 ];
 
 /// `(subkey, value name, value)` triples to write under `HKCU\Software\Classes`.
@@ -82,18 +94,30 @@ pub const PROG_IDS: &[(&str, &str, &[&str])] = &[
 /// The plan is pure data so it can be unit-tested on Linux CI, exactly like the
 /// Python one: a wrong ProgID or an unquoted `%1` yields an entry Explorer
 /// accepts and then fails to launch, logging nothing.
-pub fn windows_registry_plan(command: &str, icon: &str, set_default: bool) -> Vec<(String, String, String)> {
+pub fn windows_registry_plan(
+    command: &str,
+    icon: &str,
+    set_default: bool,
+) -> Vec<(String, String, String)> {
     let mut plan = Vec::new();
     for (description, prog_id, extensions) in PROG_IDS {
         plan.push((prog_id.to_string(), String::new(), description.to_string()));
-        plan.push((format!(r"{prog_id}\DefaultIcon"), String::new(), icon.to_string()));
+        plan.push((
+            format!(r"{prog_id}\DefaultIcon"),
+            String::new(),
+            icon.to_string(),
+        ));
         plan.push((
             format!(r"{prog_id}\shell\open\command"),
             String::new(),
             command.to_string(),
         ));
         for ext in *extensions {
-            plan.push((format!(r"\.{ext}\OpenWithProgids"), prog_id.to_string(), String::new()));
+            plan.push((
+                format!(r"\.{ext}\OpenWithProgids"),
+                prog_id.to_string(),
+                String::new(),
+            ));
             if set_default {
                 plan.push((format!(r"\.{ext}"), String::new(), prog_id.to_string()));
             }
@@ -165,14 +189,12 @@ pub fn plan_install(xdg_data_home: &Path, icon_sizes: &[u32]) -> InstallPlan {
             let name = icon_name(mime);
             icon_targets.push((
                 name.clone(),
-                xdg_data_home
-                    .join(format!("icons/hicolor/{size}x{size}/mimetypes")),
+                xdg_data_home.join(format!("icons/hicolor/{size}x{size}/mimetypes")),
             ));
             // The dashed spelling is what mimetype icons use.
             icon_targets.push((
                 name.replace('/', "-"),
-                xdg_data_home
-                    .join(format!("icons/hicolor/{size}x{size}/mimetypes")),
+                xdg_data_home.join(format!("icons/hicolor/{size}x{size}/mimetypes")),
             ));
         }
     }

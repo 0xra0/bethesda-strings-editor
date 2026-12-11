@@ -65,7 +65,12 @@ impl NexusModsUploader {
             .build()
     }
 
-    fn api(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, NexusUploadError> {
+    fn api(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value, NexusUploadError> {
         let url = format!("{}{path}", self.base);
         let request = match method {
             "GET" => self.agent().get(&url),
@@ -211,12 +216,16 @@ impl NexusModsUploader {
                                 etag,
                                 bytes: chunk.len() as u64,
                             });
-                            let done = self.progress_bytes.fetch_add(
-                                chunk.len() as u64,
-                                Ordering::Relaxed,
-                            ) + chunk.len() as u64;
+                            let done = self
+                                .progress_bytes
+                                .fetch_add(chunk.len() as u64, Ordering::Relaxed)
+                                + chunk.len() as u64;
                             if let Some(progress) = progress {
-                                progress(done, total, &format!("Uploaded part {}/{n}", idx + 1, n = presigned.len()));
+                                progress(
+                                    done,
+                                    total,
+                                    &format!("Uploaded part {}/{n}", idx + 1, n = presigned.len()),
+                                );
                             }
                         }
                         Err(e) => {
@@ -240,7 +249,11 @@ impl NexusModsUploader {
         Ok(parts)
     }
 
-    fn complete_multipart(&self, complete_url: &str, etags: &[PartUpload]) -> Result<(), NexusUploadError> {
+    fn complete_multipart(
+        &self,
+        complete_url: &str,
+        etags: &[PartUpload],
+    ) -> Result<(), NexusUploadError> {
         let mut xml = String::from("<CompleteMultipartUpload>");
         for part in etags {
             xml.push_str(&format!(
@@ -344,7 +357,11 @@ impl NexusModsUploader {
                 data.get("id")
                     .and_then(Value::as_str)
                     .map(str::to_string)
-                    .or_else(|| data.get("id").and_then(Value::as_u64).map(|v| v.to_string()))
+                    .or_else(|| {
+                        data.get("id")
+                            .and_then(Value::as_u64)
+                            .map(|v| v.to_string())
+                    })
             })
             .unwrap_or_default())
     }
@@ -354,7 +371,8 @@ impl NexusModsUploader {
 fn read_chunk(path: &Path, offset: u64, part_size: u64) -> Result<Vec<u8>, String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    file.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|e| e.to_string())?;
     let mut chunk = Vec::with_capacity(part_size as usize);
     file.take(part_size)
         .read_to_end(&mut chunk)

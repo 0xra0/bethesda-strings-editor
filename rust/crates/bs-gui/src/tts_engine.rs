@@ -32,10 +32,42 @@ const DEFAULT_SYLLABLES_PER_SEC: f32 = 4.5;
 fn is_vowel(c: char) -> bool {
     matches!(
         c,
-        'а' | 'е' | 'и' | 'і' | 'о' | 'у' | 'ю' | 'я' | 'є' | 'ї' | 'ы' | 'э' | 'ё'
-            | 'a' | 'e' | 'i' | 'o' | 'u' | 'y'
-            | 'A' | 'E' | 'I' | 'O' | 'U' | 'Y'
-            | 'à' | 'é' | 'è' | 'ę' | 'ą' | 'ó' | 'á' | 'í' | 'ú' | 'č' | 'ř' | 'ž'
+        'а' | 'е'
+            | 'и'
+            | 'і'
+            | 'о'
+            | 'у'
+            | 'ю'
+            | 'я'
+            | 'є'
+            | 'ї'
+            | 'ы'
+            | 'э'
+            | 'ё'
+            | 'a'
+            | 'e'
+            | 'i'
+            | 'o'
+            | 'u'
+            | 'y'
+            | 'A'
+            | 'E'
+            | 'I'
+            | 'O'
+            | 'U'
+            | 'Y'
+            | 'à'
+            | 'é'
+            | 'è'
+            | 'ę'
+            | 'ą'
+            | 'ó'
+            | 'á'
+            | 'í'
+            | 'ú'
+            | 'č'
+            | 'ř'
+            | 'ž'
     )
 }
 
@@ -220,9 +252,9 @@ pub fn synthesize_espeak(
         ])
         .output();
     match result {
-        Ok(output) if output.status.success() => {
-            std::fs::metadata(output_path).map(|m| m.len() > 44).unwrap_or(false)
-        }
+        Ok(output) if output.status.success() => std::fs::metadata(output_path)
+            .map(|m| m.len() > 44)
+            .unwrap_or(false),
         Ok(output) => {
             eprintln!(
                 "espeak-ng error: {}",
@@ -239,12 +271,7 @@ pub fn synthesize_espeak(
 /// `model` is the .onnx voice file; Piper is only attempted when both the
 /// binary and the model are present, so a missing download falls through to
 /// eSpeak instead of failing the panel.
-pub fn synthesize_piper(
-    text: &str,
-    model: &Path,
-    output_path: &Path,
-    binary: &str,
-) -> bool {
+pub fn synthesize_piper(text: &str, model: &Path, output_path: &Path, binary: &str) -> bool {
     if !model.is_file() {
         return false;
     }
@@ -254,7 +281,12 @@ pub fn synthesize_piper(
     let _ = std::fs::create_dir_all(parent);
     use std::io::Write as _;
     let mut child = match Command::new(binary)
-        .args(["-m", &model.to_string_lossy(), "-f", &output_path.to_string_lossy()])
+        .args([
+            "-m",
+            &model.to_string_lossy(),
+            "-f",
+            &output_path.to_string_lossy(),
+        ])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
@@ -278,7 +310,9 @@ pub fn synthesize_piper(
         );
         return false;
     }
-    std::fs::metadata(output_path).map(|m| m.len() > 44).unwrap_or(false)
+    std::fs::metadata(output_path)
+        .map(|m| m.len() > 44)
+        .unwrap_or(false)
 }
 
 /// Synthesize with the best available engine: Piper when configured and
@@ -291,7 +325,13 @@ pub fn synthesize(
     piper_model: Option<&Path>,
     espeak_binary: &str,
 ) -> Option<TtsResult> {
-    let key = cache_key(text, &piper_model.map(|m| m.display().to_string()).unwrap_or_default(), "piper");
+    let key = cache_key(
+        text,
+        &piper_model
+            .map(|m| m.display().to_string())
+            .unwrap_or_default(),
+        "piper",
+    );
     if let (Some(binary), Some(model)) = (piper_binary, piper_model) {
         if piper_available(binary) {
             let output_path = cache_dir.join(format!("piper_{key}.wav"));

@@ -125,10 +125,7 @@ pub const NAMED_NPCS: &[(&str, &str)] = &[
 ];
 
 fn named_lookup(key: &str) -> Option<&'static str> {
-    NAMED_NPCS
-        .iter()
-        .find(|(k, _)| *k == key)
-        .map(|(_, v)| *v)
+    NAMED_NPCS.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
 /// Human-friendly description of a dialogue speaker.
@@ -297,14 +294,7 @@ pub fn describe_voice_type(voice_type: &str) -> SpeakerInfo {
     };
 
     if s.is_empty() {
-        return info(
-            &base,
-            title_name(raw),
-            "",
-            "",
-            CAT_UNKNOWN,
-            false,
-        );
+        return info(&base, title_name(raw), "", "", CAT_UNKNOWN, false);
     }
 
     // ── Non-dialogue / test / dev assets ──
@@ -367,7 +357,14 @@ pub fn describe_voice_type(voice_type: &str) -> SpeakerInfo {
     // ── Player ──
     if s.starts_with("playervoice") || s.starts_with("npcxotherplayer") {
         let gender = find_gender_word(&s);
-        return info(&base, "Player character".into(), &gender, "", CAT_PLAYER, false);
+        return info(
+            &base,
+            "Player character".into(),
+            &gender,
+            "",
+            CAT_PLAYER,
+            false,
+        );
     }
 
     // ── Unity voices (special) ──
@@ -407,7 +404,11 @@ pub fn describe_voice_type(voice_type: &str) -> SpeakerInfo {
             gword
         };
         let stem = strip_scene_code(&stem);
-        let stem = if stem.is_empty() { "generic".to_string() } else { stem };
+        let stem = if stem.is_empty() {
+            "generic".to_string()
+        } else {
+            stem
+        };
         return describe_generic(&stem, gword, &suffix, &base);
     }
 

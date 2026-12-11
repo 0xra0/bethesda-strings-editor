@@ -40,29 +40,51 @@ fn literal_search_is_case_insensitive_and_scoped_by_column() {
     assert_eq!(perform_search(&q(), &data), vec![0]);
     // translation-only scope does not see the English source
     assert!(perform_search(
-        &SearchQuery { column: Column::Translation, ..q() },
+        &SearchQuery {
+            column: Column::Translation,
+            ..q()
+        },
         &data
-    ).is_empty());
+    )
+    .is_empty());
 }
 
 #[test]
 fn case_sensitive_toggle() {
     let data = rows();
-    assert!(perform_search(
-        &SearchQuery { case_sensitive: true, ..q() },
-        &data
-    ).is_empty(), "no capitalized 'Shield' in the data");
-    assert_eq!(perform_search(
-        &SearchQuery { case_sensitive: true, text: "Shields".into(), ..Default::default() },
-        &data
-    ), vec![0]);
+    assert!(
+        perform_search(
+            &SearchQuery {
+                case_sensitive: true,
+                ..q()
+            },
+            &data
+        )
+        .is_empty(),
+        "no capitalized 'Shield' in the data"
+    );
+    assert_eq!(
+        perform_search(
+            &SearchQuery {
+                case_sensitive: true,
+                text: "Shields".into(),
+                ..Default::default()
+            },
+            &data
+        ),
+        vec![0]
+    );
 }
 
 #[test]
 fn regex_and_whole_word() {
     let data = rows();
     let hits = perform_search(
-        &SearchQuery { text: r"\b(entry \d)\b".into(), is_regex: true, ..Default::default() },
+        &SearchQuery {
+            text: r"\b(entry \d)\b".into(),
+            is_regex: true,
+            ..Default::default()
+        },
         &data,
     );
     assert_eq!(hits, vec![1]);
@@ -74,9 +96,13 @@ fn regex_and_whole_word() {
         translated: false,
     }];
     assert!(perform_search(
-        &SearchQuery { whole_word: true, ..q() },
+        &SearchQuery {
+            whole_word: true,
+            ..q()
+        },
         &wordy
-    ).is_empty());
+    )
+    .is_empty());
     assert_eq!(perform_search(&q(), &wordy), vec![0]);
 }
 
@@ -84,25 +110,42 @@ fn regex_and_whole_word() {
 fn status_and_id_filters() {
     let data = rows();
     // only untranslated rows
-    assert_eq!(perform_search(
-        &SearchQuery { text: String::new(), status: StatusFilter::NotTranslated, ..Default::default() },
-        &data
-    ), vec![1]);
+    assert_eq!(
+        perform_search(
+            &SearchQuery {
+                text: String::new(),
+                status: StatusFilter::NotTranslated,
+                ..Default::default()
+            },
+            &data
+        ),
+        vec![1]
+    );
     // ID in hex, 0x-prefixed, and decimal forms all match the same row
     for id in ["000002F6", "0x2F6", "2F6", "758"] {
         assert_eq!(
             perform_search(
-                &SearchQuery { id_text: id.into(), ..Default::default() },
+                &SearchQuery {
+                    id_text: id.into(),
+                    ..Default::default()
+                },
                 &data
             ),
             vec![0],
             "{id}"
         );
     }
-    assert!(perform_search(
-        &SearchQuery { id_text: "zz".into(), ..Default::default() },
-        &data
-    ).is_empty(), "an unparseable ID matches nothing");
+    assert!(
+        perform_search(
+            &SearchQuery {
+                id_text: "zz".into(),
+                ..Default::default()
+            },
+            &data
+        )
+        .is_empty(),
+        "an unparseable ID matches nothing"
+    );
 }
 
 #[test]
@@ -115,7 +158,11 @@ fn empty_query_matches_nothing() {
 fn invalid_regex_matches_nothing_instead_of_panicking() {
     let data = rows();
     let hits = perform_search(
-        &SearchQuery { text: "(unclosed".into(), is_regex: true, ..Default::default() },
+        &SearchQuery {
+            text: "(unclosed".into(),
+            is_regex: true,
+            ..Default::default()
+        },
         &data,
     );
     assert!(hits.is_empty());
@@ -123,10 +170,7 @@ fn invalid_regex_matches_nothing_instead_of_panicking() {
 
 #[test]
 fn replace_touches_only_the_translation_column() {
-    let mut targets = vec![
-        (0usize, "Щити відключені.".to_string()),
-        (1, String::new()),
-    ];
+    let mut targets = vec![(0usize, "Щити відключені.".to_string()), (1, String::new())];
     let query = SearchQuery {
         text: "відключені".into(),
         ..Default::default()

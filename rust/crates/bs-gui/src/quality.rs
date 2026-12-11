@@ -27,12 +27,32 @@ pub fn strip_markup(text: &str) -> String {
     use std::sync::OnceLock;
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        Regex::new(
-            r"<[^>]*>|\[[^\]]*\]|\{[^}]*\}|%[-+0#]*\d*(?:\.\d+)?[sdfoxXciuFeEgGp%]",
-        )
-        .unwrap()
+        Regex::new(r"<[^>]*>|\[[^\]]*\]|\{[^}]*\}|%[-+0#]*\d*(?:\.\d+)?[sdfoxXciuFeEgGp%]").unwrap()
     });
     re.replace_all(text, " ").to_string()
+}
+
+/// True when the source addresses or describes the player.
+///
+/// These are the gender-sensitive lines: English `you`/`your` and the engine's
+/// player placeholders carry no grammatical gender, but most gendered targets
+/// (Ukrainian, Polish, German, …) must inflect. Port of
+/// `gui/player_gender.is_player_referring`.
+pub fn is_player_referring(text: &str) -> bool {
+    if text.contains("<Alias=Player>") || text.contains("[PLYR]") {
+        return true;
+    }
+    let lower = text.to_lowercase();
+    for word in lower.split(|c: char| !(c.is_alphanumeric() || c == '\'')) {
+        let word = word.trim_matches('\'');
+        if matches!(
+            word,
+            "you" | "your" | "yours" | "you're" | "you'll" | "you've" | "yourself" | "yourselves"
+        ) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Codes fixable by mechanical text manipulation (no AI needed).
@@ -56,6 +76,7 @@ pub const AUTOFIX_CODES: &[&str] = &[
     "SUSPICIOUSLY_LONG",
     "KO_PARTICLE_MISMATCH",
     "KO_PARTICLE_PLACEHOLDER",
+    "LINE_PREFIX_DROPPED",
 ];
 
 /// Codes that require AI retranslation to properly fix.
@@ -84,8 +105,12 @@ pub const RETRANSLATE_CODES: &[&str] = &[
     "GLOSSARY_MISMATCH",
     "LOW_UKRAINIAN_COVERAGE",
     "LOW_TARGET_COVERAGE",
+    "LOW_SCRIPT_COVERAGE",
+    "SENTENCE_COUNT_MISMATCH",
     "SPELL_ERROR",
     "TRANSLATION_TRUNCATED",
+    "SIZE_TAG_RESTRUCTURED",
+    "LINE_PREFIX_DROPPED",
     "UI_OVERFLOW",
 ];
 
@@ -126,29 +151,32 @@ impl QualityReport {
     }
 
     pub fn codes(&self) -> Vec<&str> {
-        self.issues.iter().map(|i| match i.code.as_str() {
-            "MISSING_TAG" => "MISSING_TAG",
-            "EXTRA_TAG" => "EXTRA_TAG",
-            "EMPTY_TRANSLATION" => "EMPTY_TRANSLATION",
-            "UNTRANSLATED" => "UNTRANSLATED",
-            "ENCODING_ERROR" => "ENCODING_ERROR",
-            "SUSPICIOUSLY_SHORT" => "SUSPICIOUSLY_SHORT",
-            "SUSPICIOUSLY_LONG" => "SUSPICIOUSLY_LONG",
-            "MISSING_NEWLINES" => "MISSING_NEWLINES",
-            "NEWLINE_COUNT_MISMATCH" => "NEWLINE_COUNT_MISMATCH",
-            "SOURCE_LANGUAGE_LEAK" => "SOURCE_LANGUAGE_LEAK",
-            "REPETITIVE_CONTENT" => "REPETITIVE_CONTENT",
-            "MISSING_URL" => "MISSING_URL",
-            "MISSING_NUMBER" => "MISSING_NUMBER",
-            "LEADING_WHITESPACE_REMOVED" => "LEADING_WHITESPACE_REMOVED",
-            "TRAILING_WHITESPACE_MISMATCH" => "TRAILING_WHITESPACE_MISMATCH",
-            "SPURIOUS_QUOTES" => "SPURIOUS_QUOTES",
-            "UNCLOSED_GUILLEMET" => "UNCLOSED_GUILLEMET",
-            "UNMATCHED_BRACKET" => "UNMATCHED_BRACKET",
-            "AI_ARTIFACT" => "AI_ARTIFACT",
-            "UI_OVERFLOW" => "UI_OVERFLOW",
-            _ => "OTHER",
-        }).collect()
+        self.issues
+            .iter()
+            .map(|i| match i.code.as_str() {
+                "MISSING_TAG" => "MISSING_TAG",
+                "EXTRA_TAG" => "EXTRA_TAG",
+                "EMPTY_TRANSLATION" => "EMPTY_TRANSLATION",
+                "UNTRANSLATED" => "UNTRANSLATED",
+                "ENCODING_ERROR" => "ENCODING_ERROR",
+                "SUSPICIOUSLY_SHORT" => "SUSPICIOUSLY_SHORT",
+                "SUSPICIOUSLY_LONG" => "SUSPICIOUSLY_LONG",
+                "MISSING_NEWLINES" => "MISSING_NEWLINES",
+                "NEWLINE_COUNT_MISMATCH" => "NEWLINE_COUNT_MISMATCH",
+                "SOURCE_LANGUAGE_LEAK" => "SOURCE_LANGUAGE_LEAK",
+                "REPETITIVE_CONTENT" => "REPETITIVE_CONTENT",
+                "MISSING_URL" => "MISSING_URL",
+                "MISSING_NUMBER" => "MISSING_NUMBER",
+                "LEADING_WHITESPACE_REMOVED" => "LEADING_WHITESPACE_REMOVED",
+                "TRAILING_WHITESPACE_MISMATCH" => "TRAILING_WHITESPACE_MISMATCH",
+                "SPURIOUS_QUOTES" => "SPURIOUS_QUOTES",
+                "UNCLOSED_GUILLEMET" => "UNCLOSED_GUILLEMET",
+                "UNMATCHED_BRACKET" => "UNMATCHED_BRACKET",
+                "AI_ARTIFACT" => "AI_ARTIFACT",
+                "UI_OVERFLOW" => "UI_OVERFLOW",
+                _ => "OTHER",
+            })
+            .collect()
     }
 }
 
@@ -171,7 +199,11 @@ fn extract_tags(text: &str) -> std::collections::HashMap<String, usize> {
         } else if rest.starts_with('[') {
             if let Some(end_rel) = rest.find(']') {
                 let tag = &rest[..=end_rel];
-                if tag.len() > 2 && tag[1..end_rel].chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                if tag.len() > 2
+                    && tag[1..end_rel]
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                {
                     *counts.entry(tag.to_string()).or_insert(0) += 1;
                     i += end_rel + 1;
                     continue;
@@ -190,7 +222,9 @@ fn extract_tags(text: &str) -> std::collections::HashMap<String, usize> {
 }
 
 fn count_cyrillic(s: &str) -> usize {
-    s.chars().filter(|&c| ('\u{0400}'..='\u{04FF}').contains(&c)).count()
+    s.chars()
+        .filter(|&c| ('\u{0400}'..='\u{04FF}').contains(&c))
+        .count()
 }
 
 /// Characters that exist in Russian but not in Ukrainian.
@@ -260,7 +294,13 @@ impl Default for QualityChecker {
 
 impl QualityChecker {
     /// Run all checks on one row. Returns a report (possibly empty).
-    pub fn check(&self, row_index: usize, string_id: &str, original: &str, translated: &str) -> QualityReport {
+    pub fn check(
+        &self,
+        row_index: usize,
+        string_id: &str,
+        original: &str,
+        translated: &str,
+    ) -> QualityReport {
         let mut report = QualityReport {
             row_index,
             string_id: string_id.to_string(),
@@ -369,7 +409,8 @@ impl QualityChecker {
         // ── Ukrainian gender agreement ──
         if tgt == "uk" {
             let rows = vec![(0u32, translated.to_string())];
-            for mismatch in crate::gender_checker::check_gender_agreement(&rows, ukrainian_word_list())
+            for mismatch in
+                crate::gender_checker::check_gender_agreement(&rows, ukrainian_word_list())
             {
                 report.issues.push(QualityIssue {
                     severity: SEVERITY_WARNING.into(),
@@ -404,7 +445,8 @@ impl QualityChecker {
             report.issues.push(QualityIssue {
                 severity: SEVERITY_ERROR.into(),
                 code: "ENCODING_ERROR".into(),
-                message: "Replacement character found — text was not encoded/decoded correctly".into(),
+                message: "Replacement character found — text was not encoded/decoded correctly"
+                    .into(),
                 detail: String::new(),
             });
         }
@@ -418,14 +460,20 @@ impl QualityChecker {
                 report.issues.push(QualityIssue {
                     severity: SEVERITY_WARNING.into(),
                     code: "SUSPICIOUSLY_SHORT".into(),
-                    message: format!("Translation much shorter than source ({:.0}%)", ratio * 100.0),
+                    message: format!(
+                        "Translation much shorter than source ({:.0}%)",
+                        ratio * 100.0
+                    ),
                     detail: String::new(),
                 });
             } else if ratio > SUSPICIOUSLY_LONG_RATIO {
                 report.issues.push(QualityIssue {
                     severity: SEVERITY_WARNING.into(),
                     code: "SUSPICIOUSLY_LONG".into(),
-                    message: format!("Translation much longer than source ({:.0}%)", ratio * 100.0),
+                    message: format!(
+                        "Translation much longer than source ({:.0}%)",
+                        ratio * 100.0
+                    ),
                     detail: String::new(),
                 });
             }
@@ -456,7 +504,9 @@ impl QualityChecker {
             report.issues.push(QualityIssue {
                 severity: SEVERITY_INFO.into(),
                 code: "NEWLINE_COUNT_MISMATCH".into(),
-                message: format!("Line break count differs (source {orig_nl}, translation {trans_nl})"),
+                message: format!(
+                    "Line break count differs (source {orig_nl}, translation {trans_nl})"
+                ),
                 detail: String::new(),
             });
         }
@@ -465,12 +515,17 @@ impl QualityChecker {
         if src != tgt {
             // Russian characters in Ukrainian output.
             if tgt == "uk" {
-                let leaked: Vec<char> = translated.chars().filter(|c| RUSSIAN_ONLY.contains(c)).collect();
+                let leaked: Vec<char> = translated
+                    .chars()
+                    .filter(|c| RUSSIAN_ONLY.contains(c))
+                    .collect();
                 if !leaked.is_empty() {
                     report.issues.push(QualityIssue {
                         severity: SEVERITY_ERROR.into(),
                         code: "SOURCE_LANGUAGE_LEAK".into(),
-                        message: "Russian characters that do not exist in Ukrainian found in translation".into(),
+                        message:
+                            "Russian characters that do not exist in Ukrainian found in translation"
+                                .into(),
                         detail: leaked.into_iter().collect(),
                     });
                 }
@@ -555,7 +610,12 @@ impl QualityChecker {
         // ── URL preservation ──
         let urls_in = |s: &str| -> usize {
             s.split_whitespace()
-                .filter(|w| w.starts_with("http://") || w.starts_with("https://") || w.contains(".com/") || w.contains(".org/"))
+                .filter(|w| {
+                    w.starts_with("http://")
+                        || w.starts_with("https://")
+                        || w.contains(".com/")
+                        || w.contains(".org/")
+                })
                 .count()
         };
         let orig_urls = urls_in(original);
@@ -578,13 +638,20 @@ impl QualityChecker {
         };
         let orig_nums = nums_in(original);
         let trans_nums = nums_in(translated);
-        let missing: Vec<&String> = orig_nums.iter().filter(|n| !trans_nums.contains(n)).collect();
+        let missing: Vec<&String> = orig_nums
+            .iter()
+            .filter(|n| !trans_nums.contains(n))
+            .collect();
         if !missing.is_empty() {
             report.issues.push(QualityIssue {
                 severity: SEVERITY_ERROR.into(),
                 code: "MISSING_NUMBER".into(),
                 message: "Number from the source is missing in translation".into(),
-                detail: missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "),
+                detail: missing
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
             });
         }
 
@@ -603,7 +670,90 @@ impl QualityChecker {
                 report.issues.push(QualityIssue {
                     severity: SEVERITY_WARNING.into(),
                     code: "LOW_UKRAINIAN_COVERAGE".into(),
-                    message: "Less than half the letters are Cyrillic — text may be untranslated".into(),
+                    message: "Less than half the letters are Cyrillic — text may be untranslated"
+                        .into(),
+                    detail: String::new(),
+                });
+            }
+        }
+
+        // ── line-prefix dropped ("- Costs" → "Costs") ──
+        // A header line whose leading "- " is dropped still reads fine but
+        // breaks the list layout the source deliberately drew.
+        let src_trimmed = original.trim_start();
+        if src_trimmed.starts_with("- ")
+            && !translated.trim_start().starts_with('-')
+            && !translated.trim().is_empty()
+        {
+            report.issues.push(QualityIssue {
+                severity: SEVERITY_INFO.into(),
+                code: "LINE_PREFIX_DROPPED".into(),
+                message: "Leading \"- \" of the source line was dropped".into(),
+                detail: String::new(),
+            });
+        }
+
+        // ── <size> spacer restructured ──
+        // `<size=N%>…</size>` is a layout spacer. Moving content outside the
+        // wrapper changes the drawn size, so the count of <size> tags must not
+        // change even though they are formatting tags.
+        let orig_size = original.matches("<size=").count();
+        let trans_size = translated.matches("<size=").count();
+        if orig_size != trans_size {
+            report.issues.push(QualityIssue {
+                severity: SEVERITY_WARNING.into(),
+                code: "SIZE_TAG_RESTRUCTURED".into(),
+                message: format!(
+                    "<size> spacer count changed (source {orig_size}, translation {trans_size})"
+                ),
+                detail: String::new(),
+            });
+        }
+
+        // ── sentence count ──
+        // A dropped or hallucinated sentence is invisible to tag/length checks
+        // on long prose.
+        let count_sentences = |s: &str| -> usize {
+            s.chars()
+                .filter(|c| matches!(c, '.' | '!' | '?' | '…'))
+                .count()
+        };
+        let orig_sent = count_sentences(original.trim());
+        let trans_sent = count_sentences(translated.trim());
+        if orig_sent >= 2 && (trans_sent as i64 - orig_sent as i64).abs() >= 1 {
+            report.issues.push(QualityIssue {
+                severity: SEVERITY_WARNING.into(),
+                code: "SENTENCE_COUNT_MISMATCH".into(),
+                message: format!(
+                    "Sentence count differs (source {orig_sent}, translation {trans_sent})"
+                ),
+                detail: String::new(),
+            });
+        }
+
+        // ── script coverage for non-Latin targets ──
+        // Ukrainian/Russian already get the dedicated Cyrillic checks above;
+        // this covers the other non-Latin scripts the app supports, where
+        // Latin prose means the model answered in English.
+        let script: Option<fn(char) -> bool> = match tgt.as_str() {
+            "ko" => Some(|c: char| ('\u{AC00}'..='\u{D7A3}').contains(&c)),
+            "ja" => Some(|c: char| {
+                ('\u{3040}'..='\u{30FF}').contains(&c) || ('\u{4E00}'..='\u{9FFF}').contains(&c)
+            }),
+            "zhhans" | "zhhant" => Some(|c: char| ('\u{4E00}'..='\u{9FFF}').contains(&c)),
+            _ => None,
+        };
+        if let Some(in_script) = script {
+            let prose = strip_markup(translated);
+            let total_letters = prose.chars().filter(|c| c.is_alphabetic()).count();
+            let script_letters = prose.chars().filter(|c| in_script(*c)).count();
+            if total_letters >= COVERAGE_MIN_LETTERS
+                && (script_letters as f32 / total_letters as f32) < 0.5
+            {
+                report.issues.push(QualityIssue {
+                    severity: SEVERITY_WARNING.into(),
+                    code: "LOW_SCRIPT_COVERAGE".into(),
+                    message: "Less than half the letters use the target script — text may be untranslated".into(),
                     detail: String::new(),
                 });
             }
@@ -627,7 +777,12 @@ impl QualityChecker {
     /// Mechanically repair fixable issues in `translated`.
     ///
     /// Returns (fixed_text, applied_fix_descriptions).
-    pub fn auto_fix(&self, original: &str, translated: &str, report: &QualityReport) -> (String, Vec<String>) {
+    pub fn auto_fix(
+        &self,
+        original: &str,
+        translated: &str,
+        report: &QualityReport,
+    ) -> (String, Vec<String>) {
         if !report.has_issues() {
             return (translated.to_string(), Vec::new());
         }
@@ -635,7 +790,8 @@ impl QualityChecker {
         let mut applied: Vec<String> = Vec::new();
         let codes: Vec<&str> = report.codes();
 
-        if codes.contains(&"EMPTY_TRANSLATION") && text.is_empty() && count_cyrillic(original) == 0 {
+        if codes.contains(&"EMPTY_TRANSLATION") && text.is_empty() && count_cyrillic(original) == 0
+        {
             text = original.to_string();
             applied.push("copied original (non-Cyrillic source)".into());
         }
@@ -643,8 +799,12 @@ impl QualityChecker {
         if codes.contains(&"AI_ARTIFACT") {
             let lower = text.to_lowercase();
             for marker in [
-                "here is the translation:", "here's the translation:",
-                "the translation is:", "translation:", "<translation>", "</translation>",
+                "here is the translation:",
+                "here's the translation:",
+                "the translation is:",
+                "translation:",
+                "<translation>",
+                "</translation>",
             ] {
                 if let Some(pos) = lower.find(marker) {
                     text = text[pos + marker.len()..].trim().to_string();
@@ -652,6 +812,14 @@ impl QualityChecker {
                     break;
                 }
             }
+        }
+
+        if codes.contains(&"LINE_PREFIX_DROPPED")
+            && original.trim_start().starts_with("- ")
+            && !text.trim_start().starts_with('-')
+        {
+            text = format!("- {}", text.trim_start());
+            applied.push("restored the leading \"- \"".into());
         }
 
         if codes.contains(&"LEADING_WHITESPACE_REMOVED") && !text.starts_with(char::is_whitespace) {
@@ -693,7 +861,11 @@ impl QualityChecker {
                         let mut head = String::new();
                         let mut tail = String::new();
                         for (i, c) in new_text.chars().enumerate() {
-                            if i < insert_pos { head.push(c); } else { tail.push(c); }
+                            if i < insert_pos {
+                                head.push(c);
+                            } else {
+                                tail.push(c);
+                            }
                         }
                         (head, tail)
                     };
@@ -709,7 +881,9 @@ impl QualityChecker {
             }
         }
 
-        if codes.contains(&"SPURIOUS_QUOTES") && text.matches('«').count() > original.matches('«').count() {
+        if codes.contains(&"SPURIOUS_QUOTES")
+            && text.matches('«').count() > original.matches('«').count()
+        {
             text = text.replace(['«', '»'], "");
             applied.push("removed spurious guillemets".into());
         }
@@ -758,8 +932,7 @@ pub fn strip_ai_noise(text: &str) -> String {
         let first = chars.next()?;
         let last = t.chars().last()?;
         if t.chars().count() >= 2
-            && ((first == '"' && last == '"')
-                || (first == '\u{00AB}' && last == '\u{00BB}'))
+            && ((first == '"' && last == '"') || (first == '\u{00AB}' && last == '\u{00BB}'))
         {
             Some(t.chars().skip(1).take(t.chars().count() - 2).collect())
         } else {
@@ -911,11 +1084,7 @@ fn korean_word_list() -> Option<crate::ko_particles::WordListFn> {
     if !available {
         return None;
     }
-    Some(|token: &str| {
-        WORDS
-            .get()
-            .map(|set| set.contains(token))
-    })
+    Some(|token: &str| WORDS.get().map(|set| set.contains(token)))
 }
 
 /// Apply the Korean particle auto-fix to a translation.
