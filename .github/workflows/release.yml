@@ -89,6 +89,10 @@ jobs:
             echo "RELEASE_VERSION=0.0.0-dryrun" >> "$GITHUB_ENV"
           fi
 
+      - name: Stamp version into Cargo.toml
+        shell: bash
+        run: sed -i "s/^version = \".*\"/version = \"$RELEASE_VERSION\"/" Cargo.toml
+
       - name: Build
         run: cargo build --release
 
