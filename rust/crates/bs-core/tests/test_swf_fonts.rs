@@ -6,7 +6,10 @@
 use bs_core::font_checker::{parse_definefont2, parse_ttf_glyphs, FontChecker};
 use bs_core::swf::{decompress_swf, iter_tags, read_rect, skip_matrix, stage_size, TWIPS};
 
-const FONTS_DIR: &str = "/mnt/sata/projects/bethesda-strings-editor/data/fonts";
+// Relative to this crate's manifest dir: rust/crates/bs-core → repo/data/fonts.
+// An absolute developer path here silently passed on one machine and failed
+// every other OS in CI.
+const FONTS_DIR: &str = "../../../data/fonts";
 
 fn font_path(name: &str) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
