@@ -154,9 +154,12 @@ fn chat_round_trip_against_a_mock_server() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
     let port = listener.local_addr().unwrap().port();
 
-    let server = std::thread::spawn(move || {
-        // Two requests: /health then /v1/chat/completions.
-        for _ in 0..2 {
+    let _server = std::thread::spawn(move || {
+        // /health plus the chat call; allow spare accepts so a platform that
+        // probes twice (or ureq retrying a connection) cannot exhaust the mock
+        // server before the chat request arrives. Do not join: the listener
+        // stays open for the spare slots and the test process owns its lifetime.
+        for _ in 0..8 {
             let Ok((mut stream, _)) = listener.accept() else {
                 return;
             };
@@ -185,7 +188,6 @@ fn chat_round_trip_against_a_mock_server() {
         chat_once(&url, "qwen4-35b", "sys", "Hello", 64, 0.0, true, 10).expect("chat completion");
     assert_eq!(text, "Привіт");
 
-    let _ = server.join();
 }
 
 /// The whole per-string pipeline against a mock server: protect → call →
