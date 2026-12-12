@@ -19,7 +19,7 @@ fn main() {
                 let outcome = bs_gui::file_associations::install_windows(&exe, set_default)
                     .map(|n| {
                         println!("Registered {n} registry value(s) for this user.");
-                        Vec::new()
+                        Vec::<PathBuf>::new()
                     });
                 #[cfg(not(target_os = "windows"))]
                 let outcome = bs_gui::file_associations::install(

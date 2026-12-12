@@ -91,7 +91,10 @@ jobs:
 
       - name: Stamp version into Cargo.toml
         shell: bash
-        run: sed -i "s/^version = \".*\"/version = \"$RELEASE_VERSION\"/" Cargo.toml
+        # `-i.bak` is accepted by both GNU and BSD sed; clean up the backup.
+        run: |
+          sed -i.bak "s/^version = \".*\"/version = \"$RELEASE_VERSION\"/" Cargo.toml
+          rm -f Cargo.toml.bak
 
       - name: Build
         run: cargo build --release
