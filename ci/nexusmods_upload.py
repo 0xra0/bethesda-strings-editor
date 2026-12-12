@@ -13,9 +13,9 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent))
 
-from gui.nexusmods_uploader import NexusModsError, NexusModsUploader
+from nexusmods_uploader import NexusModsError, NexusModsUploader
 
 
 def _progress(done: int, total: int, msg: str) -> None:
@@ -43,12 +43,12 @@ def main() -> None:
 
     uploads = [
         (
-            "bethesda-strings-editor-linux-x64.zip",
+            "bethesda-strings-editor-rust-linux-x64.zip",
             os.environ.get("NEXUSMODS_FILE_GROUP_ID_LINUX", "").strip(),
             f"Bethesda Strings Editor {version} (Linux x64)",
         ),
         (
-            "bethesda-strings-editor-windows-x64.zip",
+            "bethesda-strings-editor-rust-windows-x64.zip",
             os.environ.get("NEXUSMODS_FILE_GROUP_ID_WINDOWS", "").strip(),
             f"Bethesda Strings Editor {version} (Windows x64)",
         ),

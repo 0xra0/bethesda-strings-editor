@@ -1,11 +1,12 @@
-# Bethesda Strings Editor — Rust port
+# Bethesda Strings Editor — Rust edition
 
-A Rust rewrite of the Python/PySide6 **Bethesda Strings Editor** using
-**egui + wgpu + eframe**. Targets full feature parity, not a skeleton.
+The sole application in this repository: **egui + wgpu + eframe**. It began as
+a behavioural port of the earlier Python editor and is now the maintained
+implementation.
 
 ```bash
 cargo build --release
-cargo test                        # 593 tests
+cargo test --workspace            # 627 tests, 2 ignored
 target/release/bs-gui             # or: bs-gui path/to/file.strings
 bs-gui --register-file-types      # per-user .strings/.esp/.ba2 association
 ```

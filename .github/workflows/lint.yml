@@ -6,29 +6,18 @@ on:
     branches: [main]
 
 jobs:
-  ruff:
-    name: ruff
+  clippy:
+    name: clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      # Pinned to an exact version, unlike every other action here: ruff-action
-      # ships immutable releases from v4 on and publishes no floating `v4` tag,
-      # so `@v4` is not a valid ref. Bump this by hand.
-      - uses: astral-sh/ruff-action@v4.1.0
-
-  pyright:
-    name: pyright
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - name: Install dependencies
-        # pytest is imported by tests/ so pyright needs it on the path to resolve the import
-        run: pip install -r requirements.txt pytest pyright
-      - uses: jakebailey/pyright-action@v3
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
         with:
-          version: path
+          workspaces: rust
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - run: cargo clippy --workspace --all-targets
+        working-directory: rust

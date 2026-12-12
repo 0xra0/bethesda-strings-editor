@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Export the Python .ts catalogues as JSON for the Rust UI.
+"""Export the Rust UI .ts catalogues as JSON.
 
-Qt .qm files are binary and egui has no QTranslator; the source .ts files are
-the canonical translations. Regenerate after editing any .ts file.
+The Qt-era source files are now kept under `rust/i18n-source/`; egui reads the
+generated JSON catalogs. Regenerate after editing any .ts file.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def text_of(element: ET.Element) -> str:
 
 
 def export(locale: str, out_dir: Path) -> int:
-    ts = ROOT / "gui" / "translations" / f"{locale}.ts"
+    ts = ROOT / "rust" / "i18n-source" / f"{locale}.ts"
     if not ts.is_file():
         raise FileNotFoundError(ts)
     root = ET.parse(ts).getroot()

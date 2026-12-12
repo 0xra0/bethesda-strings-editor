@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
-/// Display name → locale stored in settings. Matches `gui/translations/*.ts`.
+/// Display name → locale stored in settings. Matches `rust/i18n-source/*.ts`.
 pub const LOCALES: &[(&str, &str)] = &[
     ("English", "en"),
     ("Ukrainian", "uk_UA"),

@@ -242,10 +242,39 @@ dicts/
 *.safetensors
 scripts/starfield_en_uk_sharegpt.jsonl
 
-# Local data files, not tracked (see bethesda_strings_editor.spec)
-#   protected_terms_starfield_hq.txt — user extension point; the app reads it
-#     from its own directory when present, and ships without one
-#   starfield_glossary.json — 6 MB build artifact of
-#     scripts/extract_starfield_glossary.py; nothing loads it by that name
+# Local data files (legacy Python app; kept on disk, not tracked)
 protected_terms_starfield_hq.txt
 starfield_glossary.json
+
+# ── Python edition removed from tracking ──────────────────────────────────────
+# Rust is the only application in this repository. The old PySide6 source is
+# left on disk for reference, but these paths are never re-added by accident.
+# The Qt-era .ts catalogues live in rust/i18n-source/ and the release-only
+# NexusMods helper lives in ci/ — both remain tracked.
+/bethesda_strings/
+/gui/
+/tests/
+/benchmarks/
+/docs/
+/handoff-notes/
+/main.py
+/_version.py
+/requirements.txt
+/pyproject.toml
+/pyrightconfig.json
+/bethesda_strings_editor.spec
+/Modelfile
+/Modelfile.*
+/FORKING.md
+/TRANSLATING.md
+/VERIFICATION.md
+/CLAUDE.md
+/scripts/compile_translations.sh
+/scripts/create_qc_dataset.py
+/scripts/download_en_dict.py
+/scripts/download_lang_dicts.py
+/scripts/extract_sharegpt_dataset.py
+/scripts/extract_starfield_glossary.py
+/scripts/fetch_dictionaries.py
+/scripts/qc_dataset_sharegpt.jsonl
+/scripts/nexusmods_upload.py

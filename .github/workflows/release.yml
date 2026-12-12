@@ -43,127 +43,11 @@ jobs:
           retention-days: 7
 
   # ── Build ─────────────────────────────────────────────────────────────────────
+  # Portable zips (rust/scripts/package.sh), the NSIS installer, and the macOS
+  # .app bundle. Version comes from the tag ('v' stripped); dry runs use
+  # 0.0.0-dryrun and can only publish a draft.
   build:
     name: Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            artifact: bethesda-strings-editor-linux-x64.zip
-          - os: windows-latest
-            artifact: bethesda-strings-editor-windows-x64.zip
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.txt
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Install PyInstaller (bootloader built from source)
-        # The prebuilt PyInstaller wheel ships a bootloader whose exact bytes are
-        # in many AV signature databases (the same wheel is used by real malware),
-        # which is the single biggest driver of generic/ML false positives on
-        # frozen apps. Compiling the bootloader from source produces unique bytes
-        # that those signatures no longer match. The GitHub runners already have a
-        # C toolchain (gcc on Linux, MSVC on Windows), so no extra setup is needed.
-        run: pip install --no-binary pyinstaller "pyinstaller>=6.3"
-
-      - name: Inject version from git tag
-        shell: bash
-        run: |
-          # On a dry run there is no tag — GITHUB_REF_NAME is the branch, which
-          # would bake a version of "main" into the build.
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            VERSION="${GITHUB_REF_NAME#v}"   # strip leading 'v'
-          else
-            VERSION="0.0.0-dryrun"
-          fi
-          echo "__version__ = '${VERSION}'" > _version.py
-          echo "Building version ${VERSION}"
-
-      - name: Compile Qt translations
-        shell: bash
-        run: |
-          for ts in gui/translations/*.ts; do
-            qm="${ts%.ts}.qm"
-            pyside6-lrelease "$ts" -qm "$qm"
-          done
-
-      - name: Build with PyInstaller
-        run: pyinstaller bethesda_strings_editor.spec
-
-      # ── Windows code signing via SignPath Foundation (FREE for open source) ──
-      # The SignPath Foundation signs OSS releases at no cost and is the real
-      # long-term fix for the AV/SmartScreen warnings.  This project qualifies:
-      # MIT (OSI-approved), publicly hosted, actively maintained, no proprietary
-      # components.  One-time setup:
-      #   1. Apply to the Foundation: https://signpath.org/  (terms:
-      #      https://signpath.org/terms.html) — they issue a certificate and set
-      #      up a project + signing policy in their SignPath.io tenant for you.
-      #   2. Connect this GitHub repo and create the project/policy per
-      #      https://docs.signpath.io/projects and https://docs.signpath.io/signing-code
-      #   3. Add repo secret  SIGNPATH_API_TOKEN  and repo variables
-      #      SIGNPATH_ORG_ID / SIGNPATH_PROJECT_SLUG / SIGNPATH_POLICY_SLUG.
-      # Then uncomment the two steps below.  They run after the build and before
-      # packaging, so the *signed* .exe is the one that gets zipped.  (Verify the
-      # action's input names against its README — they evolve between majors.)
-      #
-      # - name: Upload unsigned exe for SignPath
-      #   if: runner.os == 'Windows' && github.event_name == 'push'
-      #   id: unsigned
-      #   uses: actions/upload-artifact@v4
-      #   with:
-      #     name: unsigned-windows-exe
-      #     path: dist/bethesda-strings-editor/bethesda-strings-editor.exe
-      #
-      # - name: Sign with SignPath
-      #   if: runner.os == 'Windows' && github.event_name == 'push'
-      #   uses: signpath/github-action-submit-signing-request@v1
-      #   with:
-      #     api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-      #     organization-id: ${{ vars.SIGNPATH_ORG_ID }}
-      #     project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-      #     signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
-      #     github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
-      #     wait-for-completion: true
-      #     output-artifact-directory: dist/bethesda-strings-editor/
-      #
-      # Linux ELF binaries cannot be Authenticode-signed; the GPG-signed
-      # SHA256SUMS.asc produced by the release job already covers their integrity.
-
-      - name: Package (Linux)
-        if: runner.os == 'Linux'
-        run: cd dist && zip -r ../${{ matrix.artifact }} bethesda-strings-editor/
-
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: Compress-Archive -Path dist\bethesda-strings-editor\* -DestinationPath ${{ matrix.artifact }}
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}
-          retention-days: 7
-
-
-  # ── Rust build ────────────────────────────────────────────────────────────────
-  # The egui port's packages: portable zips (scripts/package.sh), the NSIS
-  # installer, and the macOS .app bundle. Same version injection as the Python
-  # job (tag strips 'v', dry runs build 0.0.0-dryrun). Artifact names carry a
-  # `rust-` marker so they can never collide with the PyInstaller artifacts in
-  # the release job's merge-multiple download.
-  build-rust:
-    name: Build Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -280,7 +164,7 @@ jobs:
   #                      passphrase-less key keeps working unchanged.
   release:
     name: Create Release
-    needs: [changelog, build, build-rust]
+    needs: [changelog, build]
     runs-on: ubuntu-latest
     # Real releases come from a tag. A dry run also gets here — that is the whole
     # point, since it is the only way to exercise the publish step before it
@@ -388,4 +272,4 @@ jobs:
           NEXUSMODS_FILE_GROUP_ID_LINUX: ${{ vars.NEXUSMODS_FILE_GROUP_ID_LINUX }}
           NEXUSMODS_FILE_GROUP_ID_WINDOWS: ${{ vars.NEXUSMODS_FILE_GROUP_ID_WINDOWS }}
           RELEASE_VERSION: ${{ github.ref_name }}
-        run: python scripts/nexusmods_upload.py
+        run: python ci/nexusmods_upload.py
