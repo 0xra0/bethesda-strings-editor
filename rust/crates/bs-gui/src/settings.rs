@@ -324,6 +324,175 @@ pub fn get_config_path() -> PathBuf {
     config_dir().join("settings.json")
 }
 
+fn py_setdefault(obj: &mut serde_json::Map<String, serde_json::Value>, key: &str, value: serde_json::Value) {
+    obj.entry(key.to_string()).or_insert(value);
+}
+
+fn py_version(obj: &serde_json::Map<String, serde_json::Value>) -> u64 {
+    obj.get("config_version")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(1)
+}
+
+/// Apply the Python `app_settings._migrate_config` chain to a raw config map.
+///
+/// Defaults for new fields are already supplied by serde; this function is
+/// about the *transformations*: display names → locale codes, the old fuzzy
+/// distance scale → similarity, boolean tips → a list, and the v43 repair of
+/// language fields the old Settings dialog could write as `null`.
+fn migrate_python_config(obj: &mut serde_json::Map<String, serde_json::Value>) {
+    use serde_json::Value;
+    let v = py_version(obj);
+    if v < 2 {
+        py_setdefault(obj, "protect_english_text", Value::Bool(false));
+        py_setdefault(obj, "auto_save", Value::Bool(false));
+    }
+    if v < 3 {
+        py_setdefault(obj, "enable_cache", Value::Bool(true));
+        py_setdefault(obj, "max_workers", Value::from(10));
+    }
+    if v < 4 {
+        py_setdefault(obj, "long_string_threshold", Value::from(1000));
+        py_setdefault(obj, "long_string_action", Value::from("Translate"));
+    }
+    if v < 5 {
+        py_setdefault(obj, "ui_language", Value::from("Ukrainian"));
+    }
+    if v < 10 {
+        py_setdefault(obj, "enable_pre_translation_estimate", Value::Bool(true));
+    }
+    if v < 11 {
+        py_setdefault(obj, "enable_glossary", Value::Bool(true));
+    }
+    if v < 12 {
+        py_setdefault(obj, "custom_shortcuts", Value::Object(Default::default()));
+    }
+    if v < 13 {
+        obj.remove("qa_fix_model");
+    }
+    if v < 14 {
+        py_setdefault(obj, "tips_shown", Value::Bool(false));
+    }
+    if v < 15 {
+        py_setdefault(obj, "tm_fuzzy_max_score", Value::from(3.0));
+    }
+    if v < 16 {
+        py_setdefault(obj, "recent_files", Value::Array(Vec::new()));
+    }
+    if v < 17 {
+        let old = obj
+            .get("ui_language")
+            .and_then(|x| x.as_str())
+            .unwrap_or_default()
+            .to_string();
+        let mapped = match old.as_str() {
+            "Ukrainian" => "uk_UA",
+            "English" => "en",
+            "Spanish" => "es_ES",
+            "French" => "fr_FR",
+            "German" => "de_DE",
+            "Polish" => "pl_PL",
+            "Czech" => "cs_CZ",
+            other => other,
+        };
+        obj.insert("ui_language".into(), Value::from(mapped));
+    }
+    if v < 18 {
+        py_setdefault(obj, "font_size", Value::from(0));
+        py_setdefault(obj, "color_blind_mode", Value::Bool(false));
+    }
+    if v < 19 {
+        py_setdefault(obj, "encrypt_cache", Value::Bool(false));
+        py_setdefault(obj, "audit_logging", Value::Bool(false));
+    }
+    if v < 20 {
+        for key in ["default_source_lang", "default_target_lang"] {
+            let old = obj.get(key).and_then(|x| x.as_str()).unwrap_or_default();
+            if let Some(code) = language_name_to_code(old) {
+                obj.insert(key.into(), Value::from(code));
+            }
+        }
+    }
+    if v < 21 {
+        py_setdefault(obj, "nexusmods_api_key", Value::from(""));
+        py_setdefault(obj, "nexusmods_file_group_id", Value::from(""));
+    }
+    if v < 22 {
+        py_setdefault(obj, "enable_ai_qc", Value::Bool(false));
+        py_setdefault(obj, "ai_qc_model", Value::from("qcgemma4-st"));
+    }
+    if v < 23 {
+        py_setdefault(obj, "protect_named_entities", Value::Bool(false));
+    }
+    if v < 32 {
+        py_setdefault(obj, "auto_self_review", Value::Bool(true));
+    }
+    // v34/v35 add Ollama restart controls, deliberately absent on this side.
+    if v < 36 {
+        py_setdefault(obj, "nexusmods_sso_token", Value::from(""));
+    }
+    if v < 37 {
+        py_setdefault(obj, "nexusmods_sso_slug", Value::from(""));
+    }
+    if v < 38 {
+        py_setdefault(obj, "enable_mcp", Value::Bool(false));
+        py_setdefault(obj, "mcp_servers", Value::Array(Vec::new()));
+    }
+    if v < 39 {
+        py_setdefault(obj, "custom_style_rules", Value::Object(Default::default()));
+        py_setdefault(obj, "custom_prompt_addendum", Value::from(""));
+    }
+    if v < 40 {
+        py_setdefault(obj, "custom_prompt_dials", Value::Object(Default::default()));
+    }
+    if v < 41 {
+        py_setdefault(obj, "player_gender", Value::from(""));
+    }
+    if v < 42 {
+        py_setdefault(obj, "warn_player_gender_unset", Value::Bool(true));
+    }
+    if v < 43 {
+        // Repair codes corrupted by the old Settings dialog.
+        for (key, fallback) in [("default_source_lang", "ru"), ("default_target_lang", "uk")] {
+            let val = obj.get(key).and_then(|x| x.as_str()).map(str::to_string);
+            let fixed = match val {
+                Some(ref s) if language_name_to_code(s).is_some() => language_name_to_code(s).unwrap(),
+                Some(ref s) if SUPPORTED_LANGUAGES.iter().any(|(_, c)| c == s) => s.as_str(),
+                _ => fallback,
+            };
+            obj.insert(key.into(), Value::from(fixed));
+        }
+    }
+
+    // Value-shape conversions that must happen regardless of which step
+    // introduced the field.
+    match obj.get("tips_shown") {
+        Some(Value::Bool(false)) => {
+            obj.insert("tips_shown".into(), Value::Array(Vec::new()));
+        }
+        Some(Value::Bool(true)) => {
+            obj.insert(
+                "tips_shown".into(),
+                Value::Array(vec![Value::from("welcome-v1")]),
+            );
+        }
+        _ => {}
+    }
+    if let Some(score) = obj.get("tm_fuzzy_max_score").and_then(|x| x.as_f64()) {
+        if score > 1.0 {
+            // Python stores a 0..∞ edit-distance ceiling; 3.0 was its default.
+            let similarity = (1.0 - score / 10.0).clamp(0.5, 1.0);
+            obj.insert("tm_fuzzy_max_score".into(), Value::from(similarity));
+        }
+    }
+    if obj.get("long_string_action").and_then(|x| x.as_str()) == Some("Translate") {
+        obj.insert("long_string_action".into(), Value::from("warn"));
+    }
+    if obj.get("ai_qc_model").and_then(|x| x.as_str()) == Some("qcgemma4-st") {
+        obj.insert("ai_qc_model".into(), Value::from(crate::strata::DEFAULT_MODEL));
+    }
+}
+
 /// Import a config written by the Python/PySide6 app. Field names are stable;
 /// the backend-specific ones (Ollama URL/workers/model) are deliberately not
 /// copied — Strata replaces Ollama. Only a Claude-prefixed model name carries
@@ -332,9 +501,11 @@ pub fn import_python_config(path: &std::path::Path) -> Result<AppSettings, Strin
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let value: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| crate::trf!("not a JSON config: {e}", e = e))?;
-    let obj = value
+    let mut obj = value
         .as_object()
-        .ok_or_else(|| "config is not a JSON object".to_string())?;
+        .ok_or_else(|| "config is not a JSON object".to_string())?
+        .clone();
+    migrate_python_config(&mut obj);
     let get_str = |key: &str| -> String {
         obj.get(key)
             .and_then(|v| v.as_str())
@@ -378,6 +549,22 @@ pub fn import_python_config(path: &std::path::Path) -> Result<AppSettings, Strin
     let model = get_str("ollama_model");
     if model.starts_with("claude-") {
         settings.strata_model = model;
+    }
+    // Legacy numeric settings keep their meaning even though the local engine
+    // changed: worker count and answer budget are backend-independent.
+    if !obj.contains_key("strata_workers") {
+        if let Some(workers) = obj.get("max_workers").and_then(|v| v.as_u64()) {
+            settings.strata_workers = workers.clamp(1, 8) as usize;
+        }
+    }
+    if !obj.contains_key("strata_max_tokens") {
+        if let Some(tokens) = obj.get("ollama_num_predict").and_then(|v| v.as_u64()) {
+            settings.strata_max_tokens = tokens.max(1) as u32;
+        }
+    }
+    let qc_model = get_str("ai_qc_model");
+    if !qc_model.is_empty() {
+        settings.ai_qc_model = qc_model;
     }
     if let Some(map) = obj
         .get("custom_style_rules")
@@ -1192,6 +1379,43 @@ mod tests {
                 0x08, 0x05, 0x98, 0x7c, 0xb7, 0x0b, 0xe1, 0x7b,
             ]
         );
+    }
+
+    #[test]
+    fn legacy_python_config_migrations() {
+        let dir = std::env::temp_dir().join(format!("bse-py-legacy-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("settings.json");
+        std::fs::write(
+            &path,
+            serde_json::json!({
+                "config_version": 1,
+                "default_source_lang": "Russian",
+                "default_target_lang": "Ukrainian",
+                "ui_language": "Ukrainian",
+                "tips_shown": false,
+                "tm_fuzzy_max_score": 3.0,
+                "long_string_action": "Translate",
+                "max_workers": 6,
+                "ollama_num_predict": 2048,
+                "ai_qc_model": "qcgemma4-st",
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let s = import_python_config(&path).unwrap();
+        assert_eq!(s.config_version, CONFIG_VERSION);
+        assert_eq!(s.default_source_lang, "ru");
+        assert_eq!(s.default_target_lang, "uk");
+        assert_eq!(s.ui_language, "uk_UA");
+        assert!(s.tips_shown.is_empty());
+        assert!((s.tm_fuzzy_max_score - 0.7).abs() < 0.001);
+        assert_eq!(s.long_string_action, "warn");
+        assert!(!s.auto_save);
+        assert_eq!(s.strata_workers, 6);
+        assert_eq!(s.strata_max_tokens, 2048);
+        assert_eq!(s.ai_qc_model, crate::strata::DEFAULT_MODEL);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -19,7 +19,7 @@ Rust stable (1.82+) is required. On Debian/Ubuntu install
 
 ```bash
 cd rust
-cargo test --workspace          # 647 passed, 2 ignored
+cargo test --workspace          # 676 passed, 2 ignored
 cargo clippy --workspace --all-targets
 cargo doc --workspace --no-deps
 cargo fmt --all                 # optional local formatting

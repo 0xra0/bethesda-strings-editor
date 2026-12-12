@@ -62,21 +62,21 @@ Section "Editor (required)"
     ; ProgIDs — one per MIME type, same table as EXTENSION_TYPES/PROG_IDS
     WriteRegStr HKCU "Software\Classes\${PROGID_STRINGS}\DefaultIcon" "" "$INSTDIR\bs-gui.exe,1"
     WriteRegStr HKCU "Software\Classes\${PROGID_STRINGS}\shell\open\command" "" '"$INSTDIR\bs-gui.exe" "%1"'
-    WriteRegStr HKCU "Software\Classes\.strings" "" "${PROGID_STRINGS}"
-    WriteRegStr HKCU "Software\Classes\.dlstrings" "" "${PROGID_STRINGS}"
-    WriteRegStr HKCU "Software\Classes\.ilstrings" "" "${PROGID_STRINGS}"
+    ; Register every extension as an "Open with" candidate. Never claim the
+    ; default handler here: Windows protects UserChoice, and stealing .esp from
+    ; a modding tool the user picked is worse than an extra click.
     WriteRegStr HKCU "Software\Classes\.strings\OpenWithProgids" "${PROGID_STRINGS}" ""
+    WriteRegStr HKCU "Software\Classes\.dlstrings\OpenWithProgids" "${PROGID_STRINGS}" ""
+    WriteRegStr HKCU "Software\Classes\.ilstrings\OpenWithProgids" "${PROGID_STRINGS}" ""
 
     WriteRegStr HKCU "Software\Classes\${PROGID_PLUGIN}\DefaultIcon" "" "$INSTDIR\bs-gui.exe,1"
     WriteRegStr HKCU "Software\Classes\${PROGID_PLUGIN}\shell\open\command" "" '"$INSTDIR\bs-gui.exe" "%1"'
-    WriteRegStr HKCU "Software\Classes\.esp" "" "${PROGID_PLUGIN}"
-    WriteRegStr HKCU "Software\Classes\.esm" "" "${PROGID_PLUGIN}"
-    WriteRegStr HKCU "Software\Classes\.esl" "" "${PROGID_PLUGIN}"
     WriteRegStr HKCU "Software\Classes\.esp\OpenWithProgids" "${PROGID_PLUGIN}" ""
+    WriteRegStr HKCU "Software\Classes\.esm\OpenWithProgids" "${PROGID_PLUGIN}" ""
+    WriteRegStr HKCU "Software\Classes\.esl\OpenWithProgids" "${PROGID_PLUGIN}" ""
 
     WriteRegStr HKCU "Software\Classes\${PROGID_ARCHIVE}\DefaultIcon" "" "$INSTDIR\bs-gui.exe,1"
     WriteRegStr HKCU "Software\Classes\${PROGID_ARCHIVE}\shell\open\command" "" '"$INSTDIR\bs-gui.exe" "%1"'
-    WriteRegStr HKCU "Software\Classes\.ba2" "" "${PROGID_ARCHIVE}"
     WriteRegStr HKCU "Software\Classes\.ba2\OpenWithProgids" "${PROGID_ARCHIVE}" ""
 
     ; uninstall metadata
@@ -90,7 +90,7 @@ Section "Editor (required)"
     WriteUninstaller "$INSTDIR\uninstall.exe"
 SectionEnd
 
-Section "Set as default handler" SETDEFAULT
+Section /o "Set as default handler" SETDEFAULT
     ; Only when the user asks: claim the extension default (never silently).
     WriteRegStr HKCU "Software\Classes\.strings" "" "${PROGID_STRINGS}"
     WriteRegStr HKCU "Software\Classes\.dlstrings" "" "${PROGID_STRINGS}"
@@ -118,11 +118,50 @@ Section "Uninstall"
     RMDir "$INSTDIR"
     RMDir "$SMPROGRAMS\${APPNAME}"
 
+    ; Remove our OpenWithProgids values, then the keys if nothing else uses
+    ; them. The optional "Set as default" component is cleaned below.
+    DeleteRegValue HKCU "Software\Classes\.strings\OpenWithProgids" "${PROGID_STRINGS}"
+    DeleteRegValue HKCU "Software\Classes\.dlstrings\OpenWithProgids" "${PROGID_STRINGS}"
+    DeleteRegValue HKCU "Software\Classes\.ilstrings\OpenWithProgids" "${PROGID_STRINGS}"
+    DeleteRegValue HKCU "Software\Classes\.esp\OpenWithProgids" "${PROGID_PLUGIN}"
+    DeleteRegValue HKCU "Software\Classes\.esm\OpenWithProgids" "${PROGID_PLUGIN}"
+    DeleteRegValue HKCU "Software\Classes\.esl\OpenWithProgids" "${PROGID_PLUGIN}"
+    DeleteRegValue HKCU "Software\Classes\.ba2\OpenWithProgids" "${PROGID_ARCHIVE}"
+    DeleteRegKey /ifempty HKCU "Software\Classes\.strings\OpenWithProgids"
+    DeleteRegKey /ifempty HKCU "Software\Classes\.dlstrings\OpenWithProgids"
+    DeleteRegKey /ifempty HKCU "Software\Classes\.ilstrings\OpenWithProgids"
+    DeleteRegKey /ifempty HKCU "Software\Classes\.esp\OpenWithProgids"
+    DeleteRegKey /ifempty HKCU "Software\Classes\.esm\OpenWithProgids"
+    DeleteRegKey /ifempty HKCU "Software\Classes\.esl\OpenWithProgids"
+    DeleteRegKey /ifempty HKCU "Software\Classes\.ba2\OpenWithProgids"
     ReadRegStr $0 HKCU "Software\Classes\.strings" ""
     ${If} $0 == "${PROGID_STRINGS}"
         DeleteRegValue HKCU "Software\Classes\.strings" ""
     ${EndIf}
-    DeleteRegKey /ifempty HKCU "Software\Classes\.strings\OpenWithProgids"
+    ReadRegStr $0 HKCU "Software\Classes\.dlstrings" ""
+    ${If} $0 == "${PROGID_STRINGS}"
+        DeleteRegValue HKCU "Software\Classes\.dlstrings" ""
+    ${EndIf}
+    ReadRegStr $0 HKCU "Software\Classes\.ilstrings" ""
+    ${If} $0 == "${PROGID_STRINGS}"
+        DeleteRegValue HKCU "Software\Classes\.ilstrings" ""
+    ${EndIf}
+    ReadRegStr $0 HKCU "Software\Classes\.esp" ""
+    ${If} $0 == "${PROGID_PLUGIN}"
+        DeleteRegValue HKCU "Software\Classes\.esp" ""
+    ${EndIf}
+    ReadRegStr $0 HKCU "Software\Classes\.esm" ""
+    ${If} $0 == "${PROGID_PLUGIN}"
+        DeleteRegValue HKCU "Software\Classes\.esm" ""
+    ${EndIf}
+    ReadRegStr $0 HKCU "Software\Classes\.esl" ""
+    ${If} $0 == "${PROGID_PLUGIN}"
+        DeleteRegValue HKCU "Software\Classes\.esl" ""
+    ${EndIf}
+    ReadRegStr $0 HKCU "Software\Classes\.ba2" ""
+    ${If} $0 == "${PROGID_ARCHIVE}"
+        DeleteRegValue HKCU "Software\Classes\.ba2" ""
+    ${EndIf}
     DeleteRegKey /ifempty HKCU "Software\Classes\.strings"
     DeleteRegKey /ifempty HKCU "Software\Classes\.dlstrings"
     DeleteRegKey /ifempty HKCU "Software\Classes\.ilstrings"

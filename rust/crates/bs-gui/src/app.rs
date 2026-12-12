@@ -6621,7 +6621,11 @@ impl eframe::App for EditorApp {
                         self.show_tm_browser = true;
                     }
                 });
-                if ui.button(tr("Settings…")).clicked() {
+                if ui
+                    .button(tr("Settings…"))
+                    .on_hover_text(tr("Backend, languages, prompts, appearance and security"))
+                    .clicked()
+                {
                     self.settings_state.reload_from_installed();
                     self.settings_state.open = true;
                 }
@@ -6735,12 +6739,22 @@ impl eframe::App for EditorApp {
                     // Backend indicator: the model name plus a liveness dot, so a
                     // dead Strata server is visible before a batch is started.
                     let online = *self.strata_online.lock().unwrap();
-                    let (dot, colour) = match online {
+                    let (dot, mut colour) = match online {
                         Some(true) => ("●", self.status_color(true)),
                         Some(false) => ("●", self.status_color(false)),
                         None => ("○", egui::Color32::GRAY),
                     };
-                    ui.colored_label(colour, dot);
+                    // Gentle pulse so a live backend reads as active without
+                    // competing with the table for attention.
+                    if online.is_some() {
+                        let t = ctx.input(|i| i.time);
+                        let alpha = (170.0 + 85.0 * (t * 2.0).sin().abs()) as u8;
+                        colour = egui::Color32::from_rgba_unmultiplied(
+                            colour.r(), colour.g(), colour.b(), alpha,
+                        );
+                    }
+                    ui.colored_label(colour, dot)
+                        .on_hover_text(tr("Local Strata server status"));
                     ui.label(egui::RichText::new(&self.settings.strata_model).small());
                     ui.label(egui::RichText::new(tr("Strata")).small().weak());
                     if !self.gpu_label.is_empty() {
