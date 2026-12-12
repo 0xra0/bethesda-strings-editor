@@ -244,6 +244,8 @@ pub struct EditorApp {
     pub show_speaker: bool,
     pub speaker_form_id: String,
     pub show_whats_this: bool,
+    /// When true, hover text shows the longer explanatory form.
+    pub whats_this_mode: bool,
     pub show_update: bool,
     pub update_tag: String,
     pub update_changelog: String,
@@ -272,6 +274,7 @@ pub struct EditorApp {
     pub show_shortcuts: bool,
     /// First-run welcome card (Python `tips_shown` parity).
     pub show_welcome: bool,
+    pub welcome_opened_at: Option<std::time::Instant>,
     /// Transient bottom-right notifications: (message, expiry).
     pub toasts: Vec<(String, std::time::Instant)>,
     /// Cached background texture: (source path, decoded texture).
@@ -5097,6 +5100,33 @@ impl EditorApp {
                                     }
                                 }
                             }
+                            if ui.button(tr("Import QSS…")).clicked() {
+                                if let Some(path) = rfd::FileDialog::new()
+                                    .add_filter("Qt stylesheet", &["qss", "css"])
+                                    .pick_file()
+                                {
+                                    let name = path
+                                        .file_stem()
+                                        .map(|s| s.to_string_lossy().to_string())
+                                        .unwrap_or_else(|| "Imported QSS".into());
+                                    match std::fs::read_to_string(&path)
+                                        .ok()
+                                        .and_then(|qss| crate::theme::theme_from_qss(&qss, &name))
+                                    {
+                                        Some(theme) => {
+                                            self.theme_editor_form = theme;
+                                            self.theme_editor_status = tr(
+                                                "QSS colors imported — check them, then Save",
+                                            )
+                                            .to_string();
+                                        }
+                                        None => {
+                                            self.theme_editor_status =
+                                                "No usable QSS colors found".into();
+                                        }
+                                    }
+                                }
+                            }
                             if ui.button(tr("Export JSON…")).clicked() {
                                 if let Some(path) =
                                     rfd::FileDialog::new().add_filter("Theme", &["json"]).save_file()
@@ -5627,6 +5657,14 @@ impl EditorApp {
     }
 
     /// OK/failure colour, switched to blue/amber for colour-blind users.
+    fn hover_help(&self, short: &str, long: &str) -> String {
+        if self.whats_this_mode {
+            long.to_string()
+        } else {
+            short.to_string()
+        }
+    }
+
     fn status_color(&self, ok: bool) -> egui::Color32 {
         if self.settings.color_blind_mode {
             if ok {
@@ -5702,7 +5740,16 @@ impl EditorApp {
         }
         let mut open = true;
         let mut dismiss = false;
+        let started = self
+            .welcome_opened_at
+            .get_or_insert_with(std::time::Instant::now);
+        let fade = ((started.elapsed().as_secs_f32() / 0.35).clamp(0.0, 1.0) * 255.0) as u8;
+        let base = ctx.style().visuals.window_fill;
+        let frame = egui::Frame::window(&ctx.style()).fill(egui::Color32::from_rgba_unmultiplied(
+            base.r(), base.g(), base.b(), fade,
+        ));
         egui::Window::new(tr("Welcome to Bethesda Strings Editor"))
+            .frame(frame)
             .open(&mut open)
             .default_width(480.0)
             .collapsible(false)
@@ -6623,13 +6670,38 @@ impl eframe::App for EditorApp {
                 });
                 if ui
                     .button(tr("Settings…"))
-                    .on_hover_text(tr("Backend, languages, prompts, appearance and security"))
+                    .on_hover_text(self.hover_help(
+                        &tr("Backend, languages, prompts, appearance and security"),
+                        &tr("Opens Settings. Backend selects Strata, an OpenAI-compatible server such as Ollama, or Claude; Language picks source/target; Prompt edits rules; Security controls cache encryption."),
+                    ))
                     .clicked()
                 {
                     self.settings_state.reload_from_installed();
                     self.settings_state.open = true;
                 }
+                ui.menu_button(tr("Windows"), |ui| {
+                    ui.checkbox(&mut self.tools_state.open, tr("Tools"));
+                    ui.checkbox(&mut self.settings_state.open, tr("Settings"));
+                    ui.checkbox(&mut self.search.open, tr("Find & Replace"));
+                    ui.checkbox(&mut self.show_quality, tr("Quality Results"));
+                    ui.checkbox(&mut self.show_glossary, tr("Glossary"));
+                    ui.checkbox(&mut self.show_glossary_suggest, tr("Glossary Suggestions"));
+                    ui.checkbox(&mut self.show_protected_terms, tr("Protected Terms"));
+                    ui.checkbox(&mut self.show_speaker, tr("Speaker Panel"));
+                    ui.checkbox(&mut self.show_lore, tr("Lore Library"));
+                    ui.checkbox(&mut self.show_sessions, tr("Sessions"));
+                    ui.checkbox(&mut self.show_macros, tr("Macros"));
+                    ui.checkbox(&mut self.show_preview, tr("Visual Context Preview"));
+                    ui.checkbox(&mut self.show_diff, tr("Version Diff"));
+                    ui.checkbox(&mut self.show_tm_browser, tr("Translation Memory"));
+                    ui.checkbox(&mut self.audio.open, tr("Audio / Voice"));
+                    ui.checkbox(&mut self.nexus_browser.open, tr("NexusMods Browser"));
+                });
                 ui.menu_button(tr("Help"), |ui| {
+                    ui.checkbox(
+                        &mut self.whats_this_mode,
+                        tr("What's This mode (longer hover help)"),
+                    );
                     if ui.button(tr("What's This…")).clicked() {
                         ui.close();
                         self.show_whats_this = true;
@@ -6685,11 +6757,17 @@ impl eframe::App for EditorApp {
                 }
                 ui.separator();
                 ui.checkbox(&mut self.filter_untranslated_only, tr("Untranslated only"))
-                    .on_hover_text(tr("Show only rows with no translation yet"));
+                    .on_hover_text(self.hover_help(
+                        &tr("Show only rows with no translation yet"),
+                        &tr("Filters the table to pending rows. Use F7 to jump to the next untranslated row without changing the filter."),
+                    ));
                 ui.separator();
                 if ui
                     .button(tr("🔍 Quality Check"))
-                    .on_hover_text(tr("Run mechanical checks on every translated row"))
+                    .on_hover_text(self.hover_help(
+                        &tr("Run mechanical checks on every translated row"),
+                        &tr("Scans translations for broken tags, placeholders, source-language leakage, length and newline mismatches, AI repetition and gender agreement. Results open in a separate window."),
+                    ))
                     .clicked()
                 {
                     self.run_quality_check();
@@ -6699,7 +6777,10 @@ impl eframe::App for EditorApp {
                         !self.quality_reports.is_empty(),
                         egui::Button::new(tr("🔧 Auto-fix")),
                     )
-                    .on_hover_text(tr("Repair rows flagged by the quality check"))
+                    .on_hover_text(self.hover_help(
+                        &tr("Repair rows flagged by the quality check"),
+                        &tr("Applies safe mechanical fixes such as restoring dropped formatting tokens and Korean particles. Critical issues still require a retranslation or manual edit."),
+                    ))
                     .clicked()
                 {
                     self.run_auto_fix();
@@ -6717,6 +6798,13 @@ impl eframe::App for EditorApp {
                     .filter(|r| !r.translation.is_empty())
                     .count();
                 let pct = (done * 100).checked_div(total).unwrap_or(0);
+                if total > 0 {
+                    ui.add(
+                        egui::ProgressBar::new(done as f32 / total as f32)
+                            .animate(true)
+                            .desired_width(120.0),
+                    );
+                }
                 ui.label(crate::trf!(
                     "Total {total} · Done {done} ({pct}%) · Left {left}",
                     total = total,
@@ -6754,7 +6842,10 @@ impl eframe::App for EditorApp {
                         );
                     }
                     ui.colored_label(colour, dot)
-                        .on_hover_text(tr("Local Strata server status"));
+                        .on_hover_text(self.hover_help(
+                            &tr("Local Strata server status"),
+                            &tr("Green means the configured OpenAI-compatible server answered a probe; amber/red means it did not. Translate from the Settings → Backend tab to change the URL or model."),
+                        ));
                     ui.label(egui::RichText::new(&self.settings.strata_model).small());
                     ui.label(egui::RichText::new(tr("Strata")).small().weak());
                     if !self.gpu_label.is_empty() {

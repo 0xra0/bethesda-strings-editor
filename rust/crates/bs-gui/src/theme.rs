@@ -7,6 +7,7 @@
 //! save/delete/import/export workflow, minus the stylesheet text box.
 
 use egui::{Color32, Visuals};
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -95,6 +96,81 @@ pub fn parse_hex_color(s: &str) -> Option<Color32> {
 
 pub fn color_to_hex(c: Color32) -> String {
     format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+}
+
+/// Convert a Qt stylesheet into the five colors egui can actually apply.
+///
+/// QSS has far more selectors than eframe has paint slots, so this keeps the
+/// ones that map cleanly: `QMainWindow`/`QTableView` fill → panel, menus and
+/// toolbars → window fill, selection background → selection, hovered buttons
+/// → hover, and window text → text. Unknown declarations are ignored rather
+/// than guessed. A theme with none of the core selectors is rejected.
+pub fn theme_from_qss(qss: &str, name: &str) -> Option<CustomTheme> {
+    let rule = Regex::new(r"(?s)([^\{\}]+)\{([^\{\}]*)\}").ok()?;
+    let mut theme = CustomTheme {
+        name: name.trim().to_string(),
+        ..Default::default()
+    };
+    let mut found_panel = false;
+    let mut found_window = false;
+    let mut found_hover = false;
+    for caps in rule.captures_iter(qss) {
+        let selector = caps.get(1).map(|m| m.as_str().trim()).unwrap_or_default();
+        let body = caps.get(2).map(|m| m.as_str()).unwrap_or_default();
+        let decl = |key: &str| -> Option<String> {
+            body.split(';')
+                .filter_map(|part| part.split_once(':'))
+                .find_map(|(k, v)| {
+                    if k.trim() == key && parse_hex_color(v.trim()).is_some() {
+                        Some(v.trim().to_string())
+                    } else {
+                        None
+                    }
+                })
+        };
+        if let Some(selection) = decl("selection-background-color") {
+            theme.selection = selection;
+        }
+        if selector.contains("QMainWindow") {
+            if let Some(bg) = decl("background-color") {
+                theme.panel_fill = bg;
+                found_panel = true;
+            }
+            if let Some(fg) = decl("color") {
+                theme.text = fg;
+            }
+        } else if selector.contains("QTableView") || selector.contains("QTableWidget") {
+            if !found_panel {
+                if let Some(bg) = decl("background-color") {
+                    theme.panel_fill = bg;
+                    found_panel = true;
+                }
+            }
+        } else if selector.contains("QMenuBar")
+            || selector.contains("QToolBar")
+            || selector.contains("QMenu")
+            || selector.contains("QDialog")
+        {
+            if let Some(bg) = decl("background-color") {
+                theme.window_fill = bg;
+                found_window = true;
+            }
+        }
+        if (selector.contains("QPushButton:hover")
+            || selector.contains("QMenu::item:selected")
+            || selector.contains("QToolButton:hover"))
+            && !found_hover
+        {
+            if let Some(bg) = decl("background-color") {
+                theme.hover = bg;
+                found_hover = true;
+            }
+        }
+    }
+    if theme.name.is_empty() || (!found_panel && !found_window) {
+        return None;
+    }
+    Some(theme)
 }
 
 impl CustomTheme {
@@ -216,5 +292,28 @@ mod tests {
         save_custom_themes(&dir, std::slice::from_ref(&t)).unwrap();
         assert_eq!(load_custom_themes(&dir), vec![t]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn qss_import_maps_the_paintable_colors() {
+        let qss = r#"
+            QMainWindow { background-color: #101820; color: #ddeeff; }
+            QMenuBar { background-color: #223344; }
+            QTableView { selection-background-color: #336699; }
+            QPushButton:hover { background-color: #445566; }
+        "#;
+        let t = theme_from_qss(qss, "Imported").unwrap();
+        assert_eq!(t.name, "Imported");
+        assert_eq!(t.panel_fill, "#101820");
+        assert_eq!(t.window_fill, "#223344");
+        assert_eq!(t.selection, "#336699");
+        assert_eq!(t.hover, "#445566");
+        assert_eq!(t.text, "#ddeeff");
+        assert!(t.visuals().is_some());
+    }
+
+    #[test]
+    fn qss_import_rejects_stylesheets_without_core_colors() {
+        assert!(theme_from_qss("QLabel { font-size: 12px; }", "x").is_none());
     }
 }

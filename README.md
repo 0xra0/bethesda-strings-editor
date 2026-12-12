@@ -58,6 +58,12 @@ Thinking/reasoning output is disabled for translation calls.
 
 ### Claude API / Claude Code CLI
 
+**Ollama is still usable through this client.** Ollama serves the OpenAI
+chat-completions protocol at `http://127.0.0.1:11434/v1`; Settings → Backend →
+Strata server → **Use Ollama** sets that URL. The separate native `/api/chat`
+path is deliberately not restored. See
+[Ollama's OpenAI compatibility docs](https://docs.ollama.com/api/openai-compatibility).
+
 Model names beginning with `claude-` are routed away from Strata:
 
 - `claude-code:haiku`, `claude-code:sonnet`, `claude-code:opus` shell out to the
@@ -114,6 +120,9 @@ protection as Strata.
 - Visual context preview, audio/TTS preview and native Starfield voice playback
   mapped from FormID to Wwise `.wem` clips.
 - Seven UI locales: Ukrainian, German, Spanish, French, Korean, Polish, Czech.
+- A **Windows** menu toggles every tool window; **What's This mode** switches
+  hover text to longer explanations. Custom Qt `.qss` files can be imported
+  into JSON themes from Theme Editor.
 - Per-user file associations for `.strings`, `.esp`, `.ba2` and related types.
 
 ---
@@ -132,7 +141,7 @@ rewrite.
 
 ```bash
 cd rust
-cargo test --workspace          # 676 passed, 2 ignored
+cargo test --workspace          # 678 passed, 2 ignored
 cargo clippy --workspace --all-targets
 cargo fmt --all
 cargo doc --workspace --no-deps

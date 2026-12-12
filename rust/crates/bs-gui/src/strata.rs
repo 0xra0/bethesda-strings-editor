@@ -20,6 +20,10 @@ use crate::poison;
 
 /// Where `run-strata-qwen4.sh` serves by default.
 pub const DEFAULT_URL: &str = "http://127.0.0.1:8087";
+/// Ollama also speaks the OpenAI chat-completions protocol, so it can be used
+/// through this client without restoring the old native `/api/chat` path.
+/// See https://docs.ollama.com/api/openai-compatibility
+pub const OLLAMA_COMPAT_URL: &str = "http://127.0.0.1:11434";
 /// The model the Strata fork runs (used for both translation and QA).
 pub const DEFAULT_MODEL: &str = "qwen4-35b";
 
@@ -230,14 +234,36 @@ fn agent(timeout_secs: u64) -> ureq::Agent {
 
 /// True when Strata's `/health` reports the server is up.
 pub fn is_up(url: &str) -> bool {
-    let endpoint = format!("{}/health", url.trim_end_matches('/'));
-    match agent(5).get(&endpoint).call() {
-        Ok(response) => response
-            .into_json::<serde_json::Value>()
-            .map(|v| health_ok(&v))
-            .unwrap_or(false),
-        Err(_) => false,
+    let base = url.trim_end_matches('/');
+    // Strata exposes /health. Ollama's OpenAI-compatible server does not; it
+    // answers /api/tags (and its root) instead. Accept either so the status
+    // dot works for both servers served by this client.
+    for endpoint in [
+        format!("{base}/health"),
+        format!("{base}/api/tags"),
+        base.to_string(),
+    ] {
+        match agent(5).get(&endpoint).call() {
+            Ok(response) => {
+                if response.status() != 200 {
+                    continue;
+                }
+                if endpoint.ends_with("/health") {
+                    if response
+                        .into_json::<serde_json::Value>()
+                        .map(|v| health_ok(&v))
+                        .unwrap_or(false)
+                    {
+                        return true;
+                    }
+                } else {
+                    return true;
+                }
+            }
+            Err(_) => continue,
+        }
     }
+    false
 }
 
 /// The models the server lists (empty when it is unreachable).

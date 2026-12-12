@@ -182,8 +182,18 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
                 settings.strata_url = crate::strata::DEFAULT_URL.to_string();
             }
             if ui
+                .button(tr("Use Ollama"))
+                .on_hover_text(tr(
+                    "Point this OpenAI-compatible client at a local Ollama server on port 11434",
+                ))
+                .clicked()
+            {
+                settings.strata_url = crate::strata::OLLAMA_COMPAT_URL.to_string();
+                state.strata_status = None;
+            }
+            if ui
                 .button("Test connection")
-                .on_hover_text("GETs /health and /v1/models from the Strata server")
+                .on_hover_text("GETs /health, /api/tags or /v1/models from the configured server")
                 .clicked()
             {
                 state.strata_status = Some(probe_strata(&settings.strata_url));
