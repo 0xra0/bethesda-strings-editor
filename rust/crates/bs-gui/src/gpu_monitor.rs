@@ -116,7 +116,7 @@ fn read_amd(dev: &Path) -> Option<GpuStats> {
     if let Ok(entries) = std::fs::read_dir(dev.join("hwmon")) {
         'outer: for hw in entries.flatten() {
             for idx in [2, 1, 3] {
-                if let Some(milli) = read_int(&hw.path().join(format!("temp{idx}_input"))) {
+                if let Some(milli) = read_int(&hw.path().join(crate::trf!("temp{idx}_input", idx = idx))) {
                     temp = milli / 1000;
                     break 'outer;
                 }

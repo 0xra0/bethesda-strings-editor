@@ -203,7 +203,7 @@ impl NexusBrowser {
         std::thread::spawn(move || {
             let outcome = client_files
                 .mod_files(domain, mod_id)
-                .map_err(|e| format!("Files: {e}"));
+                .map_err(|e| crate::trf!("Files: {e}", e = e));
             if let Ok(mut guard) = slot.lock() {
                 *guard = Some(outcome);
             }
@@ -241,7 +241,7 @@ impl NexusBrowser {
             .join("nexus_cache")
             .join(result.mod_id.to_string());
         self.download_name = file.file_name.clone();
-        self.set_status(format!("Downloading {}…", file.file_name), false);
+        self.set_status(crate::trfp!("Downloading {}…", file.file_name), false);
         let file_id = file.file_id;
         let file_name = file.file_name.clone();
         let mod_id = result.mod_id;
@@ -295,11 +295,11 @@ impl NexusBrowser {
                         self.count_label = if n == 1 {
                             "1 result".into()
                         } else {
-                            format!("{n} results")
+                            crate::trf!("{n} results", n = n)
                         };
                         self.set_status("", false);
                     }
-                    Err(e) => self.set_status(format!("Search failed: {e}"), true),
+                    Err(e) => self.set_status(crate::trf!("Search failed: {e}", e = e), true),
                 }
             }
         }
@@ -311,7 +311,7 @@ impl NexusBrowser {
                         let n = files.len();
                         self.files = files;
                         self.set_status(
-                            format!("{n} file(s) — translation-related files shown in green"),
+                            crate::trf!("{n} file(s) — translation-related files shown in green", n = n),
                             false,
                         );
                     }
@@ -359,9 +359,9 @@ impl NexusBrowser {
                         let size = [rgba.width() as usize, rgba.height() as usize];
                         let handle = ctx.load_texture(
                             if is_banner {
-                                format!("nexus-banner-{mod_id}")
+                                crate::trf!("nexus-banner-{mod_id}", mod_id = mod_id)
                             } else {
-                                format!("nexus-thumb-{mod_id}")
+                                crate::trf!("nexus-thumb-{mod_id}", mod_id = mod_id)
                             },
                             egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()),
                             egui::TextureOptions::LINEAR,
@@ -388,7 +388,7 @@ impl NexusBrowser {
                 self.download = None;
                 match outcome {
                     Ok(done) => self.download_finished = Some(done),
-                    Err(e) => self.set_status(format!("Download failed: {e}"), true),
+                    Err(e) => self.set_status(crate::trf!("Download failed: {e}", e = e), true),
                 }
             }
         }
@@ -524,7 +524,7 @@ fn run_download(
     let resp = ureq::get(&url)
         .timeout(std::time::Duration::from_secs(600))
         .call()
-        .map_err(|e| format!("download failed: {e}"))?;
+        .map_err(|e| crate::trf!("download failed: {e}", e = e))?;
     if let Some(len) = resp
         .header("Content-Length")
         .and_then(|v| v.parse::<u64>().ok())
@@ -534,7 +534,7 @@ fn run_download(
     let saved = dest_dir.join(file_name);
     let mut reader = resp.into_reader();
     let mut out =
-        std::fs::File::create(&saved).map_err(|e| format!("create {}: {e}", saved.display()))?;
+        std::fs::File::create(&saved).map_err(|e| crate::trf!("create {arg0}: {e}", arg0 = saved.display(), e = e))?;
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         if cancel.load(Ordering::Relaxed) {
@@ -548,7 +548,7 @@ fn run_download(
                 out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
                 done.fetch_add(n as u64, Ordering::Relaxed);
             }
-            Err(e) => return Err(format!("read failed: {e}")),
+            Err(e) => return Err(crate::trf!("read failed: {e}", e = e)),
         }
     }
     drop(out);
@@ -574,10 +574,7 @@ fn run_download(
             DownloadAction::OpenPlugin => {
                 let plugins = extract_archive(&saved, &out_dir, crate::nexusmods::PLUGIN_EXTS);
                 if plugins.is_empty() {
-                    return Err(format!(
-                        "No .esp/.esm/.esl found in {}.",
-                        saved.file_name().unwrap_or_default().to_string_lossy()
-                    ));
+                    return Err(crate::trfp!("No .esp/.esm/.esl found in {}.", saved.file_name().unwrap_or_default().to_string_lossy()));
                 }
                 vec![plugins[0].clone()]
             }
@@ -620,8 +617,8 @@ impl NexusBrowser {
                             .map(|n| n.to_string_lossy().to_string())
                             .unwrap_or_default();
                         match app.open_file(&path) {
-                            Ok(()) => app.status_message = format!("✓ Opening {name} in editor…"),
-                            Err(e) => app.status_message = format!("Could not open {name}: {e}"),
+                            Ok(()) => app.status_message = crate::trf!("✓ Opening {name} in editor…", name = name),
+                            Err(e) => app.status_message = crate::trf!("Could not open {name}: {e}", name = name, e = e),
                         }
                     }
                     None => app.status_message = "No .esp/.esm/.esl found in the archive.".into(),
@@ -644,10 +641,7 @@ impl NexusBrowser {
                         filled += 1;
                     }
                 }
-                app.status_message = format!(
-                    "✓ TM imported: {loaded} string(s) from {} file(s); pre-filled {filled} pending row(s)",
-                    outcome.paths.len()
-                );
+                app.status_message = crate::trf!("✓ TM imported: {loaded} string(s) from {arg0} file(s); pre-filled {filled} pending row(s)", loaded = loaded, arg0 = outcome.paths.len(), filled = filled);
             }
         }
     }
@@ -776,18 +770,11 @@ impl NexusBrowser {
                     };
                     right.label(egui::RichText::new(&result.name).strong().size(14.0));
                     right.label(
-                        egui::RichText::new(format!(
-                            "by {}{}  ·  ↓ {}  ·  ★ {}  ·  updated {}",
-                            result.author,
-                            if self.selected_version.is_empty() {
+                        egui::RichText::new(crate::trfp!("by {}{}  ·  ↓ {}  ·  ★ {}  ·  updated {}", result.author, if self.selected_version.is_empty() {
                                 String::new()
                             } else {
                                 format!(" v{}", self.selected_version)
-                            },
-                            comma(result.downloads),
-                            comma(result.endorsements),
-                            fmt_date(result.updated_ts),
-                        ))
+                            }, comma(result.downloads), comma(result.endorsements), fmt_date(result.updated_ts)))
                         .weak()
                         .small(),
                     );
@@ -839,7 +826,7 @@ impl NexusBrowser {
                     let downloading = self.download.is_some();
                     if downloading {
                         right.label(
-                            egui::RichText::new(format!("Downloading {}…", self.download_name))
+                            egui::RichText::new(crate::trfp!("Downloading {}…", self.download_name))
                                 .weak(),
                         );
                     }
@@ -1028,7 +1015,7 @@ pub fn comma(n: i64) -> String {
         out.push(c);
     }
     if n < 0 {
-        format!("-{out}")
+        crate::trf!("-{out}", out = out)
     } else {
         out
     }

@@ -142,7 +142,7 @@ impl Glossary {
                 .map(|t| regex::escape(t))
                 .collect::<Vec<_>>()
                 .join("|");
-            let pat = format!("{WORD_BL}(?:{alternation}){WORD_BR}");
+            let pat = crate::trf!("{WORD_BL}(?:{alternation}){WORD_BR}", WORD_BL = WORD_BL, alternation = alternation, WORD_BR = WORD_BR);
             if let Ok(re) = Regex::new(&pat) {
                 self.search_chunks.push(re);
             }
@@ -712,7 +712,7 @@ impl GlossaryManager {
             return String::new();
         }
         seen.iter()
-            .map(|(src, tgt)| format!("  {src} → {tgt}"))
+            .map(|(src, tgt)| crate::trf!("  {src} → {tgt}", src = src, tgt = tgt))
             .collect::<Vec<_>>()
             .join("\n")
     }

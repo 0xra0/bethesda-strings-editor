@@ -80,6 +80,8 @@ fn synthesize_runs_espeak_when_installed() {
         Some("piper-not-installed"),
         None,
         "espeak-ng",
+        DEFAULT_ESPEAK_SPEED,
+        "auto",
     );
     let result = result.expect("espeak synthesis should succeed");
     assert_eq!(result.engine, "espeak-ng");
@@ -91,4 +93,49 @@ fn synthesize_runs_espeak_when_installed() {
         "measured {} vs estimate {estimate}",
         result.duration
     );
+}
+
+// ── Piper argument resolution ───────────────────────────────────────────────
+// These pin the contract that a binary without a model disables Piper. The
+// audio panel previously passed `Some("piper"), None`, which `synthesize`
+// correctly refused — so the neural engine was unreachable while eSpeak
+// silently took over and nothing reported it.
+
+#[test]
+fn piper_args_requires_a_model() {
+    // The regression: a binary alone must not produce a usable Piper pair.
+    assert_eq!(piper_args("piper", ""), None);
+    assert_eq!(piper_args("/usr/bin/piper", "   "), None);
+}
+
+#[test]
+fn piper_args_falls_back_to_path_binary() {
+    let (binary, model) = piper_args("", "/voices/en_US-lessac-medium.onnx")
+        .expect("a model with no explicit binary should resolve");
+    assert_eq!(binary, "piper", "empty binary means look on PATH");
+    assert_eq!(
+        model,
+        std::path::PathBuf::from("/voices/en_US-lessac-medium.onnx")
+    );
+    // Whitespace is tolerated on both sides.
+    let (binary, _) = piper_args("  ", " /voices/x.onnx ").unwrap();
+    assert_eq!(binary, "piper");
+}
+
+#[test]
+fn piper_args_passes_an_explicit_binary_through() {
+    let (binary, model) = piper_args("/opt/piper/piper", "/voices/uk.onnx").unwrap();
+    assert_eq!(binary, "/opt/piper/piper");
+    assert_eq!(model, std::path::PathBuf::from("/voices/uk.onnx"));
+}
+
+#[test]
+fn piper_args_result_is_usable_by_synthesize() {
+    // The pair must be shaped exactly as `synthesize` consumes it: a &str binary
+    // and a &Path model. If this stops compiling, the two drifted apart.
+    let pair = piper_args("piper", "/voices/x.onnx").unwrap();
+    let binary: &str = pair.0.as_str();
+    let model: &std::path::Path = pair.1.as_path();
+    assert!(!binary.is_empty());
+    assert_eq!(model.extension().and_then(|e| e.to_str()), Some("onnx"));
 }

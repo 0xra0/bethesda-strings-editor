@@ -27,7 +27,7 @@ impl AudioEngine {
     fn ensure_stream(&mut self) -> Result<(), String> {
         if self.stream.is_none() {
             let (stream, handle) =
-                rodio::OutputStream::try_default().map_err(|e| format!("no audio output: {e}"))?;
+                rodio::OutputStream::try_default().map_err(|e| crate::trf!("no audio output: {e}", e = e))?;
             self.stream = Some((stream, handle));
         }
         Ok(())
@@ -38,11 +38,11 @@ impl AudioEngine {
         self.ensure_stream()?;
         self.stop();
         let file =
-            std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+            std::fs::File::open(path).map_err(|e| crate::trf!("open {arg0}: {e}", arg0 = path.display(), e = e))?;
         let source = rodio::Decoder::new(std::io::BufReader::new(file))
-            .map_err(|e| format!("decode {}: {e}", path.display()))?;
+            .map_err(|e| crate::trf!("decode {arg0}: {e}", arg0 = path.display(), e = e))?;
         let (_, handle) = self.stream.as_ref().unwrap();
-        let sink = rodio::Sink::try_new(handle).map_err(|e| format!("audio sink: {e}"))?;
+        let sink = rodio::Sink::try_new(handle).map_err(|e| crate::trf!("audio sink: {e}", e = e))?;
         sink.append(source);
         sink.play();
         self.sink = Some(sink);
@@ -102,6 +102,16 @@ pub struct AudioContext {
     pub translation: String,
     pub target_lang: String,
     pub tts_cache_dir: PathBuf,
+    /// Piper executable (empty = look for `piper` on PATH).
+    pub piper_binary: String,
+    /// Piper `.onnx` voice. Piper is skipped entirely when this is empty, since
+    /// `synthesize` needs both a binary and a voice to attempt it.
+    pub piper_model: String,
+    /// eSpeak-NG executable, voice code, speed and the explicit engine choice.
+    pub espeak_binary: String,
+    pub espeak_voice: String,
+    pub espeak_speed: u32,
+    pub tts_engine: String,
 }
 
 impl AudioPanel {
@@ -113,10 +123,7 @@ impl AudioPanel {
         if slots.building.swap(true, Ordering::Relaxed) {
             return; // a build is already running
         }
-        self.status = Some(format!(
-            "Scanning {} for voice archives… (this can take a while)",
-            data_dir.display()
-        ));
+        self.status = Some(crate::trfp!("Scanning {} for voice archives… (this can take a while)", data_dir.display()));
         let index_slot = slots.index.clone();
         let building = slots.building.clone();
         std::thread::spawn(move || {
@@ -198,14 +205,25 @@ impl AudioPanel {
         let text = context.translation.clone();
         let lang = context.target_lang.clone();
         let cache_dir = context.tts_cache_dir.clone();
+        // Only hand Piper to `synthesize` as a complete pair. Passing a binary
+        // with no model (as this used to) silently disabled the neural engine,
+        // because `synthesize` requires both before it tries Piper at all.
+        let piper = crate::tts_engine::piper_args(&context.piper_binary, &context.piper_model);
+        let espeak_binary = context.espeak_binary.clone();
+        let espeak_voice = context.espeak_voice.clone();
+        let espeak_speed = context.espeak_speed;
+        let engine = context.tts_engine.clone();
+        let voice = if espeak_voice.is_empty() { lang } else { espeak_voice };
         std::thread::spawn(move || {
             let result = crate::tts_engine::synthesize(
                 &text,
-                &lang,
+                &voice,
                 &cache_dir,
-                Some("piper"),
-                None,
-                "espeak-ng",
+                piper.as_ref().map(|(b, _)| b.as_str()),
+                piper.as_ref().map(|(_, m)| m.as_path()),
+                &espeak_binary,
+                espeak_speed,
+                &engine,
             )
             .ok_or_else(|| "no TTS engine available (install espeak-ng)".to_string())
             .map(|t| (t.audio_path, t.duration, t.engine.to_string()));

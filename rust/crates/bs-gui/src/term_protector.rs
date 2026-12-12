@@ -9,6 +9,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Mutex;
 
+use crate::poison;
+
 /// Categories that represent game-world proper nouns and lore terms. By
 /// default these are NOT protected — the AI is expected to translate them.
 pub const SOFT_CATEGORIES: [&str; 15] = [
@@ -393,7 +395,7 @@ impl TermProtector {
     }
 
     fn recompile_if_needed(&self) {
-        let mut dirty = self.dirty.lock().unwrap();
+        let mut dirty = poison::lock(&self.dirty);
         if !*dirty {
             return;
         }
@@ -404,7 +406,7 @@ impl TermProtector {
             .map(|pt| (pt.term.clone(), pt.case_sensitive, pt.word_boundary))
             .collect();
 
-        let mut compiled = self.compiled.lock().unwrap();
+        let mut compiled = poison::lock(&self.compiled);
         if let Some(existing) = &*compiled {
             if existing.term_key == current_key {
                 *dirty = false;
@@ -422,7 +424,7 @@ impl TermProtector {
         for pt in sorted {
             let mut pattern = regex::escape(&pt.term);
             if pt.word_boundary {
-                pattern = format!(r"\b{pattern}\b");
+                pattern = crate::trf!(r"\b{pattern}\b", pattern = pattern);
             }
             if pt.case_sensitive {
                 cs_terms.push(pattern);
@@ -523,7 +525,7 @@ impl TermProtector {
         }
 
         self.recompile_if_needed();
-        let compiled = self.compiled.lock().unwrap();
+        let compiled = poison::lock(&self.compiled);
         let (regex_cs, regex_ci) = match &*compiled {
             Some(c) => (c.regex_cs.as_ref(), c.regex_ci.as_ref()),
             None => (None, None),
@@ -1010,9 +1012,9 @@ fn merge_whitespace(original: &str, translated: &str) -> String {
         return original.to_string();
     }
     if translated_content.is_empty() {
-        return format!("{pre_ws}{post_ws}");
+        return crate::trf!("{pre_ws}{post_ws}", pre_ws = pre_ws, post_ws = post_ws);
     }
-    format!("{pre_ws}{translated_content}{post_ws}")
+    crate::trf!("{pre_ws}{translated_content}{post_ws}", pre_ws = pre_ws, translated_content = translated_content, post_ws = post_ws)
 }
 
 /// fancy_regex's find_iter returns Results — flatten them (a malformed pattern

@@ -214,33 +214,30 @@ fn describe_generic(stem: &str, gender: &str, suffix: &str, base: &Base<'_>) -> 
     let descriptor: String = if s.is_empty() {
         gender_cap.clone()
     } else if s.chars().all(|c| c.is_ascii_digit()) {
-        format!("{gender_cap} {s}")
+        crate::trf!("{gender_cap} {s}", gender_cap = gender_cap, s = s)
     } else if let Some(accent) = s.strip_prefix("accent_") {
-        format!(
-            "{gender_cap}, {} accent",
-            title_case_words(&accent.replace('_', " "))
-        )
+        crate::trf!("{gender_cap}, {arg0} accent", gender_cap = gender_cap, arg0 = title_case_words(&accent.replace('_', " ")))
     } else if s.starts_with("childfiveyearold") {
-        format!("{gender_cap} child (5 yo)")
+        crate::trf!("{gender_cap} child (5 yo)", gender_cap = gender_cap)
     } else if let Some(tail) = s.strip_prefix("child") {
         if tail.is_empty() {
-            format!("{gender_cap} child")
+            crate::trf!("{gender_cap} child", gender_cap = gender_cap)
         } else {
-            format!("{gender_cap} child {tail}")
+            crate::trf!("{gender_cap} child {tail}", gender_cap = gender_cap, tail = tail)
         }
     } else if s == "old" {
-        format!("Elderly {gender}")
+        crate::trf!("Elderly {gender}", gender = gender)
     } else if s == "youngadult" {
-        format!("Young adult {gender}")
+        crate::trf!("Young adult {gender}", gender = gender)
     } else if s == "rough" {
-        format!("{gender_cap}, rough")
+        crate::trf!("{gender_cap}, rough", gender_cap = gender_cap)
     } else if s == "eventoned" {
-        format!("{gender_cap}, even-toned")
+        crate::trf!("{gender_cap}, even-toned", gender_cap = gender_cap)
     } else if s.starts_with("expressions") {
         category = CAT_EXPRESSIONS;
         gender_cap.clone()
     } else {
-        format!("{gender_cap} ({s})")
+        crate::trf!("{gender_cap} ({s})", gender_cap = gender_cap, s = s)
     };
 
     let mut faction = faction;
@@ -250,11 +247,11 @@ fn describe_generic(stem: &str, gender: &str, suffix: &str, base: &Base<'_>) -> 
         faction = if accent.is_empty() {
             "Crowd".to_string()
         } else {
-            format!("Crowd ({})", capitalize(accent))
+            crate::trfp!("Crowd ({})", capitalize(accent))
         };
     }
 
-    let display = format!("{faction} — {descriptor}");
+    let display = crate::trf!("{faction} — {descriptor}", faction = faction, descriptor = descriptor);
     info(base, display, gender, &faction, category, false)
 }
 
@@ -266,7 +263,7 @@ pub fn describe_voice_type(voice_type: &str) -> SpeakerInfo {
     // Strip a content-pack prefix, remembering the source.
     let mut source = String::new();
     for (tag, label) in CONTENT_PACKS {
-        let prefix = format!("{tag}_");
+        let prefix = crate::trf!("{tag}_", tag = tag);
         // `sfta` must not swallow `sfta00_`; longest match wins because the
         // table lists `sfta00` before `sfta`.
         if s.starts_with(&prefix) {
@@ -349,7 +346,7 @@ pub fn describe_voice_type(voice_type: &str) -> SpeakerInfo {
         let display = if name.is_empty() {
             "Robot".to_string()
         } else {
-            format!("Robot ({name})")
+            crate::trf!("Robot ({name})", name = name)
         };
         return info(&base, display, "", "", CAT_ROBOT, false);
     }

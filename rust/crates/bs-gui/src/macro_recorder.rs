@@ -83,12 +83,8 @@ impl MacroStep {
                 replacement,
                 field,
                 ignore_case,
-            } => format!(
-                "Replace /{pattern}/ → '{replacement}' in {}{}",
-                field.unwrap_or(MacroField::Translated).label(),
-                if *ignore_case { " (ignore case)" } else { "" }
-            ),
-            MacroStep::SetStatus { status } => format!("Set status → {}", status.label()),
+            } => crate::trf!("Replace /{pattern}/ → '{replacement}' in {arg0}{arg1}", pattern = pattern, replacement = replacement, arg0 = field.unwrap_or(MacroField::Translated).label(), arg1 = if *ignore_case { " (ignore case)" } else { "" }),
+            MacroStep::SetStatus { status } => crate::trfp!("Set status → {}", status.label()),
         }
     }
 }

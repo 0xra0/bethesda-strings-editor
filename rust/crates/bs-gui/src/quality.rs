@@ -136,6 +136,9 @@ pub const SUSPICIOUSLY_SHORT_RATIO: f32 = 0.20;
 pub const SUSPICIOUSLY_LONG_RATIO: f32 = 4.0;
 pub const UI_OVERFLOW_RATIO: f32 = 1.40;
 pub const UI_OVERFLOW_MIN_ORIG: usize = 20;
+/// Above this length ratio a translation is reported as notably longer than its
+/// source (INFO only — no automated fix, and suppressed for interface TXT).
+pub const LENGTH_INCREASE_RATIO: f32 = 2.5;
 
 #[derive(Debug, Clone, Default)]
 pub struct QualityIssue {
@@ -297,6 +300,11 @@ pub struct QualityChecker {
     /// Prescribed terminology: when present, a glossary term in the source whose
     /// mandated target form is missing from the translation is an issue.
     pub glossary: Option<std::sync::Arc<std::sync::Mutex<crate::glossary::GlossaryManager>>>,
+    /// True when the strings being checked are short UI labels (interface TXT).
+    /// Short labels expand far more than prose ("OK" → "Гаразд"), so the
+    /// `LENGTH_INCREASE` info flag is suppressed here or it would fire on most
+    /// rows and train the user to ignore QC output.
+    pub ui_strings: bool,
 }
 
 impl Default for QualityChecker {
@@ -305,6 +313,7 @@ impl Default for QualityChecker {
             target_language: "uk".into(),
             source_language: "en".into(),
             glossary: None,
+            ui_strings: false,
         }
     }
 }
@@ -337,9 +346,7 @@ impl QualityChecker {
             report.issues.push(QualityIssue {
                 code: "PLACEHOLDER_LEAK".to_string(),
                 severity: "error".to_string(),
-                message: format!(
-                    "Protected-term placeholder leaked into the translation: {leaked}"
-                ),
+                message: crate::trf!("Protected-term placeholder leaked into the translation: {leaked}", leaked = leaked),
                 detail: "Only a fresh translation can recover the term the \
                     protector lost; there is nothing to auto-fix."
                     .to_string(),
@@ -382,7 +389,7 @@ impl QualityChecker {
                     severity: SEVERITY_ERROR.into(),
                     code: "MISSING_TAG".into(),
                     message: if short > 1 {
-                        format!("Game tag missing from translation ({short}× short)")
+                        crate::trf!("Game tag missing from translation ({short}× short)", short = short)
                     } else {
                         "Game tag missing from translation".into()
                     },
@@ -398,7 +405,7 @@ impl QualityChecker {
                     severity: SEVERITY_ERROR.into(),
                     code: "EXTRA_TAG".into(),
                     message: if extra > 1 {
-                        format!("Extra game tag in translation not present in original ({extra}× extra)")
+                        crate::trf!("Extra game tag in translation not present in original ({extra}× extra)", extra = extra)
                     } else {
                         "Extra game tag in translation not present in original".into()
                     },
@@ -448,10 +455,7 @@ impl QualityChecker {
                 report.issues.push(QualityIssue {
                     severity: SEVERITY_WARNING.into(),
                     code: "GLOSSARY_MISMATCH".into(),
-                    message: format!(
-                        "Glossary term \"{}\" should be \"{}\"",
-                        entry.source_term, entry.target_term
-                    ),
+                    message: crate::trfp!("Glossary term \"{}\" should be \"{}\"", entry.source_term, entry.target_term),
                     detail: format!("{} → {}", entry.source_term, entry.target_term),
                 });
             }
@@ -504,6 +508,21 @@ impl QualityChecker {
                     ),
                     detail: String::new(),
                 });
+            } else if ratio > LENGTH_INCREASE_RATIO && !self.ui_strings {
+                // Below the UI-overflow band a longer translation is normal
+                // localization practice (Ukrainian and German run ~20–30 %
+                // longer than English), so this is INFO and carries no fix.
+                // Suppressed for interface TXT: short labels routinely pass
+                // 2.5× ("OK" → "Гаразд") and would flag most rows.
+                report.issues.push(QualityIssue {
+                    severity: SEVERITY_INFO.into(),
+                    code: "LENGTH_INCREASE".into(),
+                    message: format!(
+                        "Translation is notably longer than original ({:.2}×)",
+                        ratio
+                    ),
+                    detail: String::new(),
+                });
             }
         }
 
@@ -514,16 +533,14 @@ impl QualityChecker {
             report.issues.push(QualityIssue {
                 severity: SEVERITY_ERROR.into(),
                 code: "MISSING_NEWLINES".into(),
-                message: format!("Source has {orig_nl} line break(s), translation has {trans_nl}"),
+                message: crate::trf!("Source has {orig_nl} line break(s), translation has {trans_nl}", orig_nl = orig_nl, trans_nl = trans_nl),
                 detail: String::new(),
             });
         } else if trans_nl != orig_nl {
             report.issues.push(QualityIssue {
                 severity: SEVERITY_INFO.into(),
                 code: "NEWLINE_COUNT_MISMATCH".into(),
-                message: format!(
-                    "Line break count differs (source {orig_nl}, translation {trans_nl})"
-                ),
+                message: crate::trf!("Line break count differs (source {orig_nl}, translation {trans_nl})", orig_nl = orig_nl, trans_nl = trans_nl),
                 detail: String::new(),
             });
         }
@@ -741,9 +758,7 @@ impl QualityChecker {
             report.issues.push(QualityIssue {
                 severity: SEVERITY_WARNING.into(),
                 code: "SENTENCE_COUNT_MISMATCH".into(),
-                message: format!(
-                    "Sentence count differs (source {orig_sent}, translation {trans_sent})"
-                ),
+                message: crate::trf!("Sentence count differs (source {orig_sent}, translation {trans_sent})", orig_sent = orig_sent, trans_sent = trans_sent),
                 detail: String::new(),
             });
         }
@@ -842,7 +857,7 @@ impl QualityChecker {
         if codes.contains(&"LEADING_WHITESPACE_REMOVED") && !text.starts_with(char::is_whitespace) {
             let orig_ws: String = original.chars().take_while(|c| c.is_whitespace()).collect();
             if !orig_ws.is_empty() {
-                text = format!("{orig_ws}{text}");
+                text = crate::trf!("{orig_ws}{text}", orig_ws = orig_ws, text = text);
                 applied.push("restored leading whitespace".into());
             }
         }
@@ -888,7 +903,7 @@ impl QualityChecker {
                     };
                     let trimmed_head = head.trim_end();
                     let sep = if trimmed_head.is_empty() { "" } else { " " };
-                    new_text = format!("{trimmed_head}{sep}{tag}{tail}");
+                    new_text = crate::trf!("{trimmed_head}{sep}{tag}{tail}", trimmed_head = trimmed_head, sep = sep, tag = tag, tail = tail);
                     any = true;
                 }
             }
@@ -1234,9 +1249,9 @@ pub fn parse_ai_verdict(response: &str) -> Vec<QualityIssue> {
                 severity: severity.into(),
                 code: code.clone(),
                 message: if detail.is_empty() {
-                    format!("[AI] {code}")
+                    crate::trf!("[AI] {code}", code = code)
                 } else {
-                    format!("[AI] {detail}")
+                    crate::trf!("[AI] {detail}", detail = detail)
                 },
                 detail,
             }

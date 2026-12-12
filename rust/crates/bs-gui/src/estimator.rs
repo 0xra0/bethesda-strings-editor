@@ -440,7 +440,7 @@ impl PreTranslationEstimator {
                 Some(QualityIssue {
                     severity: SEVERITY_INFO.into(),
                     code: "LONG_SOURCE".into(),
-                    message: format!("Long source text ({n} chars) — AI may drift near the end"),
+                    message: crate::trf!("Long source text ({n} chars) — AI may drift near the end", n = n),
                     detail: String::new(),
                 }),
             );
@@ -450,9 +450,7 @@ impl PreTranslationEstimator {
             Some(QualityIssue {
                 severity: SEVERITY_WARNING.into(),
                 code: "VERY_LONG_SOURCE".into(),
-                message: format!(
-                    "Very long source text ({n} chars) — AI may truncate or lose tags"
-                ),
+                message: crate::trf!("Very long source text ({n} chars) — AI may truncate or lose tags", n = n),
                 detail: String::new(),
             }),
         )
@@ -514,9 +512,7 @@ impl PreTranslationEstimator {
             Some(QualityIssue {
                 severity: SEVERITY_WARNING.into(),
                 code: "MULTIPLE_FORMAT_VARS".into(),
-                message: format!(
-                    "Multiple format variables ({count}) — AI may reorder or drop them"
-                ),
+                message: crate::trf!("Multiple format variables ({count}) — AI may reorder or drop them", count = count),
                 detail: String::new(),
             }),
         )
@@ -554,10 +550,7 @@ impl PreTranslationEstimator {
             Some(QualityIssue {
                 severity: SEVERITY_WARNING.into(),
                 code: "IDIOMATIC_EXPRESSION".into(),
-                message: format!(
-                    "Contains English idiom: \"{}\" -- literal translation will be wrong",
-                    m.as_str()
-                ),
+                message: crate::trfp!("Contains English idiom: \"{}\" -- literal translation will be wrong", m.as_str()),
                 detail: String::new(),
             }),
         )
@@ -605,10 +598,7 @@ impl PreTranslationEstimator {
             Some(QualityIssue {
                 severity: SEVERITY_INFO.into(),
                 code: "AMBIGUOUS_PRONOUN".into(),
-                message: format!(
-                    "Short string uses pronoun(s) {} without a named antecedent — AI may guess the wrong gender form",
-                    pronouns.join(", ")
-                ),
+                message: crate::trfp!("Short string uses pronoun(s) {} without a named antecedent — AI may guess the wrong gender form", pronouns.join(", ")),
                 detail: String::new(),
             }),
         )
@@ -669,7 +659,10 @@ impl PreTranslationEstimator {
             Some(QualityIssue {
                 severity: SEVERITY_INFO.into(),
                 code: "REPEATED_CHARS".into(),
-                message: format!("Contains 5+ identical consecutive characters: \"{snippet}\""),
+                message: crate::trf!(
+                    "Contains 5+ identical consecutive characters: \"{snippet}\"",
+                    snippet = snippet,
+                ),
                 detail: String::new(),
             }),
         )
@@ -694,9 +687,7 @@ impl PreTranslationEstimator {
                 Some(QualityIssue {
                     severity: SEVERITY_INFO.into(),
                     code: "MULTI_SENTENCE".into(),
-                    message: format!(
-                        "Multi-sentence string ({n} sentences) — more surface area for errors"
-                    ),
+                    message: crate::trf!("Multi-sentence string ({n} sentences) — more surface area for errors", n = n),
                     detail: String::new(),
                 }),
             );
@@ -706,7 +697,7 @@ impl PreTranslationEstimator {
             Some(QualityIssue {
                 severity: SEVERITY_WARNING.into(),
                 code: "MANY_SENTENCES".into(),
-                message: format!("Long multi-sentence string ({n} sentences)"),
+                message: crate::trf!("Long multi-sentence string ({n} sentences)", n = n),
                 detail: String::new(),
             }),
         )

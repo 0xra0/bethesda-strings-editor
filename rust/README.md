@@ -6,7 +6,7 @@ implementation.
 
 ```bash
 cargo build --release
-cargo test --workspace            # 627 tests, 2 ignored
+cargo test --workspace            # 647 passed, 2 ignored
 target/release/bs-gui             # or: bs-gui path/to/file.strings
 bs-gui --register-file-types      # per-user .strings/.esp/.ba2 association
 ```

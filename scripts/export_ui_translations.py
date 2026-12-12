@@ -26,7 +26,7 @@ def text_of(element: ET.Element) -> str:
     return "".join(parts)
 
 
-def export(locale: str, out_dir: Path) -> int:
+def export(locale: str, out_dir: Path) -> tuple[int, int]:
     ts = ROOT / "rust" / "i18n-source" / f"{locale}.ts"
     if not ts.is_file():
         raise FileNotFoundError(ts)
@@ -58,19 +58,37 @@ def export(locale: str, out_dir: Path) -> int:
                 if alias and alias != key:
                     catalog[alias] = target.rstrip(":")
     out = out_dir / f"{locale}.json"
+    # Merge over the existing catalog rather than replacing it.
+    #
+    # The .ts sources are NOT a complete record: the Rust UI gained template
+    # strings (trf!/trfp!) and control labels that were written straight into
+    # the JSON, so a full regeneration silently deleted ~185 translations per
+    # locale on every run. Keys present in both are refreshed from the .ts
+    # (which stays authoritative for what it covers); keys only in the JSON are
+    # preserved.
+    existing: dict[str, str] = {}
+    if out.is_file():
+        try:
+            existing = json.loads(out.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            # Refuse rather than clobber: a corrupt catalog is recoverable, a
+            # silently overwritten one is not.
+            raise SystemExit(f"{out}: cannot read existing catalog ({exc}); refusing to overwrite")
+    preserved = sum(1 for k in existing if k not in catalog)
+    existing.update(catalog)
     out.write_text(
-        json.dumps(catalog, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        json.dumps(existing, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    return len(catalog)
+    return len(existing), preserved
 
 
 def main() -> int:
     out_dir = ROOT / "rust" / "crates" / "bs-gui" / "i18n"
     out_dir.mkdir(parents=True, exist_ok=True)
     for locale in LOCALES:
-        count = export(locale, out_dir)
-        print(f"{locale}: {count} entries")
+        count, preserved = export(locale, out_dir)
+        print(f"{locale}: {count} entries ({preserved} preserved from JSON only)")
     return 0
 
 

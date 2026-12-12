@@ -14,6 +14,8 @@ use serde_json::Value;
 use std::sync::Mutex;
 use std::sync::OnceLock;
 
+use crate::poison;
+
 use crate::prompts::TranslationRequest;
 use wait_timeout::ChildExt;
 
@@ -250,7 +252,7 @@ impl ClaudeApiClient {
                     let headers = resp.headers_names();
                     let message = resp
                         .into_string()
-                        .unwrap_or_else(|_| format!("HTTP {code}"));
+                        .unwrap_or_else(|_| crate::trf!("HTTP {code}", code = code));
                     let retriable = is_retriable_status(code);
                     let last = attempt == MAX_RETRIES - 1;
                     if !retriable || last {
@@ -465,10 +467,10 @@ pub fn find_claude_cli() -> Option<&'static str> {
             }
             let home = std::env::var("HOME").unwrap_or_default();
             let candidates = [
-                format!("{home}/.local/bin/claude"),
-                format!("{home}/.claude/local/claude"),
-                format!("{home}/.npm-global/bin/claude"),
-                format!("{home}/bin/claude"),
+                crate::trf!("{home}/.local/bin/claude", home = home),
+                crate::trf!("{home}/.claude/local/claude", home = home),
+                crate::trf!("{home}/.npm-global/bin/claude", home = home),
+                crate::trf!("{home}/bin/claude", home = home),
                 "/usr/local/bin/claude".to_string(),
             ];
             candidates
@@ -551,10 +553,7 @@ impl ClaudeCodeClient {
                 .map_err(|e| ClaudeCodeError(e.to_string())),
             Ok(None) => {
                 let _ = child.kill();
-                Err(ClaudeCodeError(format!(
-                    "claude CLI timed out after {}s",
-                    self.timeout.as_secs()
-                )))
+                Err(ClaudeCodeError(crate::trfp!("claude CLI timed out after {}s", self.timeout.as_secs())))
             }
             Err(e) => Err(ClaudeCodeError(e.to_string())),
         }
@@ -580,10 +579,7 @@ impl ClaudeCodeClient {
         if let Some(result) = data.get("result").and_then(|r| r.as_str()) {
             return Ok(result.trim().to_string());
         }
-        Err(ClaudeCodeError(format!(
-            "unexpected CLI result shape: {}",
-            &raw[..raw.len().min(300)]
-        )))
+        Err(ClaudeCodeError(crate::trfp!("unexpected CLI result shape: {}", &raw[..raw.len().min(300)])))
     }
 
     /// Fold one CLI response's real token usage into the running totals.
@@ -607,7 +603,7 @@ impl ClaudeCodeClient {
             .get("total_cost_usd")
             .and_then(|v| v.as_f64())
             .unwrap_or(0.0);
-        let mut u = self.usage.lock().unwrap();
+        let mut u = poison::lock(&self.usage);
         u.input_tokens += input;
         u.output_tokens += output;
         u.cost_usd += cost;
@@ -616,12 +612,12 @@ impl ClaudeCodeClient {
 
     /// Zero the accumulated usage (called at batch start).
     pub fn reset_usage(&self) {
-        *self.usage.lock().unwrap() = Usage::default();
+        *poison::lock(&self.usage) = Usage::default();
     }
 
     /// Snapshot copy of the accumulated usage totals.
     pub fn get_usage(&self) -> Usage {
-        self.usage.lock().unwrap().clone()
+        poison::lock(&self.usage).clone()
     }
 
     /// Single blocking CLI round-trip: system + user prompt → reply text.
@@ -641,7 +637,7 @@ impl ClaudeCodeClient {
                 Err(_) => {
                     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
                     return Err(ClaudeCodeError(if stderr.is_empty() {
-                        format!("claude CLI exited with code {}", output.status)
+                        crate::trfp!("claude CLI exited with code {}", output.status)
                     } else {
                         stderr.chars().take(500).collect()
                     }));
@@ -689,7 +685,7 @@ pub fn flatten_messages(messages: &[(String, String)]) -> String {
         .iter()
         .map(|(role, text)| {
             let role = if role == "user" { "User" } else { "Assistant" };
-            format!("{role}: {text}")
+            crate::trf!("{role}: {text}", role = role, text = text)
         })
         .collect::<Vec<_>>()
         .join("\n\n")
@@ -784,7 +780,7 @@ pub fn start_claude_batch(
                 return;
             }
             let next = {
-                let mut q = queue.lock().unwrap();
+                let mut q = poison::lock(&queue);
                 q.pop()
             };
             let Some(req) = next else { return };
@@ -793,7 +789,7 @@ pub fn start_claude_batch(
             // text, and the placeholders are put back afterwards.
             let (protected, token_map) = match &protector {
                 Some(protector) => {
-                    let mut guard = protector.lock().unwrap();
+                    let mut guard = poison::lock(protector);
                     guard.protect_text(&req.source, None)
                 }
                 None => (req.source.clone(), Default::default()),
@@ -822,7 +818,7 @@ pub fn start_claude_batch(
                 Ok(text) => {
                     let restored = match &protector {
                         Some(protector) => {
-                            let guard = protector.lock().unwrap();
+                            let guard = poison::lock(protector);
                             guard.restore_text(&text, &token_map, &protected)
                         }
                         None => text,

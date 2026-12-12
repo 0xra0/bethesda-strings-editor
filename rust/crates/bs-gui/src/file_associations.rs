@@ -103,23 +103,23 @@ pub fn windows_registry_plan(
     for (description, prog_id, extensions) in PROG_IDS {
         plan.push((prog_id.to_string(), String::new(), description.to_string()));
         plan.push((
-            format!(r"{prog_id}\DefaultIcon"),
+            crate::trf!(r"{prog_id}\DefaultIcon", prog_id = prog_id),
             String::new(),
             icon.to_string(),
         ));
         plan.push((
-            format!(r"{prog_id}\shell\open\command"),
+            crate::trf!(r"{prog_id}\shell\open\command", prog_id = prog_id),
             String::new(),
             command.to_string(),
         ));
         for ext in *extensions {
             plan.push((
-                format!(r"\.{ext}\OpenWithProgids"),
+                crate::trf!(r"\.{ext}\OpenWithProgids", ext = ext),
                 prog_id.to_string(),
                 String::new(),
             ));
             if set_default {
-                plan.push((format!(r"\.{ext}"), String::new(), prog_id.to_string()));
+                plan.push((crate::trf!(r"\.{ext}", ext = ext), String::new(), prog_id.to_string()));
             }
         }
     }
@@ -137,7 +137,7 @@ pub fn windows_uninstall_values() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for (_, prog_id, extensions) in PROG_IDS {
         for ext in *extensions {
-            out.push((format!(r"\.{ext}\OpenWithProgids"), prog_id.to_string()));
+            out.push((crate::trf!(r"\.{ext}\OpenWithProgids", ext = ext), prog_id.to_string()));
         }
     }
     out
@@ -189,12 +189,12 @@ pub fn plan_install(xdg_data_home: &Path, icon_sizes: &[u32]) -> InstallPlan {
             let name = icon_name(mime);
             icon_targets.push((
                 name.clone(),
-                xdg_data_home.join(format!("icons/hicolor/{size}x{size}/mimetypes")),
+                xdg_data_home.join(crate::trf!("icons/hicolor/{size}x{size}/mimetypes", size = size)),
             ));
             // The dashed spelling is what mimetype icons use.
             icon_targets.push((
                 name.replace('/', "-"),
-                xdg_data_home.join(format!("icons/hicolor/{size}x{size}/mimetypes")),
+                xdg_data_home.join(crate::trf!("icons/hicolor/{size}x{size}/mimetypes", size = size)),
             ));
         }
     }
@@ -209,8 +209,8 @@ pub fn plan_install(xdg_data_home: &Path, icon_sizes: &[u32]) -> InstallPlan {
 /// Locate the icon files shipped beside the binary.
 pub fn find_icon(exe_dir: &Path, size: u32) -> Option<PathBuf> {
     [
-        exe_dir.join(format!("icons/{size}x{size}/bethesda-strings-editor.png")),
-        exe_dir.join(format!("icons/bethesda-strings-editor-{size}.png")),
+        exe_dir.join(crate::trf!("icons/{size}x{size}/bethesda-strings-editor.png", size = size)),
+        exe_dir.join(crate::trf!("icons/bethesda-strings-editor-{size}.png", size = size)),
         exe_dir.join("icons/bethesda-strings-editor.png"),
     ]
     .into_iter()
@@ -245,7 +245,7 @@ pub fn install(xdg_data_home: &Path, exe_path: &str) -> std::io::Result<Vec<Path
     for (name, dir) in &plan.icon_targets {
         let _ = std::fs::create_dir_all(dir);
         if let Some(src) = find_icon(&exe_dir, 48) {
-            let dest = dir.join(format!("{name}.png"));
+            let dest = dir.join(crate::trf!("{name}.png", name = name));
             let _ = std::fs::copy(&src, &dest);
             written.push(dest);
         }
@@ -267,7 +267,7 @@ pub fn uninstall(xdg_data_home: &Path) -> std::io::Result<()> {
     let _ = std::fs::remove_file(&plan.desktop_file);
     let _ = std::fs::remove_file(&plan.mime_file);
     for (name, dir) in &plan.icon_targets {
-        let _ = std::fs::remove_file(dir.join(format!("{name}.png")));
+        let _ = std::fs::remove_file(dir.join(crate::trf!("{name}.png", name = name)));
     }
     let _ = std::process::Command::new("update-desktop-database")
         .arg(xdg_data_home.join("applications"))
@@ -295,10 +295,10 @@ pub fn xdg_data_home() -> PathBuf {
 #[cfg(target_os = "windows")]
 pub fn install_windows(exe_path: &str, set_default: bool) -> std::io::Result<usize> {
     let command = windows_command(exe_path);
-    let icon = format!("\"{exe_path}\",0");
+    let icon = crate::trf!("\"{exe_path}\",0", exe_path = exe_path);
     let mut written = 0usize;
     for (subkey, name, value) in windows_registry_plan(&command, &icon, set_default) {
-        let key = format!(r"HKCU\Software\Classes\{subkey}");
+        let key = crate::trf!(r"HKCU\Software\Classes\{subkey}", subkey = subkey);
         let mut cmd = std::process::Command::new("reg");
         cmd.arg("add").arg(&key);
         if name.is_empty() {
@@ -318,13 +318,13 @@ pub fn install_windows(exe_path: &str, set_default: bool) -> std::io::Result<usi
 pub fn uninstall_windows() -> std::io::Result<()> {
     for (description, prog_id, _extensions) in PROG_IDS {
         let _ = description;
-        let key = format!(r"HKCU\Software\Classes\{prog_id}");
+        let key = crate::trf!(r"HKCU\Software\Classes\{prog_id}", prog_id = prog_id);
         let _ = std::process::Command::new("reg")
             .args(["delete", &key, "/f"])
             .status();
     }
     for (subkey, name) in windows_uninstall_values() {
-        let key = format!(r"HKCU\Software\Classes\{subkey}");
+        let key = crate::trf!(r"HKCU\Software\Classes\{subkey}", subkey = subkey);
         let _ = std::process::Command::new("reg")
             .args(["delete", &key, "/v", &name, "/f"])
             .status();

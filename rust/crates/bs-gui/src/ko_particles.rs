@@ -162,16 +162,10 @@ pub struct ParticleIssue {
 impl ParticleIssue {
     pub fn message(&self) -> String {
         if self.kind == "placeholder" {
-            format!(
-                "Korean {} particle “{}” follows the runtime placeholder “{}” — the \
-                 substituted noun's 받침 is unknown, so write “{}”",
-                self.role, self.found, self.context, self.expected
-            )
+            crate::trfp!("Korean {} particle “{}” follows the runtime placeholder “{}” — the \
+                 substituted noun's 받침 is unknown, so write “{}”", self.role, self.found, self.context, self.expected)
         } else {
-            format!(
-                "Korean {} particle “{}” disagrees with the 받침 of “{}” — expected “{}”",
-                self.role, self.found, self.context, self.expected
-            )
+            crate::trfp!("Korean {} particle “{}” disagrees with the 받침 of “{}” — expected “{}”", self.role, self.found, self.context, self.expected)
         }
     }
 }

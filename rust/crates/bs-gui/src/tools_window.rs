@@ -731,10 +731,7 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
                 let mut index =
                     bs_core::wwise_voice::VoiceIndex::new(&dir).with_language(&language);
                 let count = index.build();
-                state.voice.status = format!(
-                    "Indexed {count} FormID(s) across {} archive(s) (lang={language})",
-                    index.archive_count()
-                );
+                state.voice.status = crate::trf!("Indexed {count} FormID(s) across {arg0} archive(s) (lang={language})", count = count, arg0 = index.archive_count(), language = language);
                 state.voice.index = Some(index);
                 state.voice.index_built = true;
             }
@@ -768,14 +765,11 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
         ui.label(egui::RichText::new(speaker).strong());
     }
     if !state.voice.voice_types.is_empty() {
-        ui.label(format!(
-            "Voice types: {}",
-            state.voice.voice_types.join(", ")
-        ));
+        ui.label(crate::trfp!("Voice types: {}", state.voice.voice_types.join(", ")));
     }
     if let Some(path) = &state.voice.wav_path {
         ui.horizontal(|ui| {
-            ui.label(format!("Decoded: {}", path.display()));
+            ui.label(crate::trfp!("Decoded: {}", path.display()));
             if ui.small_button("Open").clicked() {
                 let _ = std::process::Command::new("xdg-open").arg(path).spawn();
             }
@@ -802,7 +796,10 @@ fn run_voice_lookup(state: &mut ToolsState) {
     };
     let clips = index.find(form_id);
     if clips.is_empty() {
-        state.voice.status = format!("No voice clip found for {form_id:08X}");
+        state.voice.status = crate::trf!(
+            "No voice clip found for {form_id}",
+            form_id = format!("{form_id:08X}"),
+        );
         state.voice.speakers.clear();
         state.voice.voice_types.clear();
         return;
@@ -885,10 +882,7 @@ fn draw_official_tm(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
         );
     });
     if !state.official.available.is_empty() {
-        ui.label(format!(
-            "Shipped official languages: {}",
-            state.official.available.join(", ")
-        ));
+        ui.label(crate::trfp!("Shipped official languages: {}", state.official.available.join(", ")));
     }
     ui.horizontal(|ui| {
         ui.label(tr("Source:"));
@@ -977,11 +971,7 @@ fn run_official_mine(state: &mut ToolsState) {
         false,
         None,
     );
-    state.official.status = format!(
-        "Mined {} pair(s), {} glossary term(s)",
-        result.tm_pairs.len(),
-        result.glossary.len()
-    );
+    state.official.status = crate::trfp!("Mined {} pair(s), {} glossary term(s)", result.tm_pairs.len(), result.glossary.len());
     state.official.mined = Some(result);
 }
 
@@ -1149,7 +1139,7 @@ fn run_vmad_scan(state: &mut ToolsState) {
             state.vmad.allow_locked = false;
         }
         Err(e) => {
-            state.validate.summary = format!("VMAD scan failed: {e}");
+            state.validate.summary = crate::trf!("VMAD scan failed: {e}", e = e);
         }
     }
 }
@@ -1171,16 +1161,12 @@ fn apply_vmad(state: &mut ToolsState) {
     }
     match bs_core::esp_handler::apply_vmad_translations(&plugin, &edits, "windows-1252", true) {
         Ok(_) => {
-            state.validate.summary = format!(
-                "Applied {} VMAD edit(s) to {}",
-                edits.len(),
-                plugin.display()
-            );
+            state.validate.summary = crate::trfp!("Applied {} VMAD edit(s) to {}", edits.len(), plugin.display());
             for row in &mut state.vmad.rows {
                 row.original = row.translation.clone();
             }
         }
-        Err(e) => state.validate.summary = format!("VMAD apply failed: {e}"),
+        Err(e) => state.validate.summary = crate::trf!("VMAD apply failed: {e}", e = e),
     }
 }
 
@@ -1191,14 +1177,14 @@ fn run_version_diff(state: &mut ToolsState) {
     let old_strings = match bs_core::version_diff::load_strings_file(&old, "windows-1252") {
         Ok(m) => m,
         Err(e) => {
-            state.diff.summary = format!("Cannot read old file: {e}");
+            state.diff.summary = crate::trf!("Cannot read old file: {e}", e = e);
             return;
         }
     };
     let new_strings = match bs_core::version_diff::load_strings_file(&new, "windows-1252") {
         Ok(m) => m,
         Err(e) => {
-            state.diff.summary = format!("Cannot read new file: {e}");
+            state.diff.summary = crate::trf!("Cannot read new file: {e}", e = e);
             return;
         }
     };
@@ -1362,7 +1348,7 @@ fn truncate(text: &str, max: usize) -> String {
         text.to_string()
     } else {
         let shortened: String = text.chars().take(max).collect();
-        format!("{shortened}…")
+        crate::trf!("{shortened}…", shortened = shortened)
     }
 }
 
@@ -1403,7 +1389,7 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
     });
 
     if let Some(error) = &state.plugin.error {
-        ui.colored_label(egui::Color32::from_rgb(220, 90, 90), format!("✗ {error}"));
+        ui.colored_label(egui::Color32::from_rgb(220, 90, 90), crate::trf!("✗ {error}", error = error));
         return;
     }
     let Some(result) = state.plugin.result.clone() else {
@@ -1441,7 +1427,7 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
                 };
                 ui.colored_label(
                     colour,
-                    format!("{glyph} [{}] {}", issue.code, issue.message),
+                    crate::trf!("{glyph} [{arg0}] {arg1}", glyph = glyph, arg0 = issue.code, arg1 = issue.message),
                 );
                 if !issue.detail.is_empty() {
                     ui.label(egui::RichText::new(&issue.detail).small().weak());
@@ -1461,7 +1447,7 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
                     match bs_core::plugin_validator::patch_localized_flag(path) {
                         Ok(backup) => {
                             state.plugin.message =
-                                Some(format!("Flag set. Original saved to {}", backup.display()));
+                                Some(crate::trfp!("Flag set. Original saved to {}", backup.display()));
                             if let Ok(updated) = bs_core::plugin_validator::validate_plugin(path) {
                                 state.plugin.result = Some(updated);
                             }
@@ -1599,7 +1585,7 @@ fn draw_dialogue_tree(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<Tools
         }
     });
     if let Some(error) = &state.dialogue.error {
-        ui.colored_label(egui::Color32::from_rgb(220, 90, 90), format!("✗ {error}"));
+        ui.colored_label(egui::Color32::from_rgb(220, 90, 90), crate::trf!("✗ {error}", error = error));
         return None;
     }
     let tree = state.dialogue.tree.as_ref()?;
@@ -1633,7 +1619,7 @@ fn draw_dialogue_tree(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<Tools
                 } else {
                     quest.name.clone()
                 };
-                egui::CollapsingHeader::new(format!("◆ {header}"))
+                egui::CollapsingHeader::new(crate::trf!("◆ {header}", header = header))
                     .default_open(!filter.is_empty())
                     .show(ui, |ui| {
                         for topic in &topics {
@@ -1681,7 +1667,7 @@ fn ui_collapsing_topic(
     } else {
         topic.name.clone()
     };
-    egui::CollapsingHeader::new(format!("▸ {title} ({})", responses.len()))
+    egui::CollapsingHeader::new(crate::trf!("▸ {title} ({arg0})", title = title, arg0 = responses.len()))
         .default_open(!filter.is_empty())
         .show(ui, |ui| {
             for response in responses {

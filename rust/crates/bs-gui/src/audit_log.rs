@@ -8,6 +8,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::poison;
+
 /// Rotate at 5 MB.
 const MAX_BYTES: u64 = 5 * 1024 * 1024;
 
@@ -60,17 +62,17 @@ impl AuditLog {
 
     /// Point the log at a file and enable/disable it.
     pub fn configure(&self, path: Option<PathBuf>, enabled: bool) {
-        *self.path.lock().unwrap() = path;
-        *self.enabled.lock().unwrap() = enabled;
+        *poison::lock(&self.path) = path;
+        *poison::lock(&self.enabled) = enabled;
     }
 
     /// Append one event. Failures are swallowed: auditing must never break a
     /// translation.
     fn write(&self, event: &str, mut fields: serde_json::Map<String, serde_json::Value>) {
-        if !*self.enabled.lock().unwrap() {
+        if !*poison::lock(&self.enabled) {
             return;
         }
-        let Some(path) = self.path.lock().unwrap().clone() else {
+        let Some(path) = poison::lock(&self.path).clone() else {
             return;
         };
 

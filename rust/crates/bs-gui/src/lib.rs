@@ -26,6 +26,7 @@ pub mod nexusmods;
 pub mod nexusmods_browser;
 pub mod nexusmods_sso;
 pub mod nexusmods_upload;
+pub mod poison;
 pub mod preview;
 pub mod profiles;
 pub mod prompts;

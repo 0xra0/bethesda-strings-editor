@@ -367,10 +367,10 @@ impl NexusClient {
             .set("apikey", &self.api_key)
             .set("Accept", "application/json")
             .call()
-            .map_err(|e| NexusModsError(format!("Search request failed: {e}")))?;
+            .map_err(|e| NexusModsError(crate::trf!("Search request failed: {e}", e = e)))?;
         let body: serde_json::Value = response
             .into_json()
-            .map_err(|e| NexusModsError(format!("Search decode failed: {e}")))?;
+            .map_err(|e| NexusModsError(crate::trf!("Search decode failed: {e}", e = e)))?;
         Ok(parse_search_response(&body, game_id))
     }
 
@@ -435,8 +435,8 @@ impl NexusClient {
             .set("apikey", &self.api_key)
             .set("Accept", "application/json")
             .call()
-            .map_err(|e| NexusModsError(format!("Request failed: {e}")))?
+            .map_err(|e| NexusModsError(crate::trf!("Request failed: {e}", e = e)))?
             .into_json()
-            .map_err(|e| NexusModsError(format!("Decode failed: {e}")))
+            .map_err(|e| NexusModsError(crate::trf!("Decode failed: {e}", e = e)))
     }
 }

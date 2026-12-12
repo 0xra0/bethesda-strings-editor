@@ -61,7 +61,7 @@ impl CharacterProfile {
             "Avoid contractions — use full forms."
         };
         let mut lines = vec![
-            format!("Character: {} ({register} register)", self.name),
+            crate::trf!("Character: {arg0} ({register} register)", arg0 = self.name, register = register),
             contractions.to_string(),
         ];
         lines.extend(self.custom_instructions.iter().cloned());

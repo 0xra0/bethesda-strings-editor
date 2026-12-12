@@ -367,7 +367,7 @@ mod tests {
         /// Test-only: seed the dict directly, bypassing the file probe.
         fn with_test_dict(self, words: &[&str]) -> WordChecker {
             let set: HashSet<String> = words.iter().map(|w| w.to_lowercase()).collect();
-            *self.state.lock().unwrap() = LoadState::Loaded(set);
+            *crate::poison::lock(&self.state) = LoadState::Loaded(set);
             self
         }
     }

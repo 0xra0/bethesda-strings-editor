@@ -5,15 +5,17 @@
 //! least-recently-used entries when full and autosaves every N new insertions,
 //! so a crashed session keeps the work already paid for.
 //!
-//! The Python original can optionally encrypt the file at rest with a keyring
-//! key. The port writes plain JSON: the cache holds no user secrets, only
-//! translations of game text, and the config directory is already user-private.
+//! Like the Python original, the cache can be encrypted at rest (Security →
+//! Encrypt translation cache). The default stays plain JSON so an existing
+//! cache keeps loading; toggling the flag rewrites the file in the new format.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+
+use crate::poison;
 
 pub const DEFAULT_MAX_SIZE: usize = 100_000;
 pub const DEFAULT_AUTOSAVE_INTERVAL: u64 = 200;
@@ -51,6 +53,8 @@ impl Inner {
 pub struct TranslationCache {
     inner: Mutex<Inner>,
     path: Mutex<Option<PathBuf>>,
+    /// Whether `load`/`save` use the authenticated machine-key format.
+    encrypted: Mutex<bool>,
     max_size: usize,
     autosave_interval: u64,
 }
@@ -77,13 +81,23 @@ impl TranslationCache {
                 new_since_save: 0,
             }),
             path: Mutex::new(cache_path),
+            encrypted: Mutex::new(false),
             max_size: max_size.max(1),
             autosave_interval,
         }
     }
 
     pub fn set_path(&self, path: Option<PathBuf>) {
-        *self.path.lock().unwrap() = path;
+        *poison::lock(&self.path) = path;
+    }
+
+    /// Persist the cache as an authenticated blob instead of plain JSON.
+    pub fn set_encrypted(&self, encrypted: bool) {
+        *poison::lock(&self.encrypted) = encrypted;
+    }
+
+    pub fn is_encrypted(&self) -> bool {
+        *poison::lock(&self.encrypted)
     }
 
     /// Build a stable cache key from the relevant request parameters.
@@ -93,22 +107,30 @@ impl TranslationCache {
         source_lang: &str,
         target_lang: &str,
     ) -> String {
-        let raw = format!("{model}\x00{source_lang}\x00{target_lang}\x00{original_text}");
+        let raw = crate::trf!("{model}\x00{source_lang}\x00{target_lang}\x00{original_text}", model = model, source_lang = source_lang, target_lang = target_lang, original_text = original_text);
         let digest = Sha256::digest(raw.as_bytes());
         digest.iter().map(|b| format!("{b:02x}")).collect()
     }
 
     pub fn load(&self) {
-        let path = self.path.lock().unwrap().clone();
+        let path = poison::lock(&self.path).clone();
         let Some(path) = path else { return };
         let Ok(text) = std::fs::read_to_string(&path) else {
             return;
+        };
+        let text = if *poison::lock(&self.encrypted) {
+            match crate::settings::decrypt_at_rest(text.trim()) {
+                Some(plain) => plain,
+                None => return, // wrong key or corrupt blob: start empty
+            }
+        } else {
+            text
         };
         let Ok(file) = serde_json::from_str::<CacheFile>(&text) else {
             // a malformed cache must never take the app down: start empty
             return;
         };
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = poison::lock(&self.inner);
         inner.entries.clear();
         inner.order.clear();
         // keep insertion order stable by sorting keys; the file itself is a map
@@ -126,24 +148,29 @@ impl TranslationCache {
     }
 
     pub fn save(&self) {
-        let path = self.path.lock().unwrap().clone();
+        let path = poison::lock(&self.path).clone();
         let Some(path) = path else { return };
-        let inner = self.inner.lock().unwrap();
+        let inner = poison::lock(&self.inner);
         let file = CacheFile {
             version: 1,
             entries: inner.entries.clone(),
         };
         if let Ok(json) = serde_json::to_string(&file) {
+            let payload = if *poison::lock(&self.encrypted) {
+                crate::settings::encrypt_at_rest(&json)
+            } else {
+                json
+            };
             if let Some(parent) = Path::parent(&path) {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let _ = atomic_write(&path, json.as_bytes());
+            let _ = atomic_write(&path, payload.as_bytes());
         }
     }
 
     /// Return the cached translation for `key`, or None.
     pub fn get(&self, key: &str) -> Option<String> {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = poison::lock(&self.inner);
         let hit = inner.entries.get(key).cloned();
         if hit.is_some() {
             inner.touch(key);
@@ -156,7 +183,7 @@ impl TranslationCache {
     /// Store `translated` under `key`, evicting LRU when full.
     pub fn set(&self, key: &str, translated: &str) {
         let should_autosave = {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = poison::lock(&self.inner);
             if inner.entries.contains_key(key) {
                 inner.touch(key);
                 inner
@@ -177,7 +204,7 @@ impl TranslationCache {
         };
         if should_autosave {
             {
-                self.inner.lock().unwrap().new_since_save = 0;
+                poison::lock(&self.inner).new_since_save = 0;
             }
             self.save();
         }
@@ -185,7 +212,7 @@ impl TranslationCache {
 
     /// Drop `key`; returns true when it existed.
     pub fn delete(&self, key: &str) -> bool {
-        let mut inner = self.inner.lock().unwrap();
+        let mut inner = poison::lock(&self.inner);
         if inner.entries.remove(key).is_some() {
             if let Some(pos) = inner.order.iter().position(|k| k == key) {
                 inner.order.remove(pos);
@@ -197,12 +224,12 @@ impl TranslationCache {
     }
 
     pub fn clear(&self) {
-        self.inner.lock().unwrap().entries.clear();
-        self.inner.lock().unwrap().order.clear();
+        poison::lock(&self.inner).entries.clear();
+        poison::lock(&self.inner).order.clear();
     }
 
     pub fn stats(&self) -> CacheStats {
-        let inner = self.inner.lock().unwrap();
+        let inner = poison::lock(&self.inner);
         CacheStats {
             entries: inner.entries.len(),
             hits: 0,
@@ -211,7 +238,7 @@ impl TranslationCache {
     }
 
     pub fn len(&self) -> usize {
-        self.inner.lock().unwrap().entries.len()
+        poison::lock(&self.inner).entries.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -352,5 +379,21 @@ mod tests {
             h.join().unwrap();
         }
         assert_eq!(c.len(), 800);
+    }
+
+    #[test]
+    fn encrypted_cache_round_trips_and_hides_plaintext() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cache.json");
+        let c = TranslationCache::new(Some(path.clone()), 100, 0);
+        c.set_encrypted(true);
+        c.set("k", "secret translation");
+        c.save();
+        let raw = std::fs::read_to_string(&path).unwrap();
+        assert!(!raw.contains("secret translation"));
+        let loaded = TranslationCache::new(Some(path), 100, 0);
+        loaded.set_encrypted(true);
+        loaded.load();
+        assert_eq!(loaded.get("k").as_deref(), Some("secret translation"));
     }
 }

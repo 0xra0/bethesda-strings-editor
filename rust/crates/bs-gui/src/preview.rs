@@ -327,7 +327,7 @@ fn wrap_lines(
             let candidate = if current.is_empty() {
                 word.to_string()
             } else {
-                format!("{current} {word}")
+                crate::trf!("{current} {word}", current = current, word = word)
             };
             if measure(&candidate, painter) <= box_w {
                 current = candidate;

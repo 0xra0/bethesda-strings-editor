@@ -55,7 +55,7 @@ pub fn locale_from_file_name(path: &std::path::Path) -> Option<&'static str> {
 /// Backend generation. v2 moved the local backend from Ollama to Strata, so an
 /// older config's URL/model point at a server that is no longer used and are
 /// replaced rather than honoured.
-pub const CONFIG_VERSION: u32 = 2;
+pub const CONFIG_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -99,6 +99,13 @@ pub struct AppSettings {
     pub protect_english_text: bool,
     /// Model used for the AI quality check (same Strata server).
     pub ai_qc_model: String,
+    /// Piper executable used for neural TTS. Empty means "look for `piper` on
+    /// PATH". Piper is only attempted when both this and `piper_model` are set
+    /// and the binary actually runs; otherwise eSpeak-NG is used.
+    pub piper_binary: String,
+    /// Path to the Piper `.onnx` voice model. Required for Piper — the binary
+    /// alone cannot synthesize without a voice.
+    pub piper_model: String,
     /// Per-target-language Rule 1 overrides (the Prompt Editor's style layer).
     pub custom_style_rules: std::collections::HashMap<String, String>,
     /// Free-text addendum appended to every system prompt.
@@ -127,7 +134,101 @@ pub struct AppSettings {
     /// SSO application slug override (empty = the registered default).
     #[serde(default)]
     pub nexusmods_sso_slug: String,
+
+    // ── Behaviour carried over from the Python editor ──────────────────────
+    // Kept as explicit settings (rather than hardcoded constants) so a config
+    // written by the old app imports into the same behaviour on this side.
+    #[serde(default)]
+    pub background_enabled: bool,
+    #[serde(default)]
+    pub background_path: String,
+    #[serde(default = "default_background_opacity")]
+    pub background_opacity: f32,
+    #[serde(default = "default_background_fit")]
+    pub background_fit_mode: String,
+    #[serde(default)]
+    pub custom_shortcuts: std::collections::HashMap<String, String>,
+    #[serde(default = "default_true")]
+    pub auto_save: bool,
+    #[serde(default)]
+    pub auto_self_review: bool,
+    #[serde(default = "default_quality_level")]
+    pub quality_level: String,
+    #[serde(default = "default_long_string_threshold")]
+    pub long_string_threshold: usize,
+    #[serde(default = "default_long_string_action")]
+    pub long_string_action: String,
+    #[serde(default)]
+    pub skip_string_types: Vec<String>,
+    #[serde(default = "default_true")]
+    pub enable_ai_qc: bool,
+    #[serde(default = "default_true")]
+    pub enable_glossary: bool,
+    #[serde(default = "default_true")]
+    pub enable_term_protection: bool,
+    #[serde(default = "default_true")]
+    pub enable_cache: bool,
+    #[serde(default = "default_true")]
+    pub enable_pre_translation_estimate: bool,
+    #[serde(default)]
+    pub enable_lore_rag: bool,
+    #[serde(default = "default_tm_fuzzy_max_score")]
+    pub tm_fuzzy_max_score: f32,
+    #[serde(default = "default_lore_snippet_chars")]
+    pub lore_rag_max_snippet_chars: usize,
+    #[serde(default)]
+    pub protected_terms_file: String,
+    #[serde(default)]
+    pub protect_named_entities: bool,
+    #[serde(default = "default_espeak_binary")]
+    pub espeak_binary: String,
+    #[serde(default = "default_espeak_speed")]
+    pub espeak_speed: u32,
+    #[serde(default = "default_espeak_voice")]
+    pub espeak_voice: String,
+    #[serde(default = "default_tts_engine")]
+    pub tts_engine_type: String,
+    #[serde(default)]
+    pub tts_auto_preview: bool,
+    #[serde(default)]
+    pub audio_dir: String,
+    #[serde(default)]
+    pub voice_data_dir: String,
+    #[serde(default)]
+    pub voice_language: String,
+    #[serde(default = "default_vgmstream_binary")]
+    pub vgmstream_binary: String,
+    #[serde(default)]
+    pub encrypt_cache: bool,
+    #[serde(default)]
+    pub audit_logging: bool,
+    #[serde(default)]
+    pub color_blind_mode: bool,
+    #[serde(default = "default_true")]
+    pub check_updates_on_startup: bool,
+    #[serde(default)]
+    pub last_known_update: String,
+    #[serde(default)]
+    pub tips_shown: Vec<String>,
+    #[serde(default)]
+    pub nexusmods_cookies_file: String,
+    #[serde(default)]
+    pub nexusmods_file_group_id: String,
 }
+
+fn default_true() -> bool { true }
+fn default_background_opacity() -> f32 { 0.35 }
+fn default_background_fit() -> String { "fit".into() }
+fn default_quality_level() -> String { "standard".into() }
+fn default_long_string_threshold() -> usize { 500 }
+fn default_long_string_action() -> String { "warn".into() }
+fn default_tm_fuzzy_max_score() -> f32 { 0.85 }
+fn default_lore_snippet_chars() -> usize { 600 }
+fn default_espeak_binary() -> String { "espeak-ng".into() }
+fn default_espeak_speed() -> u32 { crate::tts_engine::DEFAULT_ESPEAK_SPEED }
+fn default_espeak_voice() -> String { "uk".into() }
+fn default_tts_engine() -> String { "auto".into() }
+fn default_vgmstream_binary() -> String { "vgmstream-cli".into() }
 
 impl Default for AppSettings {
     fn default() -> Self {
@@ -151,6 +252,8 @@ impl Default for AppSettings {
             claude_api_key_set: false,
             protect_english_text: false,
             ai_qc_model: crate::strata::DEFAULT_MODEL.into(),
+            piper_binary: "piper".into(),
+            piper_model: String::new(),
             custom_style_rules: std::collections::HashMap::new(),
             custom_prompt_addendum: String::new(),
             custom_prompt_dials: crate::prompts::Dials::default(),
@@ -161,6 +264,44 @@ impl Default for AppSettings {
             nexusmods_api_key: String::new(),
             nexusmods_sso_token: String::new(),
             nexusmods_sso_slug: String::new(),
+            background_enabled: false,
+            background_path: String::new(),
+            background_opacity: default_background_opacity(),
+            background_fit_mode: default_background_fit(),
+            custom_shortcuts: std::collections::HashMap::new(),
+            auto_save: true,
+            auto_self_review: false,
+            quality_level: default_quality_level(),
+            long_string_threshold: default_long_string_threshold(),
+            long_string_action: default_long_string_action(),
+            skip_string_types: Vec::new(),
+            enable_ai_qc: true,
+            enable_glossary: true,
+            enable_term_protection: true,
+            enable_cache: true,
+            enable_pre_translation_estimate: true,
+            enable_lore_rag: false,
+            tm_fuzzy_max_score: default_tm_fuzzy_max_score(),
+            lore_rag_max_snippet_chars: default_lore_snippet_chars(),
+            protected_terms_file: String::new(),
+            protect_named_entities: false,
+            espeak_binary: default_espeak_binary(),
+            espeak_speed: default_espeak_speed(),
+            espeak_voice: default_espeak_voice(),
+            tts_engine_type: default_tts_engine(),
+            tts_auto_preview: false,
+            audio_dir: String::new(),
+            voice_data_dir: String::new(),
+            voice_language: String::new(),
+            vgmstream_binary: default_vgmstream_binary(),
+            encrypt_cache: false,
+            audit_logging: false,
+            color_blind_mode: false,
+            check_updates_on_startup: true,
+            last_known_update: String::new(),
+            tips_shown: Vec::new(),
+            nexusmods_cookies_file: String::new(),
+            nexusmods_file_group_id: String::new(),
         }
     }
 }
@@ -190,7 +331,7 @@ pub fn get_config_path() -> PathBuf {
 pub fn import_python_config(path: &std::path::Path) -> Result<AppSettings, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let value: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| format!("not a JSON config: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| crate::trf!("not a JSON config: {e}", e = e))?;
     let obj = value
         .as_object()
         .ok_or_else(|| "config is not a JSON object".to_string())?;
@@ -295,7 +436,79 @@ pub fn import_python_config(path: &std::path::Path) -> Result<AppSettings, Strin
             _ => settings.nexusmods_sso_slug = value,
         }
     }
+    let get_f32 = |key: &str, default: f32| -> f32 {
+        obj.get(key)
+            .and_then(|v| v.as_f64())
+            .map(|v| v as f32)
+            .unwrap_or(default)
+    };
+    let get_usize = |key: &str, default: usize| -> usize {
+        obj.get(key)
+            .and_then(|v| v.as_u64())
+            .map(|v| v as usize)
+            .unwrap_or(default)
+    };
+    let get_string_list = |key: &str| -> Vec<String> {
+        obj.get(key)
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default()
+    };
+    settings.background_enabled = get_bool("background_enabled", false);
+    settings.background_path = get_str("background_path");
+    settings.background_opacity = get_f32("background_opacity", settings.background_opacity);
+    settings.background_fit_mode = get_str("background_fit_mode").or_default_if_empty(settings.background_fit_mode.clone());
+    settings.custom_shortcuts = obj
+        .get("custom_shortcuts")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+    settings.auto_save = get_bool("auto_save", true);
+    settings.auto_self_review = get_bool("auto_self_review", false);
+    settings.quality_level = get_str("quality_level").or_default_if_empty(settings.quality_level.clone());
+    settings.long_string_threshold = get_usize("long_string_threshold", settings.long_string_threshold);
+    settings.long_string_action = get_str("long_string_action").or_default_if_empty(settings.long_string_action.clone());
+    settings.skip_string_types = get_string_list("skip_string_types");
+    settings.enable_ai_qc = get_bool("enable_ai_qc", true);
+    settings.enable_glossary = get_bool("enable_glossary", true);
+    settings.enable_term_protection = get_bool("enable_term_protection", true);
+    settings.enable_cache = get_bool("enable_cache", true);
+    settings.enable_pre_translation_estimate = get_bool("enable_pre_translation_estimate", true);
+    settings.enable_lore_rag = get_bool("enable_lore_rag", false);
+    settings.tm_fuzzy_max_score = get_f32("tm_fuzzy_max_score", settings.tm_fuzzy_max_score);
+    settings.lore_rag_max_snippet_chars = get_usize(
+        "lore_rag_max_snippet_chars",
+        settings.lore_rag_max_snippet_chars,
+    );
+    settings.protected_terms_file = get_str("protected_terms_file");
+    settings.protect_named_entities = get_bool("protect_named_entities", false);
+    settings.espeak_binary = get_str("espeak_binary").or_default_if_empty(settings.espeak_binary.clone());
+    settings.espeak_speed = get_usize("espeak_speed", settings.espeak_speed as usize) as u32;
+    settings.espeak_voice = get_str("espeak_voice").or_default_if_empty(settings.espeak_voice.clone());
+    settings.tts_engine_type = get_str("tts_engine_type").or_default_if_empty(settings.tts_engine_type.clone());
+    settings.tts_auto_preview = get_bool("tts_auto_preview", false);
+    settings.audio_dir = get_str("audio_dir");
+    settings.voice_data_dir = get_str("voice_data_dir");
+    settings.voice_language = get_str("voice_language");
+    settings.vgmstream_binary = get_str("vgmstream_binary")
+        .or_default_if_empty(settings.vgmstream_binary.clone());
+    settings.encrypt_cache = get_bool("encrypt_cache", false);
+    settings.audit_logging = get_bool("audit_logging", false);
+    settings.color_blind_mode = get_bool("color_blind_mode", false);
+    settings.check_updates_on_startup = get_bool("check_updates_on_startup", true);
+    settings.last_known_update = get_str("last_known_update");
+    settings.tips_shown = get_string_list("tips_shown");
+    settings.nexusmods_cookies_file = get_str("nexusmods_cookies_file");
+    settings.nexusmods_file_group_id = get_str("nexusmods_file_group_id");
     Ok(settings)
+}
+
+trait OrDefaultIfEmpty {
+    fn or_default_if_empty(self, fallback: String) -> String;
+}
+
+impl OrDefaultIfEmpty for String {
+    fn or_default_if_empty(self, fallback: String) -> String {
+        if self.is_empty() { fallback } else { self }
+    }
 }
 
 impl AppSettings {
@@ -379,7 +592,11 @@ impl AppSettings {
             self.strata_temperature = 0.3;
             self.strata_disable_thinking = true;
             self.strata_timeout_secs = 300;
-            self.config_version = 2;
+        }
+        if self.config_version < 3 {
+            // v3 adds the Python-behaviour settings block. Serde defaults fill
+            // every new field, so only the version marker needs advancing.
+            self.config_version = 3;
         }
         // An empty URL/model can only come from a hand-edited config; refusing to
         // fall back would leave the app unable to translate at all.
@@ -394,6 +611,9 @@ impl AppSettings {
         }
         if self.strata_workers == 0 {
             self.strata_workers = 2;
+        }
+        if self.config_version < CONFIG_VERSION {
+            self.config_version = CONFIG_VERSION;
         }
     }
 
@@ -413,7 +633,16 @@ impl AppSettings {
 // report, and the honest limitation is documented here rather than implied.
 
 const KEY_SALT: &[u8] = b"bethesda-strings-editor-key-salt";
-const SECRET_MAGIC: &[u8; 4] = b"BSE1";
+/// Current on-disk format: AES-256-GCM, `magic ‖ nonce ‖ ciphertext ‖ tag`.
+const SECRET_MAGIC_V2: &[u8; 4] = b"BSE2";
+/// Superseded format (hand-rolled SHA-256 counter mode + HMAC tag). Kept so a
+/// key written by an older build still loads; never written again.
+const SECRET_MAGIC_V1: &[u8; 4] = b"BSE1";
+const GCM_NONCE_LEN: usize = 12;
+/// Additional authenticated data binding the ciphertext to this format and to
+/// this application, so a blob from another format or app cannot be replayed
+/// here even if it shares the key.
+const GCM_AAD: &[u8] = b"bethesda-strings-editor-claude-api-key-v2";
 
 /// A machine-derived 32-byte key (SHA-256 over the stable identifiers we can
 /// read without a keyring). This is at-rest protection for a single file, not
@@ -459,36 +688,99 @@ fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
     oh.finalize().into()
 }
 
-/// Authenticated encryption with a SHA-256 counter-mode keystream and an
-/// HMAC-SHA256 tag. `rand` supplies the nonce, so identical keys produce
-/// different files (the old fixed-XOR scheme did not).
+/// Encrypt with AES-256-GCM. The machine key becomes the AES key directly
+/// (`machine_key` is already a SHA-256 digest, so it is 32 uniform bytes); the
+/// 12-byte nonce is random per call, so the same secret never encrypts to the
+/// same file twice. GCM supplies its own authentication tag, which is what
+/// replaced the separate HMAC in the old construction.
+pub(crate) fn encrypt_at_rest(value: &str) -> String {
+    encrypt_secret(value)
+}
+
+pub(crate) fn decrypt_at_rest(encoded: &str) -> Option<String> {
+    decrypt_secret(encoded)
+}
+
 fn encrypt_secret(value: &str) -> String {
-    use sha2::{Digest, Sha256};
-    let key = machine_key();
-    let nonce: [u8; 16] = rand::random();
-    let plain = value.as_bytes();
-    let mut cipher = Vec::with_capacity(plain.len());
-    for (i, byte) in plain.iter().enumerate() {
-        let mut input = key.clone();
-        input.extend_from_slice(&nonce);
-        input.extend_from_slice(&((i / 32) as u32).to_be_bytes());
-        let block = Sha256::digest(&input);
-        cipher.push(byte ^ block[i % 32]);
-    }
-    let mut body = Vec::new();
-    body.extend_from_slice(SECRET_MAGIC);
-    body.extend_from_slice(&nonce);
-    body.extend_from_slice(&cipher);
-    body.extend_from_slice(&hmac_sha256(&key, &body));
+    use aes_gcm::aead::{Aead, KeyInit, Payload};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    let key_bytes = machine_key();
+    let cipher = match Aes256Gcm::new_from_slice(&key_bytes) {
+        Ok(c) => c,
+        // Unreachable: machine_key() always yields 32 bytes.
+        Err(_) => return String::new(),
+    };
+    let nonce_bytes: [u8; GCM_NONCE_LEN] = rand::random();
+    // `from_slice` is deprecated in favour of `TryFrom`, but the replacement
+    // needs the U12 typenum spelled out, which the `aead` crate stopped
+    // re-exporting. The call is identical in behaviour and the slice length is
+    // fixed by GCM_NONCE_LEN, so the scoped allow is the smaller edit.
+    #[allow(deprecated)]
+    let nonce = Nonce::from_slice(&nonce_bytes);
+    let Ok(ciphertext) = cipher.encrypt(
+        nonce,
+        Payload {
+            msg: value.as_bytes(),
+            aad: GCM_AAD,
+        },
+    ) else {
+        return String::new();
+    };
+    let mut body = Vec::with_capacity(4 + GCM_NONCE_LEN + ciphertext.len());
+    body.extend_from_slice(SECRET_MAGIC_V2);
+    body.extend_from_slice(&nonce_bytes);
+    // aes-gcm appends its 16-byte tag to the ciphertext, so the tail of `body`
+    // is the authenticated tag by construction.
+    body.extend_from_slice(&ciphertext);
     base64_encode(&body)
 }
 
 fn decrypt_secret(encoded: &str) -> Option<String> {
-    use sha2::{Digest, Sha256};
     let bytes = base64_decode(encoded)?;
-    // Legacy XOR-obfuscated files remain readable.
-    if bytes.len() < 4 || &bytes[..4] != SECRET_MAGIC {
+    if bytes.len() < 4 {
         return deobfuscate_legacy(encoded);
+    }
+    match &bytes[..4] {
+        m if m == SECRET_MAGIC_V2 => decrypt_secret_v2(&bytes),
+        m if m == SECRET_MAGIC_V1 => decrypt_secret_v1(&bytes),
+        // Pre-magic fixed-XOR files (and the `enc:` config fields) remain readable.
+        _ => deobfuscate_legacy(encoded),
+    }
+}
+
+fn decrypt_secret_v2(bytes: &[u8]) -> Option<String> {
+    use aes_gcm::aead::{Aead, KeyInit, Payload};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    const TAG_LEN: usize = 16;
+    let header = 4 + GCM_NONCE_LEN;
+    // header + tag is the shortest possible body: an empty plaintext still
+    // carries a tag, so anything shorter is corrupt rather than empty.
+    if bytes.len() < header + TAG_LEN {
+        return None;
+    }
+    let cipher = Aes256Gcm::new_from_slice(&machine_key()).ok()?;
+    // Length is proven by the `bytes.len() < header + TAG_LEN` check above.
+    #[allow(deprecated)]
+    let nonce = Nonce::from_slice(&bytes[4..header]);
+    let plain = cipher
+        .decrypt(
+            nonce,
+            Payload {
+                msg: &bytes[header..],
+                aad: GCM_AAD,
+            },
+        )
+        .ok()?;
+    String::from_utf8(plain).ok()
+}
+
+/// Read a key written by the superseded hand-rolled format. This exists only so
+/// an upgrade does not silently log the user out of Claude; the next save
+/// rewrites the file in the AES-GCM format.
+fn decrypt_secret_v1(bytes: &[u8]) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    if bytes.len() < 4 + 16 + 32 {
+        return None;
     }
     let key = machine_key();
     let body_len = bytes.len() - 32;
@@ -541,8 +833,115 @@ fn key_path() -> PathBuf {
     config_dir().join("claude-api-key")
 }
 
+const KEYRING_SERVICE: &str = "bethesda-strings-editor";
+const KEYRING_USER: &str = "anthropic-api-key";
+const PY_SECRET_MAGIC: &[u8; 4] = b"BSS\x01";
+const PY_PBKDF2_SALT: &[u8] = b"bse-secret-store-v1-machine-salt";
+const PY_PBKDF2_ROUNDS: u32 = 480_000;
+
+fn keyring_entry() -> Result<keyring::Entry, keyring::Error> {
+    keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER)
+}
+
+/// Machine identifier compatible with the Python `secret_store.py` fallback.
+fn python_machine_id() -> String {
+    for path in ["/etc/machine-id", "/var/lib/dbus/machine-id"] {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            if !text.trim().is_empty() {
+                return text.trim().to_string();
+            }
+        }
+    }
+    #[cfg(target_os = "windows")]
+    if let Ok(out) = std::process::Command::new("reg")
+        .args(["query", r"HKLM\SOFTWARE\Microsoft\Cryptography", "/v", "MachineGuid"])
+        .output()
+    {
+        let text = String::from_utf8_lossy(&out.stdout);
+        if let Some(line) = text.lines().find(|l| l.contains("MachineGuid")) {
+            if let Some(guid) = line.split_whitespace().last() {
+                return guid.to_string();
+            }
+        }
+    }
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_default()
+}
+
+fn pbkdf2_sha256(password: &[u8], salt: &[u8], rounds: u32) -> [u8; 32] {
+    use hmac::{Hmac, Mac};
+    type HmacSha256 = Hmac<sha2::Sha256>;
+    // U1 = HMAC(password, salt || INT(1)); only U1 includes the salt.
+    let mut first = HmacSha256::new_from_slice(password).expect("HMAC accepts any key length");
+    first.update(salt);
+    first.update(&[0, 0, 0, 1]);
+    let mut u: [u8; 32] = first.finalize().into_bytes().into();
+    let mut out = u;
+    for _ in 1..rounds {
+        let mut m = HmacSha256::new_from_slice(password).expect("HMAC accepts any key length");
+        m.update(&u);
+        u = m.finalize().into_bytes().into();
+        for (dst, src) in out.iter_mut().zip(u.iter()) {
+            *dst ^= *src;
+        }
+    }
+    out
+}
+
+fn python_secret_store_key() -> [u8; 32] {
+    pbkdf2_sha256(
+        python_machine_id().as_bytes(),
+        PY_PBKDF2_SALT,
+        PY_PBKDF2_ROUNDS,
+    )
+}
+
+/// Read a value from the Python app's `secrets.bss` fallback store, if present.
+fn python_secret(name: &str) -> Option<String> {
+    use aes_gcm::aead::{Aead, KeyInit, Payload};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    let home = std::env::var("HOME").ok()?;
+    let path = std::path::Path::new(&home)
+        .join(".config")
+        .join("BethesdaModTools")
+        .join("secrets.bss");
+    let raw = std::fs::read(path).ok()?;
+    if !raw.starts_with(PY_SECRET_MAGIC) || raw.len() < 16 {
+        return None;
+    }
+    let cipher = Aes256Gcm::new_from_slice(&python_secret_store_key()).ok()?;
+    #[allow(deprecated)]
+    let nonce = Nonce::from_slice(&raw[4..16]);
+    let plain = cipher
+        .decrypt(
+            nonce,
+            Payload {
+                msg: &raw[16..],
+                aad: PY_SECRET_MAGIC,
+            },
+        )
+        .ok()?;
+    let map: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(&plain).ok()?;
+    map.get(name)?.as_str().map(str::to_string)
+}
+
 /// Read the stored Claude API key, or `None` when unset/unreadable.
+///
+/// Lookup order matches the Python app: OS keyring, its encrypted file store,
+/// then the older Rust-specific file. This lets an existing Python key carry
+/// over without asking the user to paste it again.
 pub fn load_claude_api_key() -> Option<String> {
+    if let Ok(entry) = keyring_entry() {
+        if let Ok(key) = entry.get_password() {
+            if !key.is_empty() {
+                return Some(key);
+            }
+        }
+    }
+    if let Some(key) = python_secret(KEYRING_USER) {
+        return Some(key);
+    }
     let text = std::fs::read_to_string(key_path()).ok()?;
     decrypt_secret(text.trim())
 }
@@ -550,6 +949,20 @@ pub fn load_claude_api_key() -> Option<String> {
 /// Persist (or clear, when `key` is empty) the Claude API key.
 pub fn save_claude_api_key(key: &str) -> std::io::Result<()> {
     let path = key_path();
+    if let Ok(entry) = keyring_entry() {
+        let outcome = if key.is_empty() {
+            entry.delete_credential()
+        } else {
+            entry.set_password(key)
+        };
+        if outcome.is_ok() {
+            if key.is_empty() {
+                let _ = std::fs::remove_file(&path);
+            }
+            return Ok(());
+        }
+        // No usable keyring on this machine: fall through to the encrypted file.
+    }
     if key.is_empty() {
         let _ = std::fs::remove_file(&path);
         return Ok(());
@@ -557,7 +970,17 @@ pub fn save_claude_api_key(key: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, encrypt_secret(key))
+    let body = encrypt_secret(key);
+    // An empty body means encryption failed. Writing it would leave a file that
+    // decrypts to `None` — the key would appear to have silently vanished on the
+    // next start, which is far harder to diagnose than an error here. Callers
+    // are expected to surface this rather than swallow it.
+    if body.is_empty() {
+        return Err(std::io::Error::other(
+            "could not encrypt the Claude API key; it was not saved",
+        ));
+    }
+    std::fs::write(path, body)
 }
 
 fn base64_encode(bytes: &[u8]) -> String {
@@ -642,6 +1065,28 @@ mod tests {
         dir
     }
 
+    /// Build a key file in the superseded `BSE1` format, exactly as a build
+    /// before the AES-GCM migration wrote it.
+    fn encrypt_secret_v1_for_test(value: &str) -> String {
+        use sha2::{Digest, Sha256};
+        let key = machine_key();
+        let nonce: [u8; 16] = rand::random();
+        let mut cipher = Vec::with_capacity(value.len());
+        for (i, byte) in value.as_bytes().iter().enumerate() {
+            let mut input = key.clone();
+            input.extend_from_slice(&nonce);
+            input.extend_from_slice(&((i / 32) as u32).to_be_bytes());
+            let block = Sha256::digest(&input);
+            cipher.push(byte ^ block[i % 32]);
+        }
+        let mut body = Vec::new();
+        body.extend_from_slice(SECRET_MAGIC_V1);
+        body.extend_from_slice(&nonce);
+        body.extend_from_slice(&cipher);
+        body.extend_from_slice(&hmac_sha256(&key, &body));
+        base64_encode(&body)
+    }
+
     #[test]
     fn secret_storage_round_trip_and_detects_tampering() {
         let encoded = encrypt_secret("sk-ant-12345");
@@ -657,6 +1102,49 @@ mod tests {
             decrypt_secret(&obfuscate("legacy")).as_deref(),
             Some("legacy")
         );
+    }
+
+    #[test]
+    fn new_key_files_use_aes_gcm_and_never_the_old_format() {
+        let bytes = base64_decode(&encrypt_secret("sk-ant-new")).unwrap();
+        assert_eq!(
+            &bytes[..4],
+            SECRET_MAGIC_V2,
+            "new writes must carry the BSE2 magic"
+        );
+        // magic + 12-byte nonce + 16-byte tag + at least some plaintext
+        assert_eq!(bytes.len(), 4 + GCM_NONCE_LEN + 16 + "sk-ant-new".len());
+    }
+
+    #[test]
+    fn a_key_written_in_the_old_format_still_loads() {
+        // The upgrade path: a user who stored a key under the hand-rolled
+        // scheme must not be logged out by the switch to AES-GCM.
+        let old = encrypt_secret_v1_for_test("sk-ant-old");
+        assert_eq!(decrypt_secret(&old).as_deref(), Some("sk-ant-old"));
+        // And a corrupted old-format file is still rejected rather than guessed.
+        let mut bytes = base64_decode(&old).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0x01;
+        assert!(decrypt_secret(&base64_encode(&bytes)).is_none());
+    }
+
+    #[test]
+    fn aes_gcm_rejects_a_truncated_or_foreign_blob() {
+        // Shorter than header + tag: must be refused, not treated as empty.
+        let mut short = Vec::from(*SECRET_MAGIC_V2);
+        short.extend_from_slice(&[0u8; 8]);
+        assert!(decrypt_secret_v2(&short).is_none());
+        // A valid body whose associated data was not ours fails authentication:
+        // flipping a ciphertext byte must be detected.
+        let mut bytes = base64_decode(&encrypt_secret("sk-ant-x")).unwrap();
+        let body_start = 4 + GCM_NONCE_LEN;
+        bytes[body_start] ^= 0x01;
+        assert!(decrypt_secret_v2(&bytes).is_none());
+        // A nonce change must also fail rather than decrypt to garbage.
+        let mut bytes = base64_decode(&encrypt_secret("sk-ant-x")).unwrap();
+        bytes[4] ^= 0x01;
+        assert!(decrypt_secret_v2(&bytes).is_none());
     }
 
     #[test]
@@ -689,6 +1177,51 @@ mod tests {
         assert_eq!(s.recent_files.len(), 1);
         // Ollama does not exist on this side; only Claude models carry over.
         assert_eq!(s.strata_model, crate::strata::DEFAULT_MODEL);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pbkdf2_matches_sha256_known_vector() {
+        // PBKDF2-HMAC-SHA256("password", "salt", 1, 32)
+        let key = pbkdf2_sha256(b"password", b"salt", 1);
+        assert_eq!(
+            key,
+            [
+                0x12, 0x0f, 0xb6, 0xcf, 0xfc, 0xf8, 0xb3, 0x2c, 0x43, 0xe7, 0x22, 0x52,
+                0x56, 0xc4, 0xf8, 0x37, 0xa8, 0x65, 0x48, 0xc9, 0x2c, 0xcc, 0x35, 0x48,
+                0x08, 0x05, 0x98, 0x7c, 0xb7, 0x0b, 0xe1, 0x7b,
+            ]
+        );
+    }
+
+    #[test]
+    fn python_behaviour_fields_import() {
+        let dir = std::env::temp_dir().join(format!("bse-py-behaviour-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("settings.json");
+        std::fs::write(
+            &path,
+            serde_json::json!({
+                "config_version": 43,
+                "background_enabled": true,
+                "background_path": "/tmp/wall.png",
+                "background_opacity": 0.5,
+                "tm_fuzzy_max_score": 0.9,
+                "check_updates_on_startup": false,
+                "custom_shortcuts": { "Open": "Ctrl+O" },
+                "skip_string_types": ["Example"],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let s = import_python_config(&path).unwrap();
+        assert!(s.background_enabled);
+        assert_eq!(s.background_path, "/tmp/wall.png");
+        assert!((s.background_opacity - 0.5).abs() < 0.001);
+        assert!((s.tm_fuzzy_max_score - 0.9).abs() < 0.001);
+        assert!(!s.check_updates_on_startup);
+        assert_eq!(s.custom_shortcuts.get("Open").unwrap(), "Ctrl+O");
+        assert_eq!(s.skip_string_types, vec!["Example"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

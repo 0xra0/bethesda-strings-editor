@@ -12,6 +12,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::poison;
+
 struct Logger {
     file: Option<std::fs::File>,
     path: PathBuf,
@@ -23,7 +25,7 @@ static LOGGER: Mutex<Option<Logger>> = Mutex::new(None);
 /// startup; later calls are ignored, and a failure to open the file keeps
 /// stdout-only logging (logging must never take the app down).
 pub fn init(dir: &std::path::Path) {
-    let mut guard = LOGGER.lock().unwrap();
+    let mut guard = poison::lock(&LOGGER);
     if guard.is_some() {
         return; // first init wins; later calls must not open a second file
     }
@@ -39,13 +41,13 @@ pub fn init(dir: &std::path::Path) {
 /// Log one line: `LEVEL 2026-… message`. Never panics.
 pub fn log(level: &str, message: &str) {
     let stamp = timestamp();
-    let line = format!("{level} {stamp} {message}");
+    let line = crate::trf!("{level} {stamp} {message}", level = level, stamp = stamp, message = message);
     {
         let stdout = std::io::stdout();
         let mut lock = stdout.lock();
         let _ = writeln!(lock, "{line}");
     }
-    if let Some(logger) = LOGGER.lock().unwrap().as_mut() {
+    if let Some(logger) = poison::lock(&LOGGER).as_mut() {
         if let Some(file) = logger.file.as_mut() {
             let _ = writeln!(file, "{line}");
         }
@@ -88,7 +90,7 @@ fn timestamp() -> String {
 
 /// Where the log file lives (for the About/help text).
 pub fn log_path() -> Option<PathBuf> {
-    LOGGER.lock().unwrap().as_ref().map(|l| l.path.clone())
+    poison::lock(&LOGGER).as_ref().map(|l| l.path.clone())
 }
 
 #[cfg(test)]
@@ -101,7 +103,7 @@ mod tests {
     /// Test-only reset so each test installs its own logger regardless of the
     /// order cargo runs them in. The caller must already hold [`LOCK`].
     fn reset(dir: &std::path::Path) {
-        *LOGGER.lock().unwrap() = None;
+        *poison::lock(&LOGGER) = None;
         init(dir);
     }
 

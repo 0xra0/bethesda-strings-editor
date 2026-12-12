@@ -473,13 +473,7 @@ impl GenderMismatch {
     }
 
     pub fn message(&self) -> String {
-        format!(
-            "Adjective \"{}\" ({}) disagrees with noun \"{}\" ({})",
-            self.adj_token,
-            gender_label(&self.adj_gender),
-            self.noun_token,
-            gender_label(&self.noun_gender)
-        )
+        crate::trfp!("Adjective \"{}\" ({}) disagrees with noun \"{}\" ({})", self.adj_token, gender_label(&self.adj_gender), self.noun_token, gender_label(&self.noun_gender))
     }
 }
 
@@ -510,7 +504,7 @@ pub fn is_neut_adj(word_lower: &str, word_list: Option<UkWordFn>) -> bool {
     let Some(is_word) = word_list else {
         return false;
     };
-    is_word(&format!("{stem}ий")).unwrap_or(false) || is_word(&format!("{stem}ій")).unwrap_or(false)
+    is_word(&crate::trf!("{stem}ий", stem = stem)).unwrap_or(false) || is_word(&crate::trf!("{stem}ій", stem = stem)).unwrap_or(false)
 }
 
 /// The gender an adjective/determiner's nominative ending suggests.

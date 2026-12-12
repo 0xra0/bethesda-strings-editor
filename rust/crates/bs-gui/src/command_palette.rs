@@ -137,6 +137,13 @@ pub fn all_actions() -> Vec<ActionEntry> {
             keywords: &["terms", "terminology"],
         },
         ActionEntry {
+            id: "quick_add_term",
+            name: "Quick Add Glossary Term…",
+            category: "Tools",
+            shortcut: "",
+            keywords: &["glossary", "term", "add"],
+        },
+        ActionEntry {
             id: "lore",
             name: "Lore Library…",
             category: "Tools",

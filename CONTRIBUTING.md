@@ -19,7 +19,7 @@ Rust stable (1.82+) is required. On Debian/Ubuntu install
 
 ```bash
 cd rust
-cargo test --workspace          # 625 passed, 2 ignored
+cargo test --workspace          # 647 passed, 2 ignored
 cargo clippy --workspace --all-targets
 cargo doc --workspace --no-deps
 cargo fmt --all                 # optional local formatting
@@ -34,7 +34,8 @@ font faces tracked under `data/`; no game install is needed.
 `claude-*` model names use the Claude API or the local Claude Code CLI.
 Everything else is sent to a local OpenAI-compatible Strata server at
 `http://127.0.0.1:8087/v1` by default. Do not reintroduce an Ollama code path —
-Strata replaced it deliberately.
+Strata replaced it deliberately. Claude keys prefer the OS keyring; the
+encrypted-file fallback and the Python `secrets.bss` format are import paths.
 
 ## UI translations
 

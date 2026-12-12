@@ -35,11 +35,11 @@ fn try_dbus_send(title: &str, body: &str, timeout_ms: u32) -> bool {
             "string:bethesda-strings-editor",
             "uint32:0",
             "string:",
-            &format!("string:{title}"),
+            &crate::trf!("string:{title}", title = title),
             "string:",
-            &format!("string:{body}"),
+            &crate::trf!("string:{body}", body = body),
             "array:string:",
-            &format!("int32:{timeout_ms}"),
+            &crate::trf!("int32:{timeout_ms}", timeout_ms = timeout_ms),
         ],
     )
 }

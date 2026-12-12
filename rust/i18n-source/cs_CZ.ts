@@ -10219,4 +10219,567 @@ Zaškrtněte ty, které chcete přidat do seznamu ochrany. Podle potřeby upravt
         <translation>Novinky</translation>
     </message>
 </context>
+<context>
+    <name>RustUi</name>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>A theme named &apos;{name}&apos; already exists</source>
+        <translation>Téma s názvem &apos;{name}&apos; již existuje.</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check finished — {flagged} row(s) flagged</source>
+        <translation>Kontrola kvality AI dokončena — označeno řádků: {flagged}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check running on {total} row(s)…</source>
+        <translation>Probíhá kontrola kvality AI u řádků: {total}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Added {added} official glossary term(s)</source>
+        <translation>Přidáno oficiálních termínů glosáře: {added}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Applied to {applied} identical source(s)</source>
+        <translation>Použito na shodných zdrojů: {applied}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned profile &apos;{pid}&apos; to {row_id_hex}</source>
+        <translation>Profil &apos;{pid}&apos; přiřazen k {row_id_hex}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned {profile_id} to the selected row</source>
+        <translation>Profil {profile_id} přiřazen vybranému řádku</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Auto-fix: {fixed} row(s) repaired</source>
+        <translation>Automatická oprava: opraveno řádků: {fixed}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Built-in: {default_rule}</source>
+        <translation>Vestavěné: {default_rule}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV export failed: {e}</source>
+        <translation>Export CSV se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV import failed: {e}</source>
+        <translation>Import CSV se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read new file: {e}</source>
+        <translation>Nelze přečíst nový soubor: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read old file: {e}</source>
+        <translation>Nelze přečíst starý soubor: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cleared profile for {row_id_hex}</source>
+        <translation>Profil pro {row_id_hex} vymazán</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not open {name}: {e}</source>
+        <translation>Nelze otevřít {name}: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not save protected term: {e}</source>
+        <translation>Nelze uložit chráněný termín: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Crowd ({})</source>
+        <translation>Dav ({})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decode failed: {e}</source>
+        <translation>Dekódování se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decoded: {}</source>
+        <translation>Dekódováno: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Download failed: {e}</source>
+        <translation>Stahování se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Downloading {}…</source>
+        <translation>Stahování {}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Elderly {gender}</source>
+        <translation>Starší osoba ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Export failed: {e}</source>
+        <translation>Export se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Exported to {}</source>
+        <translation>Exportováno do {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Extra game tag in translation not present in original ({extra}× extra)</source>
+        <translation>Přebytečný herní tag v překladu, který v originále není (navíc: {extra}×)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Failed: {e}</source>
+        <translation>Selhalo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Files: {e}</source>
+        <translation>Soubory: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Flag set. Original saved to {}</source>
+        <translation>Příznak nastaven. Originál uložen do {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Game tag missing from translation ({short}× short)</source>
+        <translation>V překladu chybí herní tag (chybí: {short}×)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Global: {global_len} terms</source>
+        <translation>Globální termíny: {global_len}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Glossary save failed: {e}</source>
+        <translation>Uložení glosáře se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>ID {}</source>
+        <translation>ID {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported theme &apos;{name}&apos;</source>
+        <translation>Motiv &apos;{name}&apos; importován</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {added} lore file(s)</source>
+        <translation>Importováno souborů lore: {added}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {applied} SST translation(s) (pending rows only)</source>
+        <translation>Importováno překladů SST: {applied} (pouze čekající řádky)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {n} glossary term(s)</source>
+        <translation>Importováno termínů glosáře: {n}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Jumped to {text}</source>
+        <translation>Přeskočeno na {text}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Log file: {log_path}</source>
+        <translation>Soubor protokolu: {log_path}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long multi-sentence string ({n} sentences)</source>
+        <translation>Dlouhý vícevětý řetězec (vět: {n})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long source text ({n} chars) — AI may drift near the end</source>
+        <translation>Dlouhý zdrojový text ({n} znaků) — AI se ke konci může odchýlit</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro load failed: {e}</source>
+        <translation>Načtení makra se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro modified {modified} row(s)</source>
+        <translation>Makro upravilo řádků: {modified}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro save failed: {e}</source>
+        <translation>Uložení makra se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro saved to {}</source>
+        <translation>Makro uloženo do {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro would modify {count} row(s)</source>
+        <translation>Makro by upravilo řádků: {count}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Migrated {filled} translation(s) from the prior plugin</source>
+        <translation>Přeneseno překladů z předchozího pluginu: {filled}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No row matches: {text}</source>
+        <translation>Žádný řádek neodpovídá: {text}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No spell-check dictionary for {lang} — install hunspell or aspell</source>
+        <translation>Žádný slovník pro kontrolu pravopisu pro {lang} — nainstalujte hunspell nebo aspell</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open failed: {e}</source>
+        <translation>Otevření se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open this URL to approve: {url}</source>
+        <translation>Pro schválení otevřete tuto adresu: {url}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Previewing &apos;{name}&apos; — Save to keep it</source>
+        <translation>Náhled &apos;{name}&apos; — pro zachování uložte</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Processing… (state: {state})</source>
+        <translation>Zpracování… (stav: {state})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Project ({label}) loaded</source>
+        <translation>Projekt ({label}) načten</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected terms save failed: {e}</source>
+        <translation>Uložení chráněných termínů se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report export failed: {e}</source>
+        <translation>Export zprávy o kvalitě se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report exported to {}</source>
+        <translation>Zpráva o kvalitě exportována do {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report import failed: {e}</source>
+        <translation>Import zprávy o kvalitě se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Queued {count} row(s) for AI retranslation</source>
+        <translation>Do fronty na nový překlad AI zařazeno řádků: {count}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Recovered {restored} translation(s)</source>
+        <translation>Obnoveno překladů: {restored}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Replaced in {changed} row(s)</source>
+        <translation>Nahrazeno v řádcích: {changed}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Request failed: {e}</source>
+        <translation>Požadavek se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Robot ({name})</source>
+        <translation>Robot ({name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST export failed: {e}</source>
+        <translation>Export SST se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST import failed: {e}</source>
+        <translation>Import SST se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Save failed: {e}</source>
+        <translation>Uložení se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {}</source>
+        <translation>Uloženo {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {} protected term(s)</source>
+        <translation>Uloženo chráněných termínů: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Scanning {} …</source>
+        <translation>Skenování {} …</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search decode failed: {e}</source>
+        <translation>Dekódování výsledků hledání se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search failed: {e}</source>
+        <translation>Hledání se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search request failed: {e}</source>
+        <translation>Požadavek na hledání se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session file not found: {}</source>
+        <translation>Soubor relace nenalezen: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session open failed: {e}</source>
+        <translation>Otevření relace se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session save failed: {e}</source>
+        <translation>Uložení relace se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings export failed: {e}</source>
+        <translation>Export nastavení se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings exported to {}</source>
+        <translation>Nastavení exportováno do {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings import failed: {e}</source>
+        <translation>Import nastavení se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings imported from {}</source>
+        <translation>Nastavení importováno z {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings save failed: {e}</source>
+        <translation>Uložení nastavení se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Source has {orig_nl} line break(s), translation has {trans_nl}</source>
+        <translation>Originál má zlomů řádku: {orig_nl}, překlad má {trans_nl}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Speaker: {}</source>
+        <translation>Mluvčí: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Spell check found {found} word(s)</source>
+        <translation>Kontrola pravopisu našla slov: {found}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>String {} — {}</source>
+        <translation>Řetězec {} — {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX export failed: {e}</source>
+        <translation>Export TBX se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX import failed: {e}</source>
+        <translation>Import TBX se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TMX export failed: {e}</source>
+        <translation>Export TMX se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT export failed: {e}</source>
+        <translation>Export TXT se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT import failed: {e}</source>
+        <translation>Import TXT se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{editing_name}&apos; deleted</source>
+        <translation>Motiv &apos;{editing_name}&apos; smazán</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{name}&apos; saved</source>
+        <translation>Motiv &apos;{name}&apos; uložen</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme delete failed: {e}</source>
+        <translation>Smazání motivu se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme import failed: {e}</source>
+        <translation>Import motivu se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme save failed: {e}</source>
+        <translation>Uložení motivu se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Training-data export failed: {e}</source>
+        <translation>Export trénovacích dat se nezdařil: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translate All Pending ({target_name})</source>
+        <translation>Přeložit vše čekající ({target_name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translating {} strings…</source>
+        <translation>Překlad řetězců: {}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation complete — {msg}</source>
+        <translation>Překlad dokončen — {msg}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation error: {err}</source>
+        <translation>Chyba překladu: {err}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory loaded: {} entries</source>
+        <translation>Paměť překladů načtena: záznamů — {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory resolved {tm_hits} string(s)</source>
+        <translation>Paměť překladů vyřešila řetězců: {tm_hits}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Unknown command: {other}</source>
+        <translation>Neznámý příkaz: {other}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Update available: v{tag}</source>
+        <translation>Dostupná aktualizace: v{tag}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD apply failed: {e}</source>
+        <translation>Použití VMAD se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD scan failed: {e}</source>
+        <translation>Skenování VMAD se nezdařilo: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Version {}</source>
+        <translation>Verze {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Young adult {gender}</source>
+        <translation>Mladá osoba ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No voice clip found for {form_id}</source>
+        <translation>Pro {form_id} nebyl nalezen žádný hlasový klip</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Contains 5+ identical consecutive characters: &quot;{snippet}&quot;</source>
+        <translation>Obsahuje 5+ stejných znaků za sebou: &quot;{snippet}&quot;</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Deleted session &quot;{name}&quot;</source>
+        <translation>Relace &quot;{name}&quot; smazána</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Loaded session &quot;{name}&quot; ({restored} translation(s))</source>
+        <translation>Relace &quot;{name}&quot; načtena (překladů: {restored})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected &quot;{term}&quot;</source>
+        <translation>Chráněno &quot;{term}&quot;</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved session &quot;{name}&quot;</source>
+        <translation>Relace &quot;{name}&quot; uložena</translation>
+    </message>
+</context>
 </TS>

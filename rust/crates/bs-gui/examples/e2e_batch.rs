@@ -132,6 +132,7 @@ fn main() {
         target_language: target_lang.clone(),
         source_language: source_lang.clone(),
         glossary: None,
+        ui_strings: false,
     };
     let mut errors = 0usize;
     let mut warnings = 0usize;

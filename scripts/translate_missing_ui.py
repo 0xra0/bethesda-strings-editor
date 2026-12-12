@@ -42,7 +42,7 @@ Rules:
 
 def tr_literals() -> set[str]:
     rx = re.compile(r'tr\("((?:[^"\\]|\\.)*)"\)')
-    rx_fmt = re.compile(r'trf!\(\s*"((?:[^"\\]|\\.)*)"')
+    rx_fmt = re.compile(r'trf[p]?!\(\s*"((?:[^"\\]|\\.)*)"')
     out: set[str] = set()
     for path in SRC.glob("*.rs"):
         text = path.read_text(encoding="utf-8")
@@ -64,6 +64,13 @@ def ui_like(text: str) -> bool:
     if "_" in s and " " not in s and s == s.lower():
         return False
     if s.startswith(("<", "# Format", "http")) or "</" in s:
+        return False
+    # Filenames, paths, URLs-with-templates and regex fragments are code, not UI.
+    if " " not in s and any(x in s for x in (".wav", ".png", ".json", ".txt", "~/.claude", "SSO_", "WORD_")):
+        return False
+    if " " not in s and ("/" in s or s.startswith(("enc:", "bse-", "user-"))):
+        return False
+    if "{: " in s or "{:" in s:
         return False
     if s == "string with no translation" or len(s) > 200:
         return False

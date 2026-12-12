@@ -225,6 +225,7 @@ fn glossary_mismatch_flags_prescribed_term() {
         target_language: "uk".into(),
         source_language: "en".into(),
         glossary: Some(std::sync::Arc::new(std::sync::Mutex::new(mgr))),
+        ui_strings: false,
     };
 
     let report = checker.check(0, "00000001", "The Starborn arrive.", "Зоряні прибувають.");
@@ -342,6 +343,7 @@ fn leaked_placeholder_token_is_a_retranslate_error() {
         target_language: "uk".into(),
         source_language: "ru".into(),
         glossary: None,
+        ui_strings: false,
     };
     let source = "Назначить <Alias.CurrentName=Crew08>";
     let translated = "Призначити [[TK_513192_0]] <Alias.CurrentName=Crew08>";
@@ -363,6 +365,7 @@ fn truncated_placeholder_fragment_is_also_a_leak() {
         target_language: "uk".into(),
         source_language: "ru".into(),
         glossary: None,
+        ui_strings: false,
     };
     let report = checker.check(0, "1", "Назначить зброю", "Призначити [[TK_51319");
     assert!(report.issues.iter().any(|i| i.code == "PLACEHOLDER_LEAK"));
@@ -374,6 +377,7 @@ fn bracket_codes_are_not_placeholder_leaks() {
         target_language: "uk".into(),
         source_language: "ru".into(),
         glossary: None,
+        ui_strings: false,
     };
     for text in [
         "Натисніть [Attack] для бою",
@@ -395,6 +399,7 @@ fn coverage_check_ignores_markup_letters() {
         target_language: "uk".into(),
         source_language: "ru".into(),
         glossary: None,
+        ui_strings: false,
     };
     // Fully translated label + a 28-letter Latin tag: previously reported as
     // "less than half the letters are Cyrillic".
@@ -435,4 +440,63 @@ fn strip_markup_removes_tags_braces_and_verbs() {
         vec!["готово"]
     );
     assert_eq!(bs_gui::quality::strip_markup("Готово"), "Готово");
+}
+
+// ── LENGTH_INCREASE ──────────────────────────────────────────────────────────
+// Parity with Python's `LENGTH_INCREASE` info code. The tiers are an `elif`
+// chain, which pins where this code can fire at all: a source of >= 20 chars
+// past 1.40× is UI_OVERFLOW, so LENGTH_INCREASE is only reachable for sources
+// *shorter* than UI_OVERFLOW_MIN_ORIG (and not for interface TXT). These tests
+// therefore use a short source — an earlier version used a 58-char sentence and
+// was unreachable by construction, proving nothing.
+
+#[test]
+fn length_increase_flags_long_translation() {
+    // 10 chars -> 31 chars = 3.1x: past 2.5x, below the overflow band.
+    let report = check("Ship ready", "Корабель вже готовий до польоту");
+    let codes: Vec<&str> = report.issues.iter().map(|i| i.code.as_str()).collect();
+    assert!(codes.contains(&"LENGTH_INCREASE"), "expected LENGTH_INCREASE: {codes:?}");
+    let issue = report
+        .issues
+        .iter()
+        .find(|i| i.code == "LENGTH_INCREASE")
+        .unwrap();
+    assert_eq!(issue.severity, "info", "a mere length increase is advice, not an error");
+}
+
+#[test]
+fn length_increase_not_raised_for_normal_expansion() {
+    // Ukrainian runs ~20-30% longer than English; that is correct, not a finding.
+    let report = check("The ship is ready.", "Корабель готовий.");
+    assert!(!report.issues.iter().any(|i| i.code == "LENGTH_INCREASE"));
+}
+
+#[test]
+fn length_increase_is_suppressed_for_ui_strings() {
+    let checker = QualityChecker {
+        ui_strings: true,
+        ..Default::default()
+    };
+    let report = checker.check(0, "1", "Ship ready", "Корабель вже готовий до польоту");
+    assert!(
+        !report.issues.iter().any(|i| i.code == "LENGTH_INCREASE"),
+        "interface TXT must not raise LENGTH_INCREASE"
+    );
+}
+
+#[test]
+fn ui_overflow_and_length_increase_do_not_both_fire() {
+    // Far past the overflow band: the user gets one finding, not two stacked
+    // reports of the same underlying fact.
+    let source = "Open the cargo hold and secure the manifest before departure.";
+    let translated = "Відкрийте вантажний трюм і переконайтеся, що маніфест у \
+безпеці перед відправленням, а також перевірте кріплення кожного контейнера, \
+зафіксуйте номери пломб і передайте копію старшому офіцеру зміни негайно.";
+    let report = check(source, translated);
+    let codes: Vec<&str> = report.issues.iter().map(|i| i.code.as_str()).collect();
+    assert!(codes.contains(&"UI_OVERFLOW"), "expected UI_OVERFLOW: {codes:?}");
+    assert!(
+        !codes.contains(&"LENGTH_INCREASE"),
+        "UI_OVERFLOW already covers this row: {codes:?}"
+    );
 }

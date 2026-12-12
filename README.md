@@ -132,7 +132,7 @@ rewrite.
 
 ```bash
 cd rust
-cargo test --workspace          # 627 tests, 2 ignored
+cargo test --workspace          # 647 passed, 2 ignored
 cargo clippy --workspace --all-targets
 cargo fmt --all
 cargo doc --workspace --no-deps
@@ -153,9 +153,10 @@ by `.github/workflows/release.yml` on `v*` tags.
 ## Migrating from the Python edition
 
 The Python source is no longer tracked. Its configuration format is still
-read: point the Rust app at the old config file to import shared settings such
-as backend URL, model names, source/target languages, glossary and protected
-terms. The Rust app writes its own config version after import.
+read: point the Rust app at the old config file to import shared settings,
+workflow toggles, shortcuts and thresholds. The Rust app writes its own
+config version (3) after import. A Claude API key stored by the Python app is
+picked up from the OS keyring or its PBKDF2-protected `secrets.bss` file.
 
 UI translations were carried forward: the old `gui/translations/*.ts` files now
 live at `rust/i18n-source/*.ts`.

@@ -270,8 +270,21 @@ pub struct EditorApp {
     // Help windows.
     pub show_about: bool,
     pub show_shortcuts: bool,
+    /// First-run welcome card (Python `tips_shown` parity).
+    pub show_welcome: bool,
     /// Transient bottom-right notifications: (message, expiry).
     pub toasts: Vec<(String, std::time::Instant)>,
+    /// Cached background texture: (source path, decoded texture).
+    pub background_texture: Option<(String, egui::TextureHandle)>,
+    /// Pending first `g` of a Vim `gg` navigation.
+    pub vim_g_at: Option<std::time::Instant>,
+    /// Speaker panel's own copy of the voice list (independent of Audio panel).
+    pub speaker_voices: Vec<String>,
+    /// Quick-Add Glossary Term dialog state.
+    pub show_quick_add_term: bool,
+    pub quick_add_source: String,
+    pub quick_add_target: String,
+    pub quick_add_category: String,
 
     // Custom themes (egui flavor of gui/theme_dialog.py).
     pub custom_themes: Vec<crate::theme::CustomTheme>,
@@ -360,6 +373,10 @@ impl EditorApp {
             .iter()
             .position(|t| **t == settings.theme)
             .unwrap_or(2);
+        let check_updates_on_startup = settings.check_updates_on_startup;
+        let audit_logging = settings.audit_logging;
+        let encrypt_cache = settings.encrypt_cache;
+        let show_welcome = !settings.tips_shown.iter().any(|t| t == "welcome-v1");
         let _ = &mut settings;
         let config_dir = crate::settings::config_dir();
         let custom_themes = crate::theme::load_custom_themes(&config_dir);
@@ -400,6 +417,7 @@ impl EditorApp {
             profiles: crate::profiles::ProfileManager::new(&config_dir),
             assignments: crate::profiles::ProfileAssignments::new(&config_dir),
             profile_formality: "neutral".into(),
+            show_welcome,
             custom_themes,
             settings,
             theme_index,
@@ -412,10 +430,17 @@ impl EditorApp {
         }
         app.tm.load_snapshot(None);
         if !app.tm.is_empty() {
-            app.status_message = format!("Translation memory loaded: {} entries", app.tm.len());
+            app.status_message = crate::trfp!("Translation memory loaded: {} entries", app.tm.len());
         }
         app.cache
             .set_path(Some(config_dir.join("translation-cache.json")));
+        app.cache.set_encrypted(encrypt_cache);
+        if let Some(audit) = &app.audit {
+            audit.configure(
+                Some(config_dir.join("audit.jsonl")),
+                audit_logging,
+            );
+        }
         app.nexus_browser = crate::nexusmods_browser::NexusBrowser::new(
             &app.settings.nexusmods_api_key,
             config_dir.clone(),
@@ -436,6 +461,9 @@ impl EditorApp {
             app.gpu_slot = Some(slot);
         }
         app.cache.load();
+        if check_updates_on_startup {
+            app.run_update_check();
+        }
         // Offer back whatever the last run left behind if it did not exit cleanly.
         if let Some(store) = &app.autosave {
             if store.previous_run_crashed() {
@@ -562,9 +590,7 @@ impl EditorApp {
             } else {
                 let total = reference.len();
                 self.companion = Some(reference);
-                self.status_message = format!(
-                    "Loaded {total} companion string(s) from the sibling files (read-only)"
-                );
+                self.status_message = crate::trf!("Loaded {total} companion string(s) from the sibling files (read-only)", total = total);
             }
             self.assignments.load(path);
         }
@@ -582,14 +608,10 @@ impl EditorApp {
                 && code != self.settings.default_target_lang
             {
                 self.settings.default_source_lang = code.to_string();
-                adopted = format!(" · source: {code}");
+                adopted = crate::trf!(" · source: {code}", code = code);
             }
         }
-        crate::log_setup::info(&format!(
-            "loaded {} strings from {}",
-            self.rows.len(),
-            path.display()
-        ));
+        crate::log_setup::info(&crate::trfp!("loaded {} strings from {}", self.rows.len(), path.display()));
         self.status_message = crate::trf!(
             "Loaded {count} strings from {file}{adopted}",
             count = self.rows.len(),
@@ -648,7 +670,7 @@ impl EditorApp {
             archive
                 .save_with_replacement(&out, &replacements)
                 .map_err(|e| e.to_string())?;
-            self.status_message = format!("Saved {}", out.display());
+            self.status_message = crate::trfp!("Saved {}", out.display());
             if let Some(audit) = &self.audit {
                 audit.file_saved(&out, "ba2", self.rows.len());
             }
@@ -697,8 +719,8 @@ impl EditorApp {
             }
             None => return Err("no file loaded".into()),
         }
-        crate::log_setup::info(&format!("saved {}", target.display()));
-        self.status_message = format!("Saved {}", target.display());
+        crate::log_setup::info(&crate::trfp!("saved {}", target.display()));
+        self.status_message = crate::trfp!("Saved {}", target.display());
         if let Some(audit) = &self.audit {
             audit.file_saved(&target, "strings", self.rows.len());
         }
@@ -712,6 +734,7 @@ impl EditorApp {
             target_language: self.settings.default_target_lang.clone(),
             source_language: self.settings.default_source_lang.clone(),
             glossary: self.glossary.clone(),
+            ui_strings: false,
         };
         let rows: Vec<(String, String, String)> = self
             .rows
@@ -719,14 +742,10 @@ impl EditorApp {
             .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
             .collect();
         self.quality_reports = checker.check_all(&rows);
-        self.status_message = format!(
-            "Quality check: {} issue(s) in {} row(s)",
-            self.quality_reports
+        self.status_message = crate::trfp!("Quality check: {} issue(s) in {} row(s)", self.quality_reports
                 .iter()
                 .map(|r| r.issues.len())
-                .sum::<usize>(),
-            self.quality_reports.len()
-        );
+                .sum::<usize>(), self.quality_reports.len());
     }
 
     /// Spell-check every translated row and fold the findings into the report.
@@ -734,7 +753,7 @@ impl EditorApp {
         let lang = self.settings.default_target_lang.clone();
         if !crate::spell_checker::is_available(&lang) {
             self.status_message =
-                format!("No spell-check dictionary for {lang} — install hunspell or aspell");
+                crate::trf!("No spell-check dictionary for {lang} — install hunspell or aspell", lang = lang);
             return;
         }
         let mut found = 0usize;
@@ -752,14 +771,11 @@ impl EditorApp {
                 .map(|(word, suggestions)| crate::quality::QualityIssue {
                     severity: crate::quality::SEVERITY_WARNING.into(),
                     code: "SPELL_ERROR".into(),
-                    message: format!(
-                        "Misspelled \"{word}\"{}",
-                        if suggestions.is_empty() {
+                    message: crate::trf!("Misspelled \"{word}\"{arg0}", word = word, arg0 = if suggestions.is_empty() {
                             String::new()
                         } else {
-                            format!(" — try {}", suggestions.join(", "))
-                        }
-                    ),
+                            crate::trfp!(" — try {}", suggestions.join(", "))
+                        }),
                     detail: suggestions.join(", "),
                 })
                 .collect();
@@ -778,7 +794,7 @@ impl EditorApp {
                 }),
             }
         }
-        self.status_message = format!("Spell check found {found} word(s)");
+        self.status_message = crate::trf!("Spell check found {found} word(s)", found = found);
         self.show_quality = true;
     }
 
@@ -842,6 +858,7 @@ impl EditorApp {
             target_language: self.settings.default_target_lang.clone(),
             source_language: self.settings.default_source_lang.clone(),
             glossary: self.glossary.clone(),
+            ui_strings: false,
         };
         let reports = std::mem::take(&mut self.quality_reports);
         let mut fixed = 0usize;
@@ -857,7 +874,7 @@ impl EditorApp {
             }
         }
         self.quality_reports = reports;
-        self.status_message = format!("Auto-fix: {fixed} row(s) repaired");
+        self.status_message = crate::trf!("Auto-fix: {fixed} row(s) repaired", fixed = fixed);
     }
 
     /// Queue every issue that needs AI attention for fix-mode retranslation.
@@ -890,7 +907,7 @@ impl EditorApp {
         let count = queue.len();
         self.retranslation_queue = Some(queue);
         self.start_translation(false);
-        self.status_message = format!("Queued {count} row(s) for AI retranslation");
+        self.status_message = crate::trf!("Queued {count} row(s) for AI retranslation", count = count);
     }
 
     // ── Strata batch translation ─────────────────────────────────────────────
@@ -909,7 +926,11 @@ impl EditorApp {
         .to_system_prompt();
         let cfg = crate::strata::StrataConfig {
             url: self.settings.strata_url.clone(),
-            cache: Some(self.cache.clone()),
+            cache: if self.settings.enable_cache {
+                Some(self.cache.clone())
+            } else {
+                None
+            },
             model: self.settings.strata_model.clone(),
             system_prompt,
             workers: self.settings.strata_workers,
@@ -918,8 +939,8 @@ impl EditorApp {
             disable_thinking: self.settings.strata_disable_thinking,
             source_lang: self.settings.default_source_lang.clone(),
             target_lang: self.settings.default_target_lang.clone(),
-            glossary: self.glossary.clone(),
-            lore: self.lore.clone(),
+            glossary: self.settings.enable_glossary.then(|| self.glossary.clone()).flatten(),
+            lore: self.settings.enable_lore_rag.then(|| self.lore.clone()).flatten(),
         };
         // Consulted before any model call so known strings are never
         // retranslated: exact ID, then exact source, then fuzzy.
@@ -964,7 +985,12 @@ impl EditorApp {
                 .and_then(|id| self.tm.get_by_id(id).map(str::to_string));
             let hit = id_lookup
                 .or_else(|| self.tm.get_by_source(source).map(str::to_string))
-                .or_else(|| self.tm.get_fuzzy(source, 1.5));
+                // Python stores a 0..1 similarity ceiling; the Rust matcher
+                // takes a maximum edit distance. 0.85 maps to the old 1.5.
+                .or_else(|| {
+                    let ceiling = self.settings.tm_fuzzy_max_score.clamp(0.5, 1.0);
+                    self.tm.get_fuzzy(source, (1.0 - ceiling) * 10.0)
+                });
             match hit {
                 Some(t) => {
                     tm_hits += 1;
@@ -985,7 +1011,7 @@ impl EditorApp {
         }
         }
         if tm_hits > 0 {
-            self.status_message = format!("Translation memory resolved {tm_hits} string(s)");
+            self.status_message = crate::trf!("Translation memory resolved {tm_hits} string(s)", tm_hits = tm_hits);
         }
         if requests.is_empty() {
             if tm_hits == 0 {
@@ -1006,7 +1032,10 @@ impl EditorApp {
         // Claude API gets a dollar estimate (prompt-caching aware); the local
         // Strata server and the CLI get counts only, because nothing is billed.
         let backend = crate::strata::backend_for_model(&self.settings.strata_model);
-        if self.pending_batch.is_none() && !self.skip_preflight_once {
+        if self.settings.enable_pre_translation_estimate
+            && self.pending_batch.is_none()
+            && !self.skip_preflight_once
+        {
             let (with_cache, without_cache, savings) =
                 if backend != crate::strata::BackendKind::Strata {
                     let estimate = crate::claude::estimate_batch_cost(
@@ -1081,19 +1110,19 @@ impl EditorApp {
                 self.settings.default_source_lang.clone(),
                 self.settings.default_target_lang.clone(),
                 self.settings.strata_workers,
-                Some(protector),
+                self.settings.enable_term_protection.then_some(protector),
             ))
         } else {
             RunningBatch::Strata(crate::strata::start_batch(
                 requests,
                 cfg,
-                Some(protector),
+                self.settings.enable_term_protection.then_some(protector),
                 self.settings.strata_timeout_secs.max(30),
             ))
         });
         self.retranslation_queue = None;
         self.batch_running = true;
-        self.status_message = format!("Translating {} strings…", self.batch_total);
+        self.status_message = crate::trfp!("Translating {} strings…", self.batch_total);
     }
 
     /// Apply a result produced by the tools window.
@@ -1115,10 +1144,7 @@ impl EditorApp {
                         filled += 1;
                     }
                 }
-                self.status_message = format!(
-                    "Merged {} official pair(s); pre-filled {filled} pending row(s)",
-                    pairs.len()
-                );
+                self.status_message = crate::trf!("Merged {arg0} official pair(s); pre-filled {filled} pending row(s)", arg0 = pairs.len(), filled = filled);
             }
             ToolsAction::ImportGlossary(entries) => {
                 if let Some(glossary) = &self.glossary {
@@ -1141,7 +1167,7 @@ impl EditorApp {
                         added += 1;
                     }
                     let _ = g.global_glossary.save_json(None);
-                    self.status_message = format!("Added {added} official glossary term(s)");
+                    self.status_message = crate::trf!("Added {added} official glossary term(s)", added = added);
                 }
             }
             ToolsAction::JumpToSource(text) => {
@@ -1153,9 +1179,9 @@ impl EditorApp {
                     .position(|row| row.source == text || row.translation == text)
                 {
                     self.selected = Some(index);
-                    self.status_message = format!("Jumped to {text}");
+                    self.status_message = crate::trf!("Jumped to {text}", text = text);
                 } else {
-                    self.status_message = format!("No row matches: {text}");
+                    self.status_message = crate::trf!("No row matches: {text}", text = text);
                 }
             }
             ToolsAction::StartBatchFolder => {
@@ -1177,7 +1203,8 @@ impl EditorApp {
                     temperature: self.settings.strata_temperature,
                     timeout_secs: self.settings.strata_timeout_secs.max(60),
                 };
-                let job = crate::batch_folder::start(config, self.cache.clone());
+                let cache = self.settings.enable_cache.then(|| self.cache.clone());
+                let job = crate::batch_folder::start(config, cache);
                 self.batch_folder_job = Some(job);
                 self.tools_state.batch.running = true;
                 self.tools_state.batch.log.clear();
@@ -1214,7 +1241,7 @@ impl EditorApp {
                     }
                 }
                 self.status_message =
-                    format!("Migrated {filled} translation(s) from the prior plugin");
+                    crate::trf!("Migrated {filled} translation(s) from the prior plugin", filled = filled);
             }
         }
     }
@@ -1239,6 +1266,18 @@ impl EditorApp {
         );
         crate::prompts::set_player_gender(&self.settings.player_gender);
         crate::i18n::set_locale(&self.settings.ui_language);
+        let cache_was_encrypted = self.cache.is_encrypted();
+        self.cache.set_encrypted(self.settings.encrypt_cache);
+        if cache_was_encrypted != self.settings.encrypt_cache {
+            self.cache.save(); // rewrite in the newly selected format
+        }
+        if let Some(audit) = &self.audit {
+            audit.configure(
+                Some(crate::settings::config_dir().join("audit.jsonl")),
+                self.settings.audit_logging,
+            );
+            audit.settings_changed(&["security".into()]);
+        }
         self.settings.custom_style_rules = state.style_overrides.clone();
         self.settings.custom_prompt_addendum = state.addendum.clone();
         self.settings.custom_prompt_dials = state.dials.clone();
@@ -1248,7 +1287,7 @@ impl EditorApp {
         }
         match self.settings.save_settings() {
             Ok(()) => self.status_message = "Settings saved".into(),
-            Err(e) => self.status_message = format!("Settings save failed: {e}"),
+            Err(e) => self.status_message = crate::trf!("Settings save failed: {e}", e = e),
         }
     }
 
@@ -1311,8 +1350,8 @@ impl EditorApp {
                             .unwrap()
                             .upsert(session);
                         self.status_message = match result {
-                            Ok(()) => format!("Saved session \"{name}\""),
-                            Err(e) => format!("Session save failed: {e}"),
+                            Ok(()) => crate::trf!("Saved session \"{name}\"", name = name),
+                            Err(e) => crate::trf!("Session save failed: {e}", e = e),
                         };
                     }
                 });
@@ -1365,7 +1404,7 @@ impl EditorApp {
                 .lock()
                 .unwrap()
                 .remove(&name);
-            self.status_message = format!("Deleted session \"{name}\"");
+            self.status_message = crate::trf!("Deleted session \"{name}\"", name = name);
         }
         if let Some(name) = load_name {
             self.load_session(&name);
@@ -1395,11 +1434,11 @@ impl EditorApp {
             let path = std::path::PathBuf::from(&session.file_path);
             if path.exists() {
                 if let Err(e) = self.open_file(&path) {
-                    self.status_message = format!("Session open failed: {e}");
+                    self.status_message = crate::trf!("Session open failed: {e}", e = e);
                     return;
                 }
             } else {
-                self.status_message = format!("Session file not found: {}", session.file_path);
+                self.status_message = crate::trfp!("Session file not found: {}", session.file_path);
             }
         }
         self.filter_text = session.filter_text.clone();
@@ -1413,7 +1452,11 @@ impl EditorApp {
                 restored += 1;
             }
         }
-        self.status_message = format!("Loaded session \"{name}\" ({restored} translation(s))");
+        self.status_message = crate::trf!(
+            "Loaded session \"{name}\" ({restored} translation(s))",
+            name = name,
+            restored = restored,
+        );
     }
 
     /// Offer an autosave back after an unclean exit.
@@ -1427,15 +1470,11 @@ impl EditorApp {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.label(format!(
-                    "The previous session ended unexpectedly. {} unsaved translation(s)                      for {} can be restored.",
-                    snapshot.translations.len(),
-                    if snapshot.file_path.is_empty() {
+                ui.label(crate::trfp!("The previous session ended unexpectedly. {} unsaved translation(s)                      for {} can be restored.", snapshot.translations.len(), if snapshot.file_path.is_empty() {
                         "(no file)"
                     } else {
                         &snapshot.file_path
-                    }
-                ));
+                    }));
                 ui.horizontal(|ui| {
                     if ui.button(tr("Restore")).clicked() {
                         restore = true;
@@ -1458,7 +1497,7 @@ impl EditorApp {
                     restored += 1;
                 }
             }
-            self.status_message = format!("Recovered {restored} translation(s)");
+            self.status_message = crate::trf!("Recovered {restored} translation(s)", restored = restored);
             self.crash_recovery_offer = None;
         } else if dismiss {
             if let Some(a) = &self.autosave {
@@ -1578,7 +1617,7 @@ impl EditorApp {
                             let is_user = message.role == "user";
                             ui.horizontal_wrapped(|ui| {
                                 let label = if is_user { "You" } else { "Claude" };
-                                ui.label(egui::RichText::new(format!("{label}:")).strong());
+                                ui.label(egui::RichText::new(crate::trf!("{label}:", label = label)).strong());
                                 ui.label(&message.content);
                             });
                             ui.add_space(4.0);
@@ -1902,7 +1941,7 @@ impl EditorApp {
             if let Some(mut archive) = self.ba2_archive.take() {
                 self.ba2_pick = None;
                 if let Err(e) = self.open_ba2_entry(&mut archive, &name) {
-                    self.status_message = format!("Open failed: {e}");
+                    self.status_message = crate::trf!("Open failed: {e}", e = e);
                 }
             }
         }
@@ -2016,12 +2055,9 @@ impl EditorApp {
                     crate::strata::BackendKind::ClaudeApi => "Claude API",
                     crate::strata::BackendKind::ClaudeCodeCli => "Claude Code CLI (subscription)",
                 };
-                ui.heading(format!("{count} string(s) via {kind}"));
+                ui.heading(crate::trf!("{count} string(s) via {kind}", count = count, kind = kind));
                 ui.add_space(4.0);
-                ui.label(format!(
-                    "About {} thousand characters of source text.",
-                    total_chars / 1000
-                ));
+                ui.label(crate::trfp!("About {} thousand characters of source text.", total_chars / 1000));
                 match backend {
                     crate::strata::BackendKind::Strata => {
                         ui.label(tr("Runs on your own machine — no cost beyond electricity."));
@@ -2128,7 +2164,11 @@ impl EditorApp {
         self.file_path = None;
         self.file_name = name.to_string();
         self.ba2_entry = Some(name.to_string());
-        self.status_message = format!("Loaded {} strings from BA2 entry {name}", self.rows.len());
+        self.status_message = crate::trf!(
+            "Loaded {count} strings from BA2 entry {name}",
+            count = self.rows.len(),
+            name = &self.file_name,
+        );
         Ok(())
     }
 
@@ -2160,6 +2200,16 @@ impl EditorApp {
             translation,
             target_lang,
             tts_cache_dir: crate::settings::config_dir().join("tts"),
+            piper_binary: self.settings.piper_binary.clone(),
+            piper_model: self.settings.piper_model.clone(),
+            espeak_binary: self.settings.espeak_binary.clone(),
+            espeak_voice: if self.settings.espeak_voice.trim().is_empty() {
+                self.settings.default_target_lang.clone()
+            } else {
+                self.settings.espeak_voice.clone()
+            },
+            espeak_speed: self.settings.espeak_speed,
+            tts_engine: self.settings.tts_engine_type.clone(),
         };
 
         // the engine must be borrowed mutably outside the panel UI borrow
@@ -2299,7 +2349,7 @@ impl EditorApp {
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         ui.label(
-                            egui::RichText::new(format!("Speaker: {}", speaker.display_name))
+                            egui::RichText::new(crate::trfp!("Speaker: {}", speaker.display_name))
                                 .strong(),
                         );
                         if !speaker.gender.is_empty() {
@@ -2507,7 +2557,7 @@ impl EditorApp {
                             if ui
                                 .add(
                                     egui::Button::new(
-                                        egui::RichText::new(format!("{label}{shortcut}"))
+                                        egui::RichText::new(crate::trf!("{label}{shortcut}", label = label, shortcut = shortcut))
                                             .monospace(),
                                     )
                                     .fill(if selected {
@@ -2559,19 +2609,19 @@ impl EditorApp {
                     .pick_file()
                 {
                     if let Err(e) = self.open_file(&path) {
-                        self.status_message = format!("Open failed: {e}");
+                        self.status_message = crate::trf!("Open failed: {e}", e = e);
                     }
                 }
             }
             "save" => {
                 if let Err(e) = self.save_file(None) {
-                    self.status_message = format!("Save failed: {e}");
+                    self.status_message = crate::trf!("Save failed: {e}", e = e);
                 }
             }
             "save_as" => {
                 if let Some(path) = rfd::FileDialog::new().save_file() {
                     if let Err(e) = self.save_file(Some(&path)) {
-                        self.status_message = format!("Save failed: {e}");
+                        self.status_message = crate::trf!("Save failed: {e}", e = e);
                     }
                 }
             }
@@ -2619,6 +2669,7 @@ impl EditorApp {
                 self.tools_state.tab = crate::tools_window::ToolsTab::DialogueTree;
             }
             "glossary" => self.show_glossary = true,
+            "quick_add_term" => self.show_quick_add_term = true,
             "lore" => self.show_lore = true,
             "sessions" => self.show_sessions = true,
             "macros" => self.show_macros = true,
@@ -2685,7 +2736,7 @@ impl EditorApp {
                 self.settings.theme = names.get(next).cloned().unwrap_or_else(|| "Slate".into());
                 let _ = self.settings.save_settings();
             }
-            other => self.status_message = format!("Unknown command: {other}"),
+            other => self.status_message = crate::trf!("Unknown command: {other}", other = other),
         }
     }
 
@@ -2779,7 +2830,7 @@ impl EditorApp {
                         self.update_tag = tag.clone();
                         self.update_changelog = changelog;
                         self.show_update = true;
-                        format!("Update available: v{tag}")
+                        crate::trf!("Update available: v{tag}", tag = tag)
                     }
                     None => "You are up to date.".into(),
                 };
@@ -2796,7 +2847,7 @@ impl EditorApp {
             if let Ok(mut guard) = slot.lock() {
                 if let Some(url) = guard.take() {
                     self.settings_state.sso_status =
-                        Some(format!("Open this URL to approve: {url}"));
+                        Some(crate::trf!("Open this URL to approve: {url}", url = url));
                 }
             }
         }
@@ -2813,7 +2864,7 @@ impl EditorApp {
                             } else if let Some(token) = line.strip_prefix("SSO_TOKEN:") {
                                 self.settings.nexusmods_sso_token = token.to_string();
                             } else if let Some(error) = line.strip_prefix("SSO_ERROR:") {
-                                self.settings_state.sso_status = Some(format!("✗ {error}"));
+                                self.settings_state.sso_status = Some(crate::trf!("✗ {error}", error = error));
                             }
                         }
                     }
@@ -2870,9 +2921,7 @@ impl EditorApp {
             }
             Err(e) => {
                 self.chat_history
-                    .push(crate::chat::ChatMessage::assistant(&format!(
-                        "(request failed: {e})"
-                    )));
+                    .push(crate::chat::ChatMessage::assistant(&crate::trf!("(request failed: {e})", e = e)));
             }
         }
     }
@@ -2898,10 +2947,10 @@ impl EditorApp {
                     (rag.db.article_count(), rag.db.sources())
                 };
                 ui.horizontal(|ui| {
-                    ui.label(format!("{count} article(s)"));
+                    ui.label(crate::trf!("{count} article(s)", count = count));
                     for (source, n) in &sources {
                         ui.label(
-                            egui::RichText::new(format!("· {source}: {n}"))
+                            egui::RichText::new(crate::trf!("· {source}: {n}", source = source, n = n))
                                 .small()
                                 .weak(),
                         );
@@ -2985,7 +3034,7 @@ impl EditorApp {
                                 }
                             }
                             save_needed = true;
-                            self.status_message = format!("Imported {added} lore file(s)");
+                            self.status_message = crate::trf!("Imported {added} lore file(s)", added = added);
                         }
                     }
                     if ui.button(tr("Clear library")).clicked() {
@@ -3126,8 +3175,8 @@ impl EditorApp {
                         {
                             let json = self.macro_recorder.to_json();
                             self.status_message = match std::fs::write(&path, json) {
-                                Ok(()) => format!("Macro saved to {}", path.display()),
-                                Err(e) => format!("Macro save failed: {e}"),
+                                Ok(()) => crate::trfp!("Macro saved to {}", path.display()),
+                                Err(e) => crate::trf!("Macro save failed: {e}", e = e),
                             };
                         }
                     }
@@ -3142,12 +3191,9 @@ impl EditorApp {
                             {
                                 Ok(loaded) => {
                                     self.macro_recorder = loaded;
-                                    self.status_message = format!(
-                                        "Loaded {} macro step(s)",
-                                        self.macro_recorder.steps().len()
-                                    );
+                                    self.status_message = crate::trfp!("Loaded {} macro step(s)", self.macro_recorder.steps().len());
                                 }
-                                Err(e) => self.status_message = format!("Macro load failed: {e}"),
+                                Err(e) => self.status_message = crate::trf!("Macro load failed: {e}", e = e),
                             }
                         }
                     }
@@ -3180,7 +3226,7 @@ impl EditorApp {
                     })
                     .collect();
                 let count = self.macro_recorder.count_matches(&probe, &visible);
-                self.status_message = format!("Macro would modify {count} row(s)");
+                self.status_message = crate::trf!("Macro would modify {count} row(s)", count = count);
             } else {
                 let mut modified = 0usize;
                 for index in &visible {
@@ -3206,7 +3252,7 @@ impl EditorApp {
                         }
                     }
                 }
-                self.status_message = format!("Macro modified {modified} row(s)");
+                self.status_message = crate::trf!("Macro modified {modified} row(s)", modified = modified);
             }
         }
     }
@@ -3282,7 +3328,7 @@ impl EditorApp {
                                     };
                                     if ui
                                         .add(egui::Button::new(
-                                            egui::RichText::new(format!("{score}")).color(color),
+                                            egui::RichText::new(crate::trf!("{score}", score = score)).color(color),
                                         ))
                                         .clicked()
                                     {
@@ -3326,7 +3372,7 @@ impl EditorApp {
             .resizable(true)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(format!("ID {}", row.string_id));
+                    ui.label(crate::trfp!("ID {}", row.string_id));
                     ui.separator();
                     ui.selectable_value(&mut self.diff_char_mode, false, "Words");
                     ui.selectable_value(&mut self.diff_char_mode, true, "Characters");
@@ -3359,9 +3405,7 @@ impl EditorApp {
                 ui.separator();
                 let (changed_left, changed_right) = crate::diff_view::change_counts(&ops);
                 ui.label(
-                    egui::RichText::new(format!(
-                        "{changed_left} character(s) removed, {changed_right} added"
-                    ))
+                    egui::RichText::new(crate::trf!("{changed_left} character(s) removed, {changed_right} added", changed_left = changed_left, changed_right = changed_right))
                     .small()
                     .weak(),
                 );
@@ -3384,10 +3428,7 @@ impl EditorApp {
             .show(ctx, |ui| {
                 let total: usize = self.quality_reports.iter().map(|r| r.issues.len()).sum();
                 ui.horizontal(|ui| {
-                    ui.label(format!(
-                        "{total} issue(s) in {} row(s)",
-                        self.quality_reports.len()
-                    ));
+                    ui.label(crate::trf!("{total} issue(s) in {arg0} row(s)", total = total, arg0 = self.quality_reports.len()));
                     ui.separator();
                     for sev in ["", "error", "warning", "info"] {
                         ui.selectable_value(
@@ -3519,10 +3560,7 @@ impl EditorApp {
                         changed += 1;
                     }
                 }
-                self.status_message = format!(
-                    "Made \"{}\" canonical for {changed} row(s)",
-                    truncate(&variant, 40)
-                );
+                self.status_message = crate::trf!("Made \"{arg0}\" canonical for {changed} row(s)", arg0 = truncate(&variant, 40), changed = changed);
                 // Recompute so the list reflects the fix.
                 let rows: Vec<(String, String, String)> = self
                     .rows
@@ -3626,10 +3664,10 @@ impl EditorApp {
                     )
                 };
                 ui.horizontal(|ui| {
-                    ui.label(format!("Global: {global_len} terms"));
+                    ui.label(crate::trf!("Global: {global_len} terms", global_len = global_len));
                     if let Some(label) = &project_label {
                         ui.separator();
-                        ui.label(format!("Project ({label}) loaded"));
+                        ui.label(crate::trf!("Project ({label}) loaded", label = label));
                     }
                 });
                 ui.separator();
@@ -3729,8 +3767,8 @@ impl EditorApp {
                         {
                             let result = glossary.lock().unwrap().global_glossary.import_csv(&path);
                             self.status_message = match result {
-                                Ok(n) => format!("Imported {n} glossary term(s)"),
-                                Err(e) => format!("CSV import failed: {e}"),
+                                Ok(n) => crate::trf!("Imported {n} glossary term(s)", n = n),
+                                Err(e) => crate::trf!("CSV import failed: {e}", e = e),
                             };
                         }
                     }
@@ -3741,8 +3779,8 @@ impl EditorApp {
                         {
                             let result = glossary.lock().unwrap().global_glossary.import_tbx(&path);
                             self.status_message = match result {
-                                Ok(n) => format!("Imported {n} glossary term(s)"),
-                                Err(e) => format!("TBX import failed: {e}"),
+                                Ok(n) => crate::trf!("Imported {n} glossary term(s)", n = n),
+                                Err(e) => crate::trf!("TBX import failed: {e}", e = e),
                             };
                         }
                     }
@@ -3753,8 +3791,8 @@ impl EditorApp {
                         {
                             let result = glossary.lock().unwrap().global_glossary.export_csv(&path);
                             self.status_message = match result {
-                                Ok(()) => format!("Exported to {}", path.display()),
-                                Err(e) => format!("CSV export failed: {e}"),
+                                Ok(()) => crate::trfp!("Exported to {}", path.display()),
+                                Err(e) => crate::trf!("CSV export failed: {e}", e = e),
                             };
                         }
                     }
@@ -3765,8 +3803,8 @@ impl EditorApp {
                         {
                             let result = glossary.lock().unwrap().global_glossary.export_tbx(&path);
                             self.status_message = match result {
-                                Ok(()) => format!("Exported to {}", path.display()),
-                                Err(e) => format!("TBX export failed: {e}"),
+                                Ok(()) => crate::trfp!("Exported to {}", path.display()),
+                                Err(e) => crate::trf!("TBX export failed: {e}", e = e),
                             };
                         }
                     }
@@ -3774,7 +3812,7 @@ impl EditorApp {
                         let result = glossary.lock().unwrap().global_glossary.save_json(None);
                         self.status_message = match result {
                             Ok(()) => "Glossary saved".into(),
-                            Err(e) => format!("Glossary save failed: {e}"),
+                            Err(e) => crate::trf!("Glossary save failed: {e}", e = e),
                         };
                     }
                     if ui.button(tr("Close")).clicked() {
@@ -3806,7 +3844,7 @@ impl EditorApp {
                         changed += 1;
                     }
                 }
-                self.status_message = format!("Replaced in {changed} row(s)");
+                self.status_message = crate::trf!("Replaced in {changed} row(s)", changed = changed);
             }
             None => {}
         }
@@ -3883,7 +3921,7 @@ impl EditorApp {
                                     if ui
                                         .selectable_label(
                                             self.profile_selected == i,
-                                            format!("{badge} {}", p.name),
+                                            crate::trf!("{badge} {arg0}", badge = badge, arg0 = p.name),
                                         )
                                         .clicked()
                                     {
@@ -4027,7 +4065,7 @@ impl EditorApp {
                 {
                     self.assignments.set(id, Some(profile_id));
                     self.assignments.save();
-                    self.status_message = format!("Assigned {profile_id} to the selected row");
+                    self.status_message = crate::trf!("Assigned {profile_id} to the selected row", profile_id = profile_id);
                 }
             }
         }
@@ -4097,10 +4135,10 @@ impl EditorApp {
         if !text.ends_with('\n') && !text.is_empty() {
             text.push('\n');
         }
-        text.push_str(&format!("{term},discovered\n"));
+        text.push_str(&crate::trf!("{term},discovered\n", term = term));
         match std::fs::write(&path, text) {
-            Ok(()) => self.status_message = format!("Protected \"{term}\""),
-            Err(e) => self.status_message = format!("Could not save protected term: {e}"),
+            Ok(()) => self.status_message = crate::trf!("Protected \"{term}\"", term = term),
+            Err(e) => self.status_message = crate::trf!("Could not save protected term: {e}", e = e),
         }
     }
 
@@ -4183,18 +4221,15 @@ impl EditorApp {
                 .resizable(false)
                 .show(ctx, |ui| {
                     ui.heading(tr("Bethesda Strings Editor (Rust)"));
-                    ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
+                    ui.label(crate::trfp!("Version {}", env!("CARGO_PKG_VERSION")));
                     ui.label(tr("Rust/egui port of the Python/PySide6 editor."));
                     ui.label(tr("Licence: GPL-3.0."));
                     ui.separator();
                     let log_path = crate::log_setup::log_path()
                         .map(|p| p.display().to_string())
                         .unwrap_or_else(|| "(none)".into());
-                    ui.label(format!("Log file: {log_path}"));
-                    ui.label(format!(
-                        "Config: {}",
-                        crate::settings::config_dir().display()
-                    ));
+                    ui.label(crate::trf!("Log file: {log_path}", log_path = log_path));
+                    ui.label(crate::trfp!("Config: {}", crate::settings::config_dir().display()));
                 });
             self.show_about = open;
         }
@@ -4243,11 +4278,8 @@ impl EditorApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                ui.label(format!(
-                    "This batch contains player-referring strings and the target ({}) \
-                     inflects for gender. Choose how the player is addressed:",
-                    language_name(&self.settings.default_target_lang)
-                ));
+                ui.label(crate::trfp!("This batch contains player-referring strings and the target ({}) \
+                     inflects for gender. Choose how the player is addressed:", language_name(&self.settings.default_target_lang)));
                 ui.add_space(6.0);
                 for (value, label) in [
                     ("male", "Masculine forms"),
@@ -4297,7 +4329,7 @@ impl EditorApp {
             self.batch_done += 1;
             if let Some(err) = &error {
                 errors += 1;
-                self.status_message = format!("Translation error: {err}");
+                self.status_message = crate::trf!("Translation error: {err}", err = err);
                 continue;
             }
             if let Some(row) = self.rows.get_mut(index) {
@@ -4332,9 +4364,16 @@ impl EditorApp {
             );
             // Batch-complete desktop notification (Python `_on_ollama_finished`).
             crate::desktop_notify::send_notification("Translation complete", &msg, 5000);
-            self.show_toast(format!("Translation complete — {msg}"));
+            self.show_toast(crate::trf!("Translation complete — {msg}", msg = msg));
             self.batch_errors = 0;
-            self.run_quality_check();
+            if self.settings.auto_self_review {
+                self.run_quality_check();
+            }
+            if self.settings.auto_save && self.file_path.is_some() {
+                if let Err(e) = self.save_file(None) {
+                    self.status_message = crate::trf!("Auto-save failed: {e}", e = e);
+                }
+            }
         }
     }
 
@@ -4369,7 +4408,7 @@ impl EditorApp {
             self.settings.strata_workers.clamp(1, 4),
             self.settings.strata_timeout_secs.max(30),
         ));
-        self.status_message = format!("AI quality check running on {total} row(s)…");
+        self.status_message = crate::trf!("AI quality check running on {total} row(s)…", total = total);
     }
 
     /// Drain finished AI checks into the quality reports.
@@ -4417,7 +4456,7 @@ impl EditorApp {
                 .iter()
                 .filter(|r| !r.issues.is_empty())
                 .count();
-            self.status_message = format!("AI quality check finished — {flagged} row(s) flagged");
+            self.status_message = crate::trf!("AI quality check finished — {flagged} row(s) flagged", flagged = flagged);
             self.show_quality = true;
         }
     }
@@ -4468,8 +4507,12 @@ impl EditorApp {
             &self.settings.default_target_lang,
         );
         self.status_message = match result {
-            Ok(n) => format!("Exported {n} entr(y/ies) to {}", path.display()),
-            Err(e) => format!("SST export failed: {e}"),
+            Ok(n) => crate::trf!(
+                "Exported {n} entr(y/ies) to {path}",
+                n = n,
+                path = path.display(),
+            ),
+            Err(e) => crate::trf!("SST export failed: {e}", e = e),
         };
     }
 
@@ -4488,7 +4531,7 @@ impl EditorApp {
         let pairs = match result {
             Ok(p) => p,
             Err(e) => {
-                self.status_message = format!("SST import failed: {e}");
+                self.status_message = crate::trf!("SST import failed: {e}", e = e);
                 return;
             }
         };
@@ -4515,7 +4558,7 @@ impl EditorApp {
                 }
             }
         }
-        self.status_message = format!("Imported {applied} SST translation(s) (pending rows only)");
+        self.status_message = crate::trf!("Imported {applied} SST translation(s) (pending rows only)", applied = applied);
     }
 
     fn export_tmx_file(&mut self) {
@@ -4544,8 +4587,12 @@ impl EditorApp {
             &self.settings.default_target_lang,
         );
         self.status_message = match result {
-            Ok(n) => format!("Exported {n} TM unit(s) to {}", path.display()),
-            Err(e) => format!("TMX export failed: {e}"),
+            Ok(n) => crate::trf!(
+                "Exported {n} TM unit(s) to {path}",
+                n = n,
+                path = path.display(),
+            ),
+            Err(e) => crate::trf!("TMX export failed: {e}", e = e),
         };
     }
 
@@ -4578,8 +4625,12 @@ impl EditorApp {
             true, // clean only: rows with a quality error are excluded
         );
         self.status_message = match result {
-            Ok(n) => format!("Exported {n} training example(s) to {}", path.display()),
-            Err(e) => format!("Training-data export failed: {e}"),
+            Ok(n) => crate::trf!(
+                "Exported {n} training example(s) to {path}",
+                n = n,
+                path = path.display(),
+            ),
+            Err(e) => crate::trf!("Training-data export failed: {e}", e = e),
         };
     }
 
@@ -4597,8 +4648,8 @@ impl EditorApp {
         };
         let json = crate::exports::build_quality_json(&self.quality_reports);
         self.status_message = match std::fs::write(&path, json) {
-            Ok(()) => format!("Quality report exported to {}", path.display()),
-            Err(e) => format!("Quality report export failed: {e}"),
+            Ok(()) => crate::trfp!("Quality report exported to {}", path.display()),
+            Err(e) => crate::trf!("Quality report export failed: {e}", e = e),
         };
     }
 
@@ -4622,12 +4673,9 @@ impl EditorApp {
             Ok(reports) => {
                 self.quality_reports = reports;
                 self.show_quality = true;
-                self.status_message = format!(
-                    "Imported quality report — {} row(s) flagged",
-                    self.quality_reports.len()
-                );
+                self.status_message = crate::trfp!("Imported quality report — {} row(s) flagged", self.quality_reports.len());
             }
-            Err(e) => self.status_message = format!("Quality report import failed: {e}"),
+            Err(e) => self.status_message = crate::trf!("Quality report import failed: {e}", e = e),
         }
     }
 
@@ -4640,8 +4688,8 @@ impl EditorApp {
             return;
         };
         self.status_message = match crate::exports::export_settings(&self.settings, &path) {
-            Ok(()) => format!("Settings exported to {}", path.display()),
-            Err(e) => format!("Settings export failed: {e}"),
+            Ok(()) => crate::trfp!("Settings exported to {}", path.display()),
+            Err(e) => crate::trf!("Settings export failed: {e}", e = e),
         };
     }
 
@@ -4658,9 +4706,9 @@ impl EditorApp {
                 self.apply_settings();
                 self.settings_state.reload_from_installed();
                 let _ = self.settings.save_settings();
-                self.status_message = format!("Settings imported from {}", path.display());
+                self.status_message = crate::trfp!("Settings imported from {}", path.display());
             }
-            Err(e) => self.status_message = format!("Settings import failed: {e}"),
+            Err(e) => self.status_message = crate::trf!("Settings import failed: {e}", e = e),
         }
     }
 
@@ -4679,7 +4727,7 @@ impl EditorApp {
             self.selected = Some(index);
         }
         self.status_message =
-            format!("{count} player-referring string(s) found — the player gender applies to them");
+            crate::trf!("{count} player-referring string(s) found — the player gender applies to them", count = count);
     }
 
     fn refresh_discovered_terms(&mut self) {
@@ -4740,7 +4788,7 @@ impl EditorApp {
         self.gender_nudge_choice = "male".into();
         self.gender_nudge_dont_warn = false;
         self.status_message =
-            format!("{count} player-referring string(s) in the batch — choose the player gender");
+            crate::trf!("{count} player-referring string(s) in the batch — choose the player gender", count = count);
         false
     }
 
@@ -4799,7 +4847,7 @@ impl EditorApp {
                 applied += 1;
             }
         }
-        self.status_message = format!("Applied to {applied} identical source(s)");
+        self.status_message = crate::trf!("Applied to {applied} identical source(s)", applied = applied);
     }
 
     /// Built-ins first, then saved custom themes. Used by both the settings
@@ -4903,7 +4951,7 @@ impl EditorApp {
                                     let custom =
                                         self.custom_themes.iter().any(|t| &t.name == name);
                                     let label = if custom {
-                                        format!("✏ {name}  (custom)")
+                                        crate::trf!("✏ {name}  (custom)", name = name)
                                     } else {
                                         name.clone()
                                     };
@@ -4929,7 +4977,7 @@ impl EditorApp {
                                         "Name may only use letters, digits, spaces, - and _".into();
                                 } else if names.iter().any(|n| n == &name) {
                                     self.theme_editor_status =
-                                        format!("A theme named '{name}' already exists");
+                                        crate::trf!("A theme named '{name}' already exists", name = name);
                                 } else {
                                     let mut form = self.theme_editor_form.clone();
                                     form.name = name.clone();
@@ -4939,7 +4987,7 @@ impl EditorApp {
                                     self.theme_editor_index = names.len();
                                     self.theme_new_name.clear();
                                     self.theme_editor_status =
-                                        format!("'{name}' is unsaved — click Save");
+                                        crate::trf!("'{name}' is unsaved — click Save", name = name);
                                 }
                             }
                         });
@@ -4983,8 +5031,8 @@ impl EditorApp {
                                     self.settings.theme = name.clone();
                                     self.theme_editor_loaded = name.clone();
                                     self.status_message = match self.persist_custom_themes() {
-                                        Ok(()) => format!("Theme '{name}' saved"),
-                                        Err(e) => format!("Theme save failed: {e}"),
+                                        Ok(()) => crate::trf!("Theme '{name}' saved", name = name),
+                                        Err(e) => crate::trf!("Theme save failed: {e}", e = e),
                                     };
                                     let _ = self.settings.save_settings();
                                 }
@@ -5004,8 +5052,8 @@ impl EditorApp {
                                     self.theme_editor_loaded.clear();
                                     self.theme_editor_index = 0;
                                     self.status_message = match result {
-                                        Ok(()) => format!("Theme '{editing_name}' deleted"),
-                                        Err(e) => format!("Theme delete failed: {e}"),
+                                        Ok(()) => crate::trf!("Theme '{editing_name}' deleted", editing_name = editing_name),
+                                        Err(e) => crate::trf!("Theme delete failed: {e}", e = e),
                                     };
                                 }
                             }
@@ -5032,14 +5080,14 @@ impl EditorApp {
                                             while THEMES.contains(&t.name.as_str())
                                                 || self.custom_themes.iter().any(|x| x.name == t.name)
                                             {
-                                                t.name = format!("{base}_{suffix}");
+                                                t.name = crate::trf!("{base}_{suffix}", base = base, suffix = suffix);
                                                 suffix += 1;
                                             }
                                             let name = t.name.clone();
                                             self.custom_themes.push(t);
                                             self.status_message = match self.persist_custom_themes() {
-                                                Ok(()) => format!("Imported theme '{name}'"),
-                                                Err(e) => format!("Theme import failed: {e}"),
+                                                Ok(()) => crate::trf!("Imported theme '{name}'", name = name),
+                                                Err(e) => crate::trf!("Theme import failed: {e}", e = e),
                                             };
                                         }
                                         None => {
@@ -5057,11 +5105,11 @@ impl EditorApp {
                                         Ok(text) => {
                                             if let Err(e) = std::fs::write(&path, text) {
                                                 self.theme_editor_status =
-                                                    format!("Export failed: {e}");
+                                                    crate::trf!("Export failed: {e}", e = e);
                                             }
                                         }
                                         Err(e) => {
-                                            self.theme_editor_status = format!("Export failed: {e}");
+                                            self.theme_editor_status = crate::trf!("Export failed: {e}", e = e);
                                         }
                                     }
                                 }
@@ -5125,7 +5173,7 @@ impl EditorApp {
                                         self.settings.theme = name.clone();
                                         ctx.set_visuals(v);
                                         self.theme_editor_status =
-                                            format!("Previewing '{name}' — Save to keep it");
+                                            crate::trf!("Previewing '{name}' — Save to keep it", name = name);
                                     }
                                     None => {
                                         self.theme_editor_status =
@@ -5180,7 +5228,7 @@ impl EditorApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                ui.label(format!("String {} — {}", row_id_hex, truncate(&source_preview, 52)));
+                ui.label(crate::trfp!("String {} — {}", row_id_hex, truncate(&source_preview, 52)));
                 if ids.is_empty() {
                     ui.label(tr("No profiles yet — create one in Character Profiles…"));
                 } else {
@@ -5215,11 +5263,11 @@ impl EditorApp {
         if let Some(pid) = assign {
             self.assignments.set(id, Some(&pid));
             self.assignments.save();
-            self.status_message = format!("Assigned profile '{pid}' to {row_id_hex}");
+            self.status_message = crate::trf!("Assigned profile '{pid}' to {row_id_hex}", pid = pid, row_id_hex = row_id_hex);
         } else if clear {
             self.assignments.set(id, None);
             self.assignments.save();
-            self.status_message = format!("Cleared profile for {row_id_hex}");
+            self.status_message = crate::trf!("Cleared profile for {row_id_hex}", row_id_hex = row_id_hex);
         }
     }
 
@@ -5404,7 +5452,7 @@ impl EditorApp {
                             crate::prompts::default_style_rule(&self.prompt_editor_target);
                         ui.add(
                             egui::TextEdit::multiline(&mut self.prompt_editor_style)
-                                .hint_text(format!("Built-in: {default_rule}"))
+                                .hint_text(crate::trf!("Built-in: {default_rule}", default_rule = default_rule))
                                 .desired_rows(4)
                                 .desired_width(f32::INFINITY),
                         );
@@ -5506,12 +5554,9 @@ impl EditorApp {
                         }
                     }
                 }
-                self.status_message = format!(
-                    "Imported {imported} translation(s) from {}",
-                    path.display()
-                );
+                self.status_message = crate::trf!("Imported {imported} translation(s) from {arg0}", imported = imported, arg0 = path.display());
             }
-            Err(e) => self.status_message = format!("TXT import failed: {e}"),
+            Err(e) => self.status_message = crate::trf!("TXT import failed: {e}", e = e),
         }
     }
 
@@ -5539,8 +5584,12 @@ impl EditorApp {
             self.txt_export_translated_only,
             &path,
         ) {
-            Ok(n) => self.status_message = format!("Exported {n} string(s) to {}", path.display()),
-            Err(e) => self.status_message = format!("TXT export failed: {e}"),
+            Ok(n) => self.status_message = crate::trf!(
+                "Exported {n} string(s) to {path}",
+                n = n,
+                path = path.display(),
+            ),
+            Err(e) => self.status_message = crate::trf!("TXT export failed: {e}", e = e),
         }
     }
 
@@ -5577,6 +5626,21 @@ impl EditorApp {
         }
     }
 
+    /// OK/failure colour, switched to blue/amber for colour-blind users.
+    fn status_color(&self, ok: bool) -> egui::Color32 {
+        if self.settings.color_blind_mode {
+            if ok {
+                egui::Color32::from_rgb(80, 150, 240)
+            } else {
+                egui::Color32::from_rgb(235, 185, 40)
+            }
+        } else if ok {
+            egui::Color32::from_rgb(120, 200, 120)
+        } else {
+            egui::Color32::from_rgb(220, 90, 90)
+        }
+    }
+
     fn run_update_check(&mut self) -> String {
         let slot: SlotMutex<Result<Option<(String, String)>, String>> =
             std::sync::Arc::new(std::sync::Mutex::new(None));
@@ -5608,7 +5672,7 @@ impl EditorApp {
             .default_width(680.0)
             .default_height(420.0)
             .show(ctx, |ui| {
-                ui.heading(format!("Version {}", self.update_tag));
+                ui.heading(crate::trfp!("Version {}", self.update_tag));
                 ui.label(
                     "https://github.com/0xra0/bethesda-strings-editor/releases",
                 );
@@ -5630,6 +5694,106 @@ impl EditorApp {
         self.show_update = open;
     }
 
+    /// Small modal for adding one glossary term without opening the editor.
+    /// First-run tip card; dismissed once and remembered in `tips_shown`.
+    fn draw_welcome(&mut self, ctx: &egui::Context) {
+        if !self.show_welcome {
+            return;
+        }
+        let mut open = true;
+        let mut dismiss = false;
+        egui::Window::new(tr("Welcome to Bethesda Strings Editor"))
+            .open(&mut open)
+            .default_width(480.0)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label(tr("Open a .strings/.dlstrings file or a Starfield plugin, then:"));
+                ui.label(format!("• {}", tr("Pick source and target languages in Settings → Language.")));
+                ui.label(format!(
+                    "• {}",
+                    tr("Set a Strata URL/model (or a claude-* model) in Settings → Backend.")
+                ));
+                ui.label(format!(
+                    "• {}",
+                    tr("Translate, review the Quality Results, then save to a new path.")
+                ));
+                ui.separator();
+                if ui.button(tr("Got it")).clicked() {
+                    dismiss = true;
+                }
+            });
+        if dismiss || !open {
+            self.show_welcome = false;
+            if !self.settings.tips_shown.iter().any(|t| t == "welcome-v1") {
+                self.settings.tips_shown.push("welcome-v1".into());
+                let _ = self.settings.save_settings();
+            }
+        }
+    }
+
+    fn draw_quick_add_term(&mut self, ctx: &egui::Context) {
+        if !self.show_quick_add_term {
+            return;
+        }
+        let mut open = self.show_quick_add_term;
+        let mut add = false;
+        egui::Window::new(tr("Quick Add Glossary Term"))
+            .open(&mut open)
+            .default_width(420.0)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(
+                    egui::RichText::new(tr("Add a source → target pair to the global glossary."))
+                        .small()
+                        .weak(),
+                );
+                ui.horizontal(|ui| {
+                    ui.label(tr("Source:"));
+                    ui.add(egui::TextEdit::singleline(&mut self.quick_add_source).desired_width(180.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Target:"));
+                    ui.add(egui::TextEdit::singleline(&mut self.quick_add_target).desired_width(180.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Category:"));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.quick_add_category).desired_width(180.0),
+                    );
+                });
+                ui.separator();
+                if ui
+                    .add_enabled(
+                        !self.quick_add_source.trim().is_empty()
+                            && !self.quick_add_target.trim().is_empty(),
+                        egui::Button::new(tr("Add term")),
+                    )
+                    .clicked()
+                {
+                    add = true;
+                }
+            });
+        if add {
+            if let Some(glossary) = &self.glossary {
+                let mut guard = glossary.lock().unwrap();
+                guard.global_glossary.add_entry(crate::glossary::GlossaryEntry::new(
+                    self.quick_add_source.trim(),
+                    self.quick_add_target.trim(),
+                ));
+                self.status_message = match guard.global_glossary.save_json(None) {
+                    Ok(()) => tr("Glossary term added").to_string(),
+                    Err(e) => crate::trf!("Glossary save failed: {e}", e = e),
+                };
+            }
+            self.quick_add_source.clear();
+            self.quick_add_target.clear();
+            self.quick_add_category.clear();
+        }
+        self.show_quick_add_term = open;
+    }
+
     fn draw_whats_this(&mut self, ctx: &egui::Context) {
         if !self.show_whats_this {
             return;
@@ -5648,7 +5812,7 @@ impl EditorApp {
                     "Audio — original voice clip and TTS timing for one FormID.",
                     "Ctrl+K opens the command palette; F1 lists all shortcuts.",
                 ] {
-                    ui.label(format!("• {line}"));
+                    ui.label(crate::trf!("• {line}", line = line));
                 }
             });
         self.show_whats_this = open;
@@ -5658,7 +5822,10 @@ impl EditorApp {
         if !self.show_speaker {
             return;
         }
-        let voices = self.audio.voice_types.clone();
+        if self.speaker_voices != self.audio.voice_types {
+            self.speaker_voices = self.audio.voice_types.clone();
+        }
+        let voices = self.speaker_voices.clone();
         let speakers = crate::speaker_map::describe_voice_types(&voices);
         let mut open = self.show_speaker;
         egui::Window::new("Speaker Panel")
@@ -5696,6 +5863,42 @@ impl EditorApp {
                 }
             });
         self.show_speaker = open;
+    }
+
+    /// Vim `@`: replay the recorded macro on the selected row only.
+    fn replay_macro_on_selected(&mut self) {
+        use crate::macro_recorder::{MacroRow, MacroStatus};
+        let Some(index) = self.selected else {
+            self.status_message = "Select a row before replaying a macro".into();
+            return;
+        };
+        if self.macro_recorder.steps().is_empty() {
+            self.status_message = "No macro recorded yet (press q)".into();
+            return;
+        }
+        let Some(row) = self.rows.get(index) else { return };
+        let mut probe = MacroRow {
+            source: row.source.clone(),
+            translation: row.translation.clone(),
+            status: match row.status {
+                RowStatus::Pending => MacroStatus::Pending,
+                RowStatus::Translated => MacroStatus::Translated,
+                RowStatus::Approved => MacroStatus::Approved,
+            },
+        };
+        if self.macro_recorder.apply_to_row(&mut probe) {
+            if let Some(row) = self.rows.get_mut(index) {
+                row.translation = probe.translation;
+                row.status = match probe.status {
+                    MacroStatus::Pending => RowStatus::Pending,
+                    MacroStatus::Translated => RowStatus::Translated,
+                    MacroStatus::Approved => RowStatus::Approved,
+                };
+            }
+            self.status_message = "Macro replayed on the selected row".into();
+        } else {
+            self.status_message = "Macro matched nothing on this row".into();
+        }
     }
 
     fn load_protected_terms(&mut self) {
@@ -5792,11 +5995,11 @@ impl EditorApp {
             let path = crate::settings::config_dir().join("protected_terms.txt");
             let mut text = String::from("# User-protected terms, one per line: Term,Category\n");
             for (term, category) in &self.protected_terms_edit {
-                text.push_str(&format!("{term},{category}\n"));
+                text.push_str(&crate::trf!("{term},{category}\n", term = term, category = category));
             }
             match std::fs::write(&path, text) {
-                Ok(()) => self.status_message = format!("Saved {} protected term(s)", self.protected_terms_edit.len()),
-                Err(e) => self.status_message = format!("Protected terms save failed: {e}"),
+                Ok(()) => self.status_message = crate::trfp!("Saved {} protected term(s)", self.protected_terms_edit.len()),
+                Err(e) => self.status_message = crate::trf!("Protected terms save failed: {e}", e = e),
             }
         }
         if close {
@@ -5837,7 +6040,7 @@ impl EditorApp {
                 }
                 for (source_term, target_term) in &suggestions {
                     ui.horizontal(|ui| {
-                        ui.label(format!("{source_term} → {target_term}"));
+                        ui.label(crate::trf!("{source_term} → {target_term}", source_term = source_term, target_term = target_term));
                         if ui.small_button("Insert").clicked() {
                             if let Some(index) = self.selected {
                                 if let Some(row) = self.rows.get_mut(index) {
@@ -5853,6 +6056,73 @@ impl EditorApp {
                 }
             });
         self.show_glossary_suggest = open;
+    }
+
+    /// Draw the configured wallpaper behind every panel. The image is decoded
+    /// once and cached until the path changes.
+    fn paint_background(&mut self, ctx: &egui::Context) {
+        use egui::{Color32, ColorImage, TextureOptions};
+        if !self.settings.background_enabled || self.settings.background_path.trim().is_empty() {
+            return;
+        }
+        let path = self.settings.background_path.clone();
+        let need_reload = self
+            .background_texture
+            .as_ref()
+            .is_none_or(|(cached, _)| cached != &path);
+        if need_reload {
+            let texture = image::open(&path).ok().map(|img| {
+                let rgb = img.to_rgb8();
+                let (w, h) = rgb.dimensions();
+                let pixels = rgb
+                    .pixels()
+                    .map(|p| Color32::from_rgb(p[0], p[1], p[2]))
+                    .collect();
+                let image = ColorImage::new([w as usize, h as usize], pixels);
+                ctx.load_texture("background", image, TextureOptions::LINEAR)
+            });
+            self.background_texture = texture.map(|t| (path.clone(), t));
+        }
+        let Some((_, texture)) = &self.background_texture else {
+            return;
+        };
+        let rect = ctx.content_rect();
+        let alpha = (self.settings.background_opacity.clamp(0.05, 0.9) * 255.0) as u8;
+        let tint = Color32::from_rgba_unmultiplied(255, 255, 255, alpha);
+        let fit = self.settings.background_fit_mode.as_str();
+        egui::Area::new(egui::Id::new("background_wallpaper"))
+            .order(egui::Order::Background)
+            .fixed_pos(rect.min)
+            .movable(false)
+            .interactable(false)
+            .show(ctx, |ui| {
+                let [tw, th] = texture.size();
+                let (iw, ih) = (tw as f32, th as f32);
+                let scale = if fit == "fill" {
+                    (rect.width().max(1.0) / iw).max(rect.height().max(1.0) / ih)
+                } else if fit == "stretch" {
+                    rect.width() / iw
+                } else {
+                    (rect.width() / iw).min(rect.height() / ih)
+                };
+                let size = egui::vec2(iw * scale, ih * scale);
+                if fit == "stretch" {
+                    ui.painter().image(
+                        texture.id(),
+                        rect,
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                        tint,
+                    );
+                } else {
+                    let centered = egui::Rect::from_center_size(rect.center(), size);
+                    ui.painter().image(
+                        texture.id(),
+                        centered,
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                        tint,
+                    );
+                }
+            });
     }
 
     fn show_toast(&mut self, message: String) {
@@ -5927,12 +6197,13 @@ fn supported_drop_path(path: &std::path::Path) -> bool {
 impl eframe::App for EditorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::theme::apply_theme(ctx, &self.settings.theme, &self.custom_themes);
+        self.paint_background(ctx);
         // Drag & drop open with the same extension filter as the file dialog.
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         for file in dropped {
             if let Some(path) = file.path {
                 if let Err(e) = self.open_file(&path) {
-                    self.show_toast(format!("Open failed: {e}"));
+                    self.show_toast(crate::trf!("Open failed: {e}", e = e));
                 }
             }
         }
@@ -6000,7 +6271,7 @@ impl eframe::App for EditorApp {
                             .pick_file()
                         {
                             if let Err(e) = self.open_file(&path) {
-                                self.status_message = format!("Open failed: {e}");
+                                self.status_message = crate::trf!("Open failed: {e}", e = e);
                             }
                         }
                     }
@@ -6010,7 +6281,7 @@ impl eframe::App for EditorApp {
                     {
                         ui.close();
                         if let Err(e) = self.save_file(None) {
-                            self.status_message = format!("Save failed: {e}");
+                            self.status_message = crate::trf!("Save failed: {e}", e = e);
                         }
                     }
                     if ui
@@ -6020,7 +6291,7 @@ impl eframe::App for EditorApp {
                         ui.close();
                         if let Some(path) = rfd::FileDialog::new().save_file() {
                             if let Err(e) = self.save_file(Some(&path)) {
-                                self.status_message = format!("Save failed: {e}");
+                                self.status_message = crate::trf!("Save failed: {e}", e = e);
                             }
                         }
                     }
@@ -6034,7 +6305,7 @@ impl eframe::App for EditorApp {
                             if ui.button(path.clone()).clicked() {
                                 ui.close();
                                 if let Err(e) = self.open_file(std::path::Path::new(&path)) {
-                                    self.status_message = format!("Open failed: {e}");
+                                    self.status_message = crate::trf!("Open failed: {e}", e = e);
                                 }
                             }
                         }
@@ -6126,7 +6397,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             self.loaded.is_some() && !self.batch_running,
-                            egui::Button::new(format!("Translate All Pending ({target_name})")),
+                            egui::Button::new(crate::trf!("Translate All Pending ({target_name})", target_name = target_name)),
                         )
                         .clicked()
                     {
@@ -6217,7 +6488,9 @@ impl eframe::App for EditorApp {
                     }
                     if ui
                         .add_enabled(
-                            !self.ai_qc_running && !self.rows.is_empty(),
+                            self.settings.enable_ai_qc
+                                && !self.ai_qc_running
+                                && !self.rows.is_empty(),
                             egui::Button::new(tr("AI Quality Check (Strata)")),
                         )
                         .clicked()
@@ -6407,9 +6680,14 @@ impl eframe::App for EditorApp {
                     ui.label(format!("({:?})", self.mode));
                 }
                 ui.separator();
-                ui.checkbox(&mut self.filter_untranslated_only, tr("Untranslated only"));
+                ui.checkbox(&mut self.filter_untranslated_only, tr("Untranslated only"))
+                    .on_hover_text(tr("Show only rows with no translation yet"));
                 ui.separator();
-                if ui.button(tr("🔍 Quality Check")).clicked() {
+                if ui
+                    .button(tr("🔍 Quality Check"))
+                    .on_hover_text(tr("Run mechanical checks on every translated row"))
+                    .clicked()
+                {
                     self.run_quality_check();
                 }
                 if ui
@@ -6417,6 +6695,7 @@ impl eframe::App for EditorApp {
                         !self.quality_reports.is_empty(),
                         egui::Button::new(tr("🔧 Auto-fix")),
                     )
+                    .on_hover_text(tr("Repair rows flagged by the quality check"))
                     .clicked()
                 {
                     self.run_auto_fix();
@@ -6457,8 +6736,8 @@ impl eframe::App for EditorApp {
                     // dead Strata server is visible before a batch is started.
                     let online = *self.strata_online.lock().unwrap();
                     let (dot, colour) = match online {
-                        Some(true) => ("●", egui::Color32::from_rgb(120, 200, 120)),
-                        Some(false) => ("●", egui::Color32::from_rgb(220, 90, 90)),
+                        Some(true) => ("●", self.status_color(true)),
+                        Some(false) => ("●", self.status_color(false)),
                         None => ("○", egui::Color32::GRAY),
                     };
                     ui.colored_label(colour, dot);
@@ -6487,7 +6766,7 @@ impl eframe::App for EditorApp {
                             ui.label(egui::RichText::new(&row.kind).weak());
                             ui.label(format!("{} chars", row.length));
                             if let Some(n) = has_qc_issue {
-                                ui.colored_label(egui::Color32::RED, format!("⚠ {n} issue(s)"));
+                                ui.colored_label(egui::Color32::RED, crate::trf!("⚠ {n} issue(s)", n = n));
                             }
                         });
                         ui.separator();
@@ -6661,6 +6940,7 @@ impl eframe::App for EditorApp {
         self.draw_profiles_window(ctx);
         self.draw_term_discovery_window(ctx);
         self.draw_companion_window(ctx);
+        self.draw_welcome(ctx);
         self.draw_help_windows(ctx);
         self.draw_theme_editor(ctx);
         self.draw_prompt_editor(ctx);
@@ -6669,6 +6949,7 @@ impl eframe::App for EditorApp {
         self.draw_protected_terms(ctx);
         self.draw_speaker(ctx);
         self.draw_whats_this(ctx);
+        self.draw_quick_add_term(ctx);
         self.draw_update(ctx);
         self.draw_profile_assign(ctx);
         self.draw_gender_nudge(ctx);
@@ -6750,6 +7031,35 @@ impl eframe::App for EditorApp {
                         current.saturating_sub(1)
                     };
                     self.selected = Some(visible_rows[next]);
+                }
+            }
+            if !typing
+                && !i.modifiers.ctrl
+                && !i.modifiers.alt
+                && !i.modifiers.command
+            {
+                let g_pending = self
+                    .vim_g_at
+                    .is_some_and(|at| at.elapsed() < std::time::Duration::from_millis(600));
+                if !g_pending {
+                    self.vim_g_at = None;
+                }
+                if i.key_pressed(egui::Key::G) && i.modifiers.shift {
+                    self.vim_g_at = None;
+                    self.selected = visible_rows.last().copied();
+                } else if i.key_pressed(egui::Key::G) {
+                    if g_pending {
+                        self.vim_g_at = None;
+                        self.selected = visible_rows.first().copied();
+                    } else {
+                        self.vim_g_at = Some(std::time::Instant::now());
+                    }
+                } else if i.key_pressed(egui::Key::Q) {
+                    self.vim_g_at = None;
+                    self.show_macros = true;
+                } else if i.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == "@")) {
+                    self.vim_g_at = None;
+                    self.replay_macro_on_selected();
                 }
             }
         });

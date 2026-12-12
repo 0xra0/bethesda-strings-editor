@@ -90,6 +90,39 @@ fn current_config_is_left_alone() {
     assert_eq!(s.strata_model, "qwen3.8-flash-next");
 }
 
+/// A config written before a field existed must still load.
+///
+/// `load_settings` falls back to `AppSettings::default()` on ANY parse error,
+/// so a field added without `#[serde(default)]` coverage would not fail loudly —
+/// it would silently discard every setting the user had, not just the new one.
+/// This pins the upgrade path for the `piper_*` fields added with the Audio tab.
+#[test]
+fn a_config_missing_newer_fields_still_loads_and_keeps_the_rest() {
+    // A pre-Audio-tab config: no `piper_binary` / `piper_model` keys at all.
+    let old = serde_json::json!({
+        "config_version": 2,
+        "default_source_lang": "en",
+        "default_target_lang": "de",
+        "theme": "Slate",
+        "strata_url": "http://127.0.0.1:8087",
+        "strata_model": "qwen4-custom",
+        "ui_font_size": 17.0,
+        "player_gender": "female",
+    });
+
+    let parsed: Result<AppSettings, _> = serde_json::from_value(old);
+    let s = parsed.expect("an older config must still deserialize");
+
+    // Every pre-existing value survives...
+    assert_eq!(s.default_target_lang, "de");
+    assert_eq!(s.strata_model, "qwen4-custom");
+    assert_eq!(s.ui_font_size, 17.0);
+    assert_eq!(s.player_gender, "female");
+    // ...and the newer fields take their documented defaults.
+    assert_eq!(s.piper_binary, "piper", "empty binary means look on PATH");
+    assert_eq!(s.piper_model, "", "no voice model until the user picks one");
+}
+
 #[test]
 fn locale_is_read_from_the_file_name() {
     use bs_gui::settings::locale_from_file_name;

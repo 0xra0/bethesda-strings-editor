@@ -61,7 +61,7 @@ impl SearchQuery {
             regex::escape(self.text.trim())
         };
         if self.whole_word {
-            pattern = format!("\\b{pattern}\\b");
+            pattern = crate::trf!("\\b{pattern}\\b", pattern = pattern);
         }
         Some(pattern)
     }

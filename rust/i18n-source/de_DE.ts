@@ -10221,4 +10221,567 @@ Markieren Sie diejenigen, die zur Schutzliste hinzugefügt werden sollen. Katego
         <translation>Neuigkeiten</translation>
     </message>
 </context>
+<context>
+    <name>RustUi</name>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>A theme named &apos;{name}&apos; already exists</source>
+        <translation>Ein Design namens „{name}“ existiert bereits.</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check finished — {flagged} row(s) flagged</source>
+        <translation>KI-Qualitätsprüfung abgeschlossen — {flagged} Zeile(n) markiert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check running on {total} row(s)…</source>
+        <translation>KI-Qualitätsprüfung läuft für {total} Zeile(n)…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Added {added} official glossary term(s)</source>
+        <translation>{added} offizielle Glossarbegriff(e) hinzugefügt</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Applied to {applied} identical source(s)</source>
+        <translation>Auf {applied} identische Quelle(n) angewendet</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned profile &apos;{pid}&apos; to {row_id_hex}</source>
+        <translation>Profil &apos;{pid}&apos; {row_id_hex} zugewiesen</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned {profile_id} to the selected row</source>
+        <translation>{profile_id} der ausgewählten Zeile zugewiesen</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Auto-fix: {fixed} row(s) repaired</source>
+        <translation>Auto-Korrektur: {fixed} Zeile(n) repariert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Built-in: {default_rule}</source>
+        <translation>Integriert: {default_rule}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV export failed: {e}</source>
+        <translation>CSV-Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV import failed: {e}</source>
+        <translation>CSV-Import fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read new file: {e}</source>
+        <translation>Neue Datei kann nicht gelesen werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read old file: {e}</source>
+        <translation>Alte Datei kann nicht gelesen werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cleared profile for {row_id_hex}</source>
+        <translation>Profil für {row_id_hex} entfernt</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not open {name}: {e}</source>
+        <translation>{name} konnte nicht geöffnet werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not save protected term: {e}</source>
+        <translation>Geschützter Begriff konnte nicht gespeichert werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Crowd ({})</source>
+        <translation>Menschenmenge ({})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decode failed: {e}</source>
+        <translation>Dekodierung fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decoded: {}</source>
+        <translation>Dekodiert: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Download failed: {e}</source>
+        <translation>Download fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Downloading {}…</source>
+        <translation>Wird heruntergeladen: {}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Elderly {gender}</source>
+        <translation>Ältere Person ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Export failed: {e}</source>
+        <translation>Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Exported to {}</source>
+        <translation>Exportiert nach {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Extra game tag in translation not present in original ({extra}× extra)</source>
+        <translation>Zusätzliches Spiel-Tag in der Übersetzung, das im Original fehlt ({extra}× zu viel)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Failed: {e}</source>
+        <translation>Fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Files: {e}</source>
+        <translation>Dateien: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Flag set. Original saved to {}</source>
+        <translation>Markierung gesetzt. Original gespeichert unter {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Game tag missing from translation ({short}× short)</source>
+        <translation>Spiel-Tag fehlt in der Übersetzung ({short}× zu wenig)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Global: {global_len} terms</source>
+        <translation>Global: {global_len} Begriffe</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Glossary save failed: {e}</source>
+        <translation>Glossar konnte nicht gespeichert werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>ID {}</source>
+        <translation>ID {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported theme &apos;{name}&apos;</source>
+        <translation>Theme &apos;{name}&apos; importiert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {added} lore file(s)</source>
+        <translation>{added} Lore-Datei(en) importiert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {applied} SST translation(s) (pending rows only)</source>
+        <translation>{applied} SST-Übersetzung(en) importiert (nur ausstehende Zeilen)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {n} glossary term(s)</source>
+        <translation>{n} Glossarbegriff(e) importiert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Jumped to {text}</source>
+        <translation>Gesprungen zu {text}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Log file: {log_path}</source>
+        <translation>Protokolldatei: {log_path}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long multi-sentence string ({n} sentences)</source>
+        <translation>Lange Zeichenkette mit mehreren Sätzen ({n} Sätze)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long source text ({n} chars) — AI may drift near the end</source>
+        <translation>Langer Ausgangstext ({n} Zeichen) — die KI kann zum Ende hin abdriften</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro load failed: {e}</source>
+        <translation>Makro konnte nicht geladen werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro modified {modified} row(s)</source>
+        <translation>Makro hat {modified} Zeile(n) geändert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro save failed: {e}</source>
+        <translation>Makro konnte nicht gespeichert werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro saved to {}</source>
+        <translation>Makro gespeichert unter {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro would modify {count} row(s)</source>
+        <translation>Makro würde {count} Zeile(n) ändern</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Migrated {filled} translation(s) from the prior plugin</source>
+        <translation>{filled} Übersetzung(en) aus dem vorherigen Plugin übernommen</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No row matches: {text}</source>
+        <translation>Keine Zeile entspricht: {text}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No spell-check dictionary for {lang} — install hunspell or aspell</source>
+        <translation>Kein Rechtschreibwörterbuch für {lang} — installieren Sie hunspell oder aspell</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open failed: {e}</source>
+        <translation>Öffnen fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open this URL to approve: {url}</source>
+        <translation>Öffnen Sie diese URL zum Bestätigen: {url}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Previewing &apos;{name}&apos; — Save to keep it</source>
+        <translation>Vorschau von &apos;{name}&apos; — zum Behalten speichern</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Processing… (state: {state})</source>
+        <translation>Verarbeitung… (Status: {state})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Project ({label}) loaded</source>
+        <translation>Projekt ({label}) geladen</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected terms save failed: {e}</source>
+        <translation>Geschützte Begriffe konnten nicht gespeichert werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report export failed: {e}</source>
+        <translation>Qualitätsbericht-Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report exported to {}</source>
+        <translation>Qualitätsbericht exportiert nach {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report import failed: {e}</source>
+        <translation>Qualitätsbericht-Import fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Queued {count} row(s) for AI retranslation</source>
+        <translation>{count} Zeile(n) zur KI-Neuübersetzung eingereiht</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Recovered {restored} translation(s)</source>
+        <translation>{restored} Übersetzung(en) wiederhergestellt</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Replaced in {changed} row(s)</source>
+        <translation>Ersetzt in {changed} Zeile(n)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Request failed: {e}</source>
+        <translation>Anfrage fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Robot ({name})</source>
+        <translation>Roboter ({name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST export failed: {e}</source>
+        <translation>SST-Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST import failed: {e}</source>
+        <translation>SST-Import fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Save failed: {e}</source>
+        <translation>Speichern fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {}</source>
+        <translation>Gespeichert: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {} protected term(s)</source>
+        <translation>{} geschützte(r) Begriff(e) gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Scanning {} …</source>
+        <translation>Scannen von {} …</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search decode failed: {e}</source>
+        <translation>Such-Dekodierung fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search failed: {e}</source>
+        <translation>Suche fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search request failed: {e}</source>
+        <translation>Suchanfrage fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session file not found: {}</source>
+        <translation>Sitzungsdatei nicht gefunden: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session open failed: {e}</source>
+        <translation>Sitzung konnte nicht geöffnet werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session save failed: {e}</source>
+        <translation>Sitzung konnte nicht gespeichert werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings export failed: {e}</source>
+        <translation>Einstellungen-Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings exported to {}</source>
+        <translation>Einstellungen exportiert nach {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings import failed: {e}</source>
+        <translation>Einstellungen-Import fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings imported from {}</source>
+        <translation>Einstellungen importiert aus {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings save failed: {e}</source>
+        <translation>Einstellungen konnten nicht gespeichert werden: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Source has {orig_nl} line break(s), translation has {trans_nl}</source>
+        <translation>Original hat {orig_nl} Zeilenumbruch/-umbrüche, Übersetzung hat {trans_nl}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Speaker: {}</source>
+        <translation>Sprecher: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Spell check found {found} word(s)</source>
+        <translation>Rechtschreibprüfung hat {found} Wort(e) gefunden</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>String {} — {}</source>
+        <translation>Zeichenkette {} — {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX export failed: {e}</source>
+        <translation>TBX-Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX import failed: {e}</source>
+        <translation>TBX-Import fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TMX export failed: {e}</source>
+        <translation>TMX-Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT export failed: {e}</source>
+        <translation>TXT-Export fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT import failed: {e}</source>
+        <translation>TXT-Import fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{editing_name}&apos; deleted</source>
+        <translation>Theme &apos;{editing_name}&apos; gelöscht</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{name}&apos; saved</source>
+        <translation>Theme &apos;{name}&apos; gespeichert</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme delete failed: {e}</source>
+        <translation>Theme-Löschen fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme import failed: {e}</source>
+        <translation>Theme-Import fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme save failed: {e}</source>
+        <translation>Theme-Speichern fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Training-data export failed: {e}</source>
+        <translation>Export der Trainingsdaten fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translate All Pending ({target_name})</source>
+        <translation>Alle ausstehenden übersetzen ({target_name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translating {} strings…</source>
+        <translation>{} Zeichenketten werden übersetzt…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation complete — {msg}</source>
+        <translation>Übersetzung abgeschlossen — {msg}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation error: {err}</source>
+        <translation>Übersetzungsfehler: {err}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory loaded: {} entries</source>
+        <translation>Translation Memory geladen: {} Einträge</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory resolved {tm_hits} string(s)</source>
+        <translation>Translation Memory hat {tm_hits} Zeichenkette(n) aufgelöst</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Unknown command: {other}</source>
+        <translation>Unbekannter Befehl: {other}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Update available: v{tag}</source>
+        <translation>Update verfügbar: v{tag}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD apply failed: {e}</source>
+        <translation>VMAD-Anwendung fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD scan failed: {e}</source>
+        <translation>VMAD-Scan fehlgeschlagen: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Version {}</source>
+        <translation>Version {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Young adult {gender}</source>
+        <translation>Junge Person ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No voice clip found for {form_id}</source>
+        <translation>Kein Sprachclip für {form_id} gefunden</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Contains 5+ identical consecutive characters: &quot;{snippet}&quot;</source>
+        <translation>Enthält 5+ identische aufeinanderfolgende Zeichen: &quot;{snippet}&quot;</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Deleted session &quot;{name}&quot;</source>
+        <translation>Sitzung &quot;{name}&quot; gelöscht</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Loaded session &quot;{name}&quot; ({restored} translation(s))</source>
+        <translation>Sitzung &quot;{name}&quot; geladen ({restored} Übersetzung(en))</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected &quot;{term}&quot;</source>
+        <translation>„{term}“ geschützt</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved session &quot;{name}&quot;</source>
+        <translation>Sitzung &quot;{name}&quot; gespeichert</translation>
+    </message>
+</context>
 </TS>

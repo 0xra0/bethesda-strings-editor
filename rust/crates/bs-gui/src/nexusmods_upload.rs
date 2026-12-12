@@ -19,6 +19,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::poison;
+
 const BASE_URL: &str = "https://api.nexusmods.com/v3";
 const POLL_INITIAL_DELAY: f64 = 2.0;
 const POLL_MAX_DELAY: f64 = 30.0;
@@ -75,7 +77,7 @@ impl NexusModsUploader {
         let request = match method {
             "GET" => self.agent().get(&url),
             "POST" => self.agent().post(&url),
-            other => return Err(NexusUploadError(format!("unsupported method {other}"))),
+            other => return Err(NexusUploadError(crate::trf!("unsupported method {other}", other = other))),
         };
         let mut request = request
             .set("apikey", &self.api_key)
@@ -89,15 +91,12 @@ impl NexusModsUploader {
         match response {
             Ok(resp) => resp
                 .into_json::<Value>()
-                .map_err(|e| NexusUploadError(format!("{method} {path}: {e}"))),
+                .map_err(|e| NexusUploadError(crate::trf!("{method} {path}: {e}", method = method, path = path, e = e))),
             Err(ureq::Error::Status(code, resp)) => {
                 let text = resp.into_string().unwrap_or_default();
-                Err(NexusUploadError(format!(
-                    "{method} {path} returned {code}: {}",
-                    text.chars().take(400).collect::<String>()
-                )))
+                Err(NexusUploadError(crate::trf!("{method} {path} returned {code}: {arg0}", method = method, path = path, code = code, arg0 = text.chars().take(400).collect::<String>())))
             }
-            Err(e) => Err(NexusUploadError(format!("{method} {path}: {e}"))),
+            Err(e) => Err(NexusUploadError(crate::trf!("{method} {path}: {e}", method = method, path = path, e = e))),
         }
     }
 
@@ -114,7 +113,7 @@ impl NexusModsUploader {
         progress: Option<ProgressCallback<'_>>,
     ) -> Result<String, NexusUploadError> {
         let size = std::fs::metadata(file_path)
-            .map_err(|e| NexusUploadError(format!("stat {}: {e}", file_path.display())))?
+            .map_err(|e| NexusUploadError(crate::trf!("stat {arg0}: {e}", arg0 = file_path.display(), e = e)))?
             .len();
 
         // 1. initiate
@@ -205,13 +204,13 @@ impl NexusModsUploader {
                     let chunk = match read_chunk(file_path, offset, part_size) {
                         Ok(c) => c,
                         Err(e) => {
-                            errors.lock().unwrap().push(e);
+                            poison::lock(&errors).push(e);
                             return;
                         }
                     };
                     match put_part(url, &chunk) {
                         Ok(etag) => {
-                            etags.lock().unwrap().push(PartUpload {
+                            poison::lock(&etags).push(PartUpload {
                                 part_number: idx + 1,
                                 etag,
                                 bytes: chunk.len() as u64,
@@ -224,27 +223,28 @@ impl NexusModsUploader {
                                 progress(
                                     done,
                                     total,
-                                    &format!("Uploaded part {}/{n}", idx + 1, n = presigned.len()),
+                                    &crate::trf!(
+                                        "Uploaded part {index}/{n}",
+                                        index = idx + 1,
+                                        n = presigned.len(),
+                                    ),
                                 );
                             }
                         }
                         Err(e) => {
-                            errors
-                                .lock()
-                                .unwrap()
-                                .push(format!("part {} upload failed: {e}", idx + 1));
+                            poison::lock(&errors).push(crate::trf!("part {arg0} upload failed: {e}", arg0 = idx + 1, e = e));
                         }
                     }
                 });
             }
         });
 
-        let errors = errors.lock().unwrap();
+        let errors = poison::lock(&errors);
         if !errors.is_empty() {
             return Err(NexusUploadError(errors.join("; ")));
         }
         drop(errors);
-        let mut parts = etags.lock().unwrap().clone();
+        let mut parts = poison::lock(&etags).clone();
         parts.sort_by_key(|p| p.part_number);
         Ok(parts)
     }
@@ -271,12 +271,9 @@ impl NexusModsUploader {
             Ok(_) => Ok(()),
             Err(ureq::Error::Status(code, resp)) => {
                 let text = resp.into_string().unwrap_or_default();
-                Err(NexusUploadError(format!(
-                    "Multipart completion failed: {code}: {}",
-                    text.chars().take(200).collect::<String>()
-                )))
+                Err(NexusUploadError(crate::trf!("Multipart completion failed: {code}: {arg0}", code = code, arg0 = text.chars().take(200).collect::<String>())))
             }
-            Err(e) => Err(NexusUploadError(format!("multipart completion: {e}"))),
+            Err(e) => Err(NexusUploadError(crate::trf!("multipart completion: {e}", e = e))),
         }
     }
 
@@ -300,7 +297,7 @@ impl NexusModsUploader {
                 .unwrap_or("unknown")
                 .to_string();
             if let Some(progress) = progress {
-                progress(total, total, &format!("Processing… (state: {state})"));
+                progress(total, total, &crate::trf!("Processing… (state: {state})", state = state));
             }
             if state == "available" {
                 return Ok(());
@@ -398,7 +395,7 @@ fn put_part(url: &str, chunk: &[u8]) -> Result<String, String> {
                 .to_string();
             Ok(etag)
         }
-        Err(ureq::Error::Status(code, _)) => Err(format!("HTTP {code}")),
+        Err(ureq::Error::Status(code, _)) => Err(crate::trf!("HTTP {code}", code = code)),
         Err(e) => Err(e.to_string()),
     }
 }

@@ -8,6 +8,8 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use crate::poison;
+
 // ── language display names ───────────────────────────────────────────────────
 
 pub fn lang_display(lang: &str) -> &str {
@@ -153,7 +155,7 @@ struct Customizations {
 static CUSTOMIZATIONS: Mutex<Option<Customizations>> = Mutex::new(None);
 
 fn with_customizations<R>(f: impl FnOnce(&Customizations) -> R) -> R {
-    let guard = CUSTOMIZATIONS.lock().unwrap();
+    let guard = poison::lock(&CUSTOMIZATIONS);
     let default = Customizations::default();
     let c = guard.as_ref().unwrap_or(&default);
     f(c)
@@ -168,7 +170,7 @@ pub fn set_prompt_customizations(
     addendum: String,
     dials: Dials,
 ) {
-    let mut guard = CUSTOMIZATIONS.lock().unwrap();
+    let mut guard = poison::lock(&CUSTOMIZATIONS);
     let mut c = guard.take().unwrap_or_default();
     c.style_overrides = style_overrides
         .into_iter()
@@ -182,7 +184,7 @@ pub fn set_prompt_customizations(
 /// Install the player gender (male/female/neutral; anything else clears it).
 pub fn set_player_gender(value: &str) {
     let v = value.trim().to_lowercase();
-    let mut guard = CUSTOMIZATIONS.lock().unwrap();
+    let mut guard = poison::lock(&CUSTOMIZATIONS);
     let mut c = guard.take().unwrap_or_default();
     c.player_gender = if matches!(v.as_str(), "male" | "female" | "neutral") {
         v
@@ -366,7 +368,7 @@ pub fn build_dials_prompt(dials: &Dials) -> String {
                 for opt_key in selected {
                     if let Some(instr) = instructions.get(opt_key.as_str()) {
                         if !instr.is_empty() {
-                            lines.push(format!("- {instr}"));
+                            lines.push(crate::trf!("- {instr}", instr = instr));
                         }
                     }
                 }
@@ -375,7 +377,7 @@ pub fn build_dials_prompt(dials: &Dials) -> String {
             if !val.is_empty() && val != spec.default {
                 if let Some(instr) = instructions.get(val.as_str()) {
                     if !instr.is_empty() {
-                        lines.push(format!("- {instr}"));
+                        lines.push(crate::trf!("- {instr}", instr = instr));
                     }
                 }
             }
@@ -699,15 +701,15 @@ impl TranslationRequest {
             }
             let gender = player_gender_directive(&self.target_lang);
             if !gender.is_empty() {
-                fix_base.push_str(&format!("\n\n{gender}"));
+                fix_base.push_str(&crate::trf!("\n\n{gender}", gender = gender));
             }
             let dials_block = with_customizations(|c| build_dials_prompt(&c.dials));
             if !dials_block.is_empty() {
-                fix_base.push_str(&format!("\n\n{dials_block}"));
+                fix_base.push_str(&crate::trf!("\n\n{dials_block}", dials_block = dials_block));
             }
             let addendum = with_customizations(|c| c.addendum.clone());
             if !addendum.is_empty() {
-                fix_base.push_str(&format!("\n\n{addendum}"));
+                fix_base.push_str(&crate::trf!("\n\n{addendum}", addendum = addendum));
             }
             return fix_base;
         }
@@ -739,13 +741,13 @@ impl TranslationRequest {
             .collect::<Vec<_>>()
             .join(" ");
         if !note.is_empty() {
-            base.push_str(&format!("\nNote: {note}\n"));
+            base.push_str(&crate::trf!("\nNote: {note}\n", note = note));
         }
 
         // Player-gender directive — only for gendered targets when set.
         let gender_directive = player_gender_directive(&self.target_lang);
         if !gender_directive.is_empty() {
-            base.push_str(&format!("\n{gender_directive}\n"));
+            base.push_str(&crate::trf!("\n{gender_directive}\n", gender_directive = gender_directive));
         }
 
         let examples = lang_examples(&self.source_lang, &self.target_lang);
@@ -774,11 +776,11 @@ impl TranslationRequest {
         }
         let dials_block = with_customizations(|c| build_dials_prompt(&c.dials));
         if !dials_block.is_empty() {
-            base.push_str(&format!("\n\n{dials_block}"));
+            base.push_str(&crate::trf!("\n\n{dials_block}", dials_block = dials_block));
         }
         let addendum = with_customizations(|c| c.addendum.clone());
         if !addendum.is_empty() {
-            base.push_str(&format!("\n\n{addendum}"));
+            base.push_str(&crate::trf!("\n\n{addendum}", addendum = addendum));
         }
         base
     }

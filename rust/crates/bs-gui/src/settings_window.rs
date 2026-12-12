@@ -16,7 +16,10 @@ pub enum SettingsTab {
     Backend,
     Language,
     Prompt,
+    Behavior,
     Appearance,
+    Audio,
+    Security,
     Nexus,
 }
 
@@ -29,6 +32,11 @@ pub struct SettingsState {
     pub style_overrides: std::collections::HashMap<String, String>,
     pub addendum: String,
     pub claude_api_key: String,
+    /// Why the last Claude-key save failed, if it did. Shown under the key
+    /// field: `save_claude_api_key` returns an error when encryption fails, and
+    /// silently flipping the "stored" flag back to false made a failed save
+    /// look like a successful one.
+    pub claude_key_error: Option<String>,
     /// Editable style override for the current target language.
     pub style_override_edit: String,
     /// Result of the last Strata connection probe.
@@ -41,6 +49,9 @@ pub struct SettingsState {
     pub open_theme_editor: bool,
     /// Prompt tab → Full Prompt Editor… was clicked.
     pub open_prompt_editor: bool,
+    /// New shortcut row being composed in Behavior → Keyboard Shortcuts.
+    pub shortcut_action: String,
+    pub shortcut_value: String,
 }
 
 impl SettingsState {
@@ -77,7 +88,10 @@ pub fn draw(
                 ui.selectable_value(&mut state.tab, SettingsTab::Backend, "Backend");
                 ui.selectable_value(&mut state.tab, SettingsTab::Language, "Language");
                 ui.selectable_value(&mut state.tab, SettingsTab::Prompt, "Prompt");
+                ui.selectable_value(&mut state.tab, SettingsTab::Behavior, "Behavior");
                 ui.selectable_value(&mut state.tab, SettingsTab::Appearance, "Appearance");
+                ui.selectable_value(&mut state.tab, SettingsTab::Audio, "Audio");
+                ui.selectable_value(&mut state.tab, SettingsTab::Security, "Security");
                 ui.selectable_value(&mut state.tab, SettingsTab::Nexus, "NexusMods");
             });
             ui.separator();
@@ -88,9 +102,12 @@ pub fn draw(
                     SettingsTab::Backend => draw_backend(ui, settings, state),
                     SettingsTab::Language => draw_language(ui, settings),
                     SettingsTab::Prompt => draw_prompt(ui, settings, state),
+                    SettingsTab::Behavior => draw_behavior(ui, settings, state),
                     SettingsTab::Appearance => {
                         draw_appearance(ui, settings, state, theme_names)
                     }
+                    SettingsTab::Audio => draw_audio(ui, settings),
+                    SettingsTab::Security => draw_security(ui, settings),
                     SettingsTab::Nexus => draw_nexus(ui, settings, state),
                 });
 
@@ -104,10 +121,7 @@ pub fn draw(
                 }
                 ui.separator();
                 ui.label(
-                    egui::RichText::new(format!(
-                        "config: {}",
-                        crate::settings::config_dir().display()
-                    ))
+                    egui::RichText::new(crate::trfp!("config: {}", crate::settings::config_dir().display()))
                     .small()
                     .weak(),
                 );
@@ -153,7 +167,7 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
     } else {
         "Strata (local)"
     };
-    ui.label(egui::RichText::new(format!("→ routes to: {route}")).small());
+    ui.label(egui::RichText::new(crate::trf!("→ routes to: {route}", route = route)).small());
 
     ui.add_space(8.0);
     ui.collapsing("Strata server", |ui| {
@@ -262,13 +276,22 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
             );
             if ui.button(tr("Save key")).clicked() {
                 let key = state.claude_api_key.trim().to_string();
+                state.claude_key_error = None;
                 if key.is_empty() {
                     settings.claude_api_key_set = false;
                 } else {
-                    settings.claude_api_key_set =
-                        crate::settings::save_claude_api_key(&key).is_ok();
-                    if settings.claude_api_key_set {
-                        state.claude_api_key.clear();
+                    match crate::settings::save_claude_api_key(&key) {
+                        Ok(()) => {
+                            settings.claude_api_key_set = true;
+                            state.claude_api_key.clear();
+                        }
+                        Err(e) => {
+                            // Do not leave the flag claiming the key is stored
+                            // when it is not, and say why rather than reverting
+                            // the checkbox with no explanation.
+                            settings.claude_api_key_set = false;
+                            state.claude_key_error = Some(format!("{}: {e}", tr("Could not save the key")));
+                        }
                     }
                 }
             }
@@ -278,9 +301,12 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
                 settings.claude_api_key_set = false;
             }
         });
+        if let Some(err) = &state.claude_key_error {
+            ui.colored_label(egui::Color32::from_rgb(220, 120, 120), err);
+        }
         let cli = crate::claude::find_claude_cli();
         ui.label(match cli {
-            Some(p) => format!("claude CLI: {p}"),
+            Some(p) => crate::trf!("claude CLI: {p}", p = p),
             None => "claude CLI: not found (set CLAUDE_CLI_PATH to override)".into(),
         });
 
@@ -343,13 +369,13 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
 /// Probe a Strata server and describe the result in one line.
 fn probe_strata(url: &str) -> String {
     if !crate::strata::is_up(url) {
-        return format!("✗ no response from {url}/health — is the server running?");
+        return crate::trf!("✗ no response from {url}/health — is the server running?", url = url);
     }
     let models = crate::strata::list_models(url);
     if models.is_empty() {
         "✓ server is up (it lists no models)".to_string()
     } else {
-        format!("✓ server is up — models: {}", models.join(", "))
+        crate::trfp!("✓ server is up — models: {}", models.join(", "))
     }
 }
 
@@ -519,10 +545,7 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
     ui.heading(tr("Style rule override"));
     let target = settings.default_target_lang.clone();
     ui.label(
-        egui::RichText::new(format!(
-            "Replaces the built-in style rule for {} (leave blank to keep it).",
-            crate::settings::language_code_to_name(&target).unwrap_or(&target)
-        ))
+        egui::RichText::new(crate::trfp!("Replaces the built-in style rule for {} (leave blank to keep it).", crate::settings::language_code_to_name(&target).unwrap_or(&target)))
         .small(),
     );
     if state.style_override_edit.is_empty() {
@@ -549,6 +572,126 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
             .desired_rows(4)
             .desired_width(f32::INFINITY),
     );
+}
+
+/// Behaviour tab: the Python editor's workflow toggles and thresholds.
+fn draw_behavior(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut SettingsState) {
+    ui.heading(tr("Translation behavior"));
+    ui.checkbox(&mut settings.auto_save, tr("Save table after each successful translation"));
+    ui.checkbox(&mut settings.auto_self_review, tr("Run quality check after a batch"));
+    ui.checkbox(&mut settings.enable_ai_qc, tr("Enable AI quality check"));
+    ui.checkbox(&mut settings.enable_glossary, tr("Enable glossary"));
+    ui.checkbox(&mut settings.enable_term_protection, tr("Enable term protection"));
+    ui.checkbox(&mut settings.enable_cache, tr("Enable translation cache"));
+    ui.checkbox(
+        &mut settings.enable_pre_translation_estimate,
+        tr("Show cost/size estimate before a batch"),
+    );
+    ui.checkbox(&mut settings.enable_lore_rag, tr("Enable Lore RAG context"));
+    ui.checkbox(&mut settings.protect_named_entities, tr("Protect named entities"));
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.label(tr("Quality level:"));
+        egui::ComboBox::from_id_salt("quality_level")
+            .selected_text(settings.quality_level.clone())
+            .show_ui(ui, |ui| {
+                for level in ["quick", "standard", "strict"] {
+                    ui.selectable_value(&mut settings.quality_level, level.to_string(), level);
+                }
+            });
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Long string threshold:"));
+        ui.add(egui::DragValue::new(&mut settings.long_string_threshold).range(0..=100_000));
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Long string action:"));
+        egui::ComboBox::from_id_salt("long_string_action")
+            .selected_text(settings.long_string_action.clone())
+            .show_ui(ui, |ui| {
+                for action in ["warn", "skip", "split"] {
+                    ui.selectable_value(&mut settings.long_string_action, action.to_string(), action);
+                }
+            });
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Fuzzy TM ceiling:"));
+        ui.add(egui::Slider::new(&mut settings.tm_fuzzy_max_score, 0.5..=1.0));
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Lore snippet limit:"));
+        ui.add(egui::DragValue::new(&mut settings.lore_rag_max_snippet_chars).range(0..=10_000));
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Protected terms file:"));
+        ui.text_edit_singleline(&mut settings.protected_terms_file);
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Skipped string types (comma separated):"));
+        let mut joined = settings.skip_string_types.join(", ");
+        if ui.text_edit_singleline(&mut joined).changed() {
+            settings.skip_string_types = joined
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+        }
+    });
+    ui.separator();
+    ui.heading(tr("Keyboard Shortcuts"));
+    ui.label(
+        egui::RichText::new(tr(
+            "egui handles its own keys; these labels are shown in the command palette.",
+        ))
+        .small()
+        .weak(),
+    );
+    let mut remove = None;
+    for (i, (action, key)) in settings.custom_shortcuts.iter().enumerate() {
+        ui.horizontal(|ui| {
+            ui.label(crate::trf!("{action} → {key}", action = action, key = key));
+            if ui.small_button(tr("Remove")).clicked() {
+                remove = Some(action.clone());
+            }
+        });
+        let _ = i;
+    }
+    if let Some(action) = remove {
+        settings.custom_shortcuts.remove(&action);
+    }
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut state.shortcut_action).hint_text(tr("Action")));
+        ui.add(egui::TextEdit::singleline(&mut state.shortcut_value).hint_text(tr("Key")));
+        if ui.button(tr("Add shortcut")).clicked()
+            && !state.shortcut_action.trim().is_empty()
+            && !state.shortcut_value.trim().is_empty()
+        {
+            settings.custom_shortcuts.insert(
+                state.shortcut_action.trim().to_string(),
+                state.shortcut_value.trim().to_string(),
+            );
+            state.shortcut_action.clear();
+            state.shortcut_value.clear();
+        }
+    });
+}
+
+/// Security/performance tab. These flags are persisted; the cache encryption
+/// and audit log are applied when the matching managers are constructed.
+fn draw_security(ui: &mut egui::Ui, settings: &mut AppSettings) {
+    ui.heading(tr("Security & performance"));
+    ui.checkbox(&mut settings.encrypt_cache, tr("Encrypt translation cache at rest"));
+    ui.checkbox(&mut settings.audit_logging, tr("Write an audit log"));
+    ui.checkbox(&mut settings.color_blind_mode, tr("Use color-blind-safe status colors"));
+    ui.checkbox(
+        &mut settings.check_updates_on_startup,
+        tr("Check for updates on startup"),
+    );
+    ui.horizontal(|ui| {
+        ui.label(tr("Last known update:"));
+        ui.text_edit_singleline(&mut settings.last_known_update);
+    });
 }
 
 fn draw_appearance(
@@ -601,6 +744,165 @@ fn draw_appearance(
     ui.horizontal(|ui| {
         ui.label(tr("UI font size:"));
         ui.add(egui::Slider::new(&mut settings.ui_font_size, 9.0..=22.0));
+    });
+    ui.separator();
+    ui.heading(tr("Background"));
+    ui.checkbox(&mut settings.background_enabled, tr("Show a background image"));
+    ui.horizontal(|ui| {
+        ui.label(tr("Image:"));
+        ui.text_edit_singleline(&mut settings.background_path);
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Opacity:"));
+        ui.add(egui::Slider::new(&mut settings.background_opacity, 0.05..=0.9));
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Fit:"));
+        egui::ComboBox::from_id_salt("background_fit")
+            .selected_text(settings.background_fit_mode.clone())
+            .show_ui(ui, |ui| {
+                for fit in ["fit", "fill", "stretch"] {
+                    ui.selectable_value(
+                        &mut settings.background_fit_mode,
+                        fit.to_string(),
+                        fit,
+                    );
+                }
+            });
+    });
+}
+
+/// Audio tab: which TTS engine the "Speak translation" button will use.
+///
+/// The picker is not a free choice — `tts_engine::synthesize` falls back to
+/// eSpeak-NG whenever Piper is unavailable — so this page reports what is
+/// actually detected rather than offering a setting that might be ignored.
+fn draw_audio(ui: &mut egui::Ui, settings: &mut AppSettings) {
+    ui.heading(tr("Audio / Text-to-speech"));
+    ui.label(
+        egui::RichText::new(
+            "Text-to-speech reads a translation aloud so its length can be compared \
+             with the original voice clip. Piper sounds closer to a game narrator; \
+             eSpeak-NG needs no extra download.",
+        )
+        .small()
+        .weak(),
+    );
+    ui.add_space(8.0);
+
+    // One source of truth for "is Piper usable": the same helper the audio
+    // panel calls, so this status line cannot disagree with what plays.
+    let piper_args = crate::tts_engine::piper_args(&settings.piper_binary, &settings.piper_model);
+    let binary_ok = piper_args
+        .as_ref()
+        .is_some_and(|(b, _)| crate::tts_engine::piper_available(b));
+    let model_set = !settings.piper_model.trim().is_empty();
+    let model_exists = piper_args.as_ref().is_some_and(|(_, m)| m.is_file());
+    let piper_ok = binary_ok && model_exists;
+    let espeak_ok = crate::tts_engine::espeak_available("espeak-ng");
+
+    ui.horizontal(|ui| {
+        ui.label(tr("Active engine:"));
+        let (text, colour) = if piper_ok {
+            ("Piper (neural)", egui::Color32::from_rgb(120, 200, 120))
+        } else if espeak_ok {
+            (
+                "eSpeak-NG (built-in)",
+                egui::Color32::from_rgb(200, 200, 120),
+            )
+        } else {
+            ("none — TTS unavailable", egui::Color32::from_rgb(220, 120, 120))
+        };
+        ui.colored_label(colour, text);
+    });
+
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label(tr("Piper executable:"));
+        ui.add(
+            egui::TextEdit::singleline(&mut settings.piper_binary)
+                .hint_text("piper")
+                .desired_width(320.0),
+        );
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Piper voice model:"));
+        ui.add(
+            egui::TextEdit::singleline(&mut settings.piper_model)
+                .hint_text("/path/to/en_US-lessac-medium.onnx")
+                .desired_width(320.0),
+        );
+        if ui.button("…").clicked() {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("Piper voice", &["onnx"])
+                .pick_file()
+            {
+                settings.piper_model = path.display().to_string();
+            }
+        }
+    });
+
+    // State the reason Piper is inactive instead of leaving the user to guess
+    // why their configured engine is not being used.
+    if !piper_ok {
+        let reason = if !model_set {
+            "No voice model set, so Piper is skipped and eSpeak-NG is used."
+        } else if !binary_ok {
+            "That Piper executable could not be run (check the path or install it)."
+        } else {
+            "That voice model file does not exist."
+        };
+        ui.label(egui::RichText::new(reason).small().weak());
+    }
+    if !espeak_ok && !piper_ok {
+        ui.label(
+            egui::RichText::new("Install espeak-ng to enable text-to-speech.")
+                .small()
+                .weak(),
+        );
+    }
+    ui.separator();
+    ui.heading(tr("eSpeak-NG fallback"));
+    ui.horizontal(|ui| {
+        ui.label(tr("Engine:"));
+        egui::ComboBox::from_id_salt("tts_engine_type")
+            .selected_text(settings.tts_engine_type.clone())
+            .show_ui(ui, |ui| {
+                for engine in ["auto", "piper", "espeak"] {
+                    ui.selectable_value(
+                        &mut settings.tts_engine_type,
+                        engine.to_string(),
+                        engine,
+                    );
+                }
+            });
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("eSpeak executable:"));
+        ui.text_edit_singleline(&mut settings.espeak_binary);
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Voice:"));
+        ui.text_edit_singleline(&mut settings.espeak_voice);
+        ui.label(tr("Speed:"));
+        ui.add(egui::DragValue::new(&mut settings.espeak_speed).range(80..=400));
+    });
+    ui.checkbox(&mut settings.tts_auto_preview, tr("Auto-preview on selection"));
+    ui.horizontal(|ui| {
+        ui.label(tr("Audio directory:"));
+        ui.text_edit_singleline(&mut settings.audio_dir);
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Voice data:"));
+        ui.text_edit_singleline(&mut settings.voice_data_dir);
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("Voice language:"));
+        ui.text_edit_singleline(&mut settings.voice_language);
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr("vgmstream executable:"));
+        ui.text_edit_singleline(&mut settings.vgmstream_binary);
     });
 }
 

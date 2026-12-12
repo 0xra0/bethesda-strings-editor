@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::poison;
+
 /// One folder pair + the translation knobs.
 #[derive(Debug, Clone)]
 pub struct BatchFolderConfig {
@@ -54,7 +56,7 @@ impl BatchFolderJob {
     }
 
     pub fn summary(&self) -> Option<String> {
-        self.summary.lock().unwrap().clone()
+        poison::lock(&self.summary).clone()
     }
 
     pub fn cancel(&self) {
@@ -79,7 +81,7 @@ pub struct BatchFolderOutcome {
 /// Start the job. Returns immediately; poll `log`/`summary`.
 pub fn start(
     config: BatchFolderConfig,
-    cache: Arc<crate::translation_cache::TranslationCache>,
+    cache: Option<Arc<crate::translation_cache::TranslationCache>>,
 ) -> Arc<BatchFolderJob> {
     let cancel = Arc::new(AtomicBool::new(false));
     let log = Arc::new(Mutex::new(Vec::new()));
@@ -94,11 +96,8 @@ pub fn start(
     std::thread::spawn(move || {
         let outcome = run(&config, cache, &cancel, &job_handle);
         let text = match outcome {
-            Ok(o) => format!(
-                "Done: {} file(s) scanned, {} translated, {} string(s) written, {} auto-fixed, {} error(s)",
-                o.files_scanned, o.files_translated, o.strings_translated, o.strings_autofixed, o.errors
-            ),
-            Err(e) => format!("Failed: {e}"),
+            Ok(o) => crate::trfp!("Done: {} file(s) scanned, {} translated, {} string(s) written, {} auto-fixed, {} error(s)", o.files_scanned, o.files_translated, o.strings_translated, o.strings_autofixed, o.errors),
+            Err(e) => crate::trf!("Failed: {e}", e = e),
         };
         if let Ok(mut guard) = log.lock() {
             guard.push(text.clone());
@@ -114,11 +113,11 @@ pub fn start(
 
 fn run(
     config: &BatchFolderConfig,
-    cache: Arc<crate::translation_cache::TranslationCache>,
+    cache: Option<Arc<crate::translation_cache::TranslationCache>>,
     cancel: &AtomicBool,
     log: &BatchFolderJob,
 ) -> Result<BatchFolderOutcome, String> {
-    log.push_log(format!("Scanning {} …", config.target_dir.display()));
+    log.push_log(crate::trfp!("Scanning {} …", config.target_dir.display()));
     let targets = bs_core::batch_folder::find_binary_files(&config.target_dir);
     if targets.is_empty() {
         return Err("no binary string files found in the target folder".into());
@@ -130,18 +129,14 @@ fn run(
         HashMap::new();
     if let Some(source_dir) = &config.source_dir {
         let source_files = bs_core::batch_folder::find_binary_files(source_dir);
-        log.push_log(format!(
-            "Source folder: {} file(s) in {}",
-            source_files.len(),
-            source_dir.display()
-        ));
+        log.push_log(crate::trfp!("Source folder: {} file(s) in {}", source_files.len(), source_dir.display()));
         for path in &source_files {
             if let Some(key) = bs_core::batch_folder::module_key(path) {
                 match bs_core::batch_folder::load_source_lookup(path) {
                     Ok(lookup) => {
                         sources.insert(key, lookup);
                     }
-                    Err(e) => log.push_log(format!("  ! skipping {}: {e}", path.display())),
+                    Err(e) => log.push_log(crate::trf!("  ! skipping {arg0}: {e}", arg0 = path.display(), e = e)),
                 }
             }
         }
@@ -157,6 +152,7 @@ fn run(
         target_language: config.target_lang.clone(),
         source_language: config.source_lang.clone(),
         glossary: None,
+        ui_strings: false,
     };
     let protector = Arc::new(Mutex::new(crate::term_protector::TermProtector::default()));
 
@@ -182,7 +178,7 @@ fn run(
         };
         let source_lookup = sources.get(&key);
         if source_lookup.is_none() && config.translate_untranslated {
-            log.push_log(format!("  {name}: no source pair — auto-fix only"));
+            log.push_log(crate::trf!("  {name}: no source pair — auto-fix only", name = name));
         }
         let plan = bs_core::batch_folder::plan_file(
             target,
@@ -197,14 +193,10 @@ fn run(
         }
         wanted.extend(plan.leaks.iter().copied());
         if wanted.is_empty() {
-            log.push_log(format!("  {name}: nothing to do"));
+            log.push_log(crate::trf!("  {name}: nothing to do", name = name));
             continue;
         }
-        log.push_log(format!(
-            "  {name}: {} untranslated, {} leak(s) → translating",
-            plan.untranslated.len(),
-            plan.leaks.len()
-        ));
+        log.push_log(crate::trf!("  {name}: {arg0} untranslated, {arg1} leak(s) → translating", name = name, arg0 = plan.untranslated.len(), arg1 = plan.leaks.len()));
 
         let requests: Vec<crate::strata::TranslationRequest> = wanted
             .iter()
@@ -219,7 +211,7 @@ fn run(
             })
             .collect();
         let cfg = crate::strata::StrataConfig {
-            cache: Some(cache.clone()),
+            cache: cache.clone(),
             url: config.url.clone(),
             model: config.model.clone(),
             system_prompt: system_prompt.clone(),
@@ -285,7 +277,7 @@ fn run(
                 }
                 Err(e) => {
                     file_errors += 1;
-                    log.push_log(format!("    ✗ row {row}: {e}"));
+                    log.push_log(crate::trf!("    ✗ row {row}: {e}", row = row, e = e));
                 }
             }
         }
@@ -293,7 +285,7 @@ fn run(
         if !translations.is_empty() {
             let saved =
                 bs_core::batch_folder::apply_and_save(target, &plan.encoding, &translations)?;
-            log.push_log(format!("  {name}: wrote {saved} string(s)"));
+            log.push_log(crate::trf!("  {name}: wrote {saved} string(s)", name = name, saved = saved));
             outcome.files_translated += 1;
         }
         outcome.strings_translated += written;

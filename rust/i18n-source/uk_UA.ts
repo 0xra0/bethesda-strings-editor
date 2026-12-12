@@ -10220,4 +10220,567 @@ Check the ones to add to the protection list. Edit category as needed.
         <translation>Що нового</translation>
     </message>
 </context>
+<context>
+    <name>RustUi</name>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>A theme named &apos;{name}&apos; already exists</source>
+        <translation>Тема з назвою &apos;{name}&apos; вже існує.</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check finished — {flagged} row(s) flagged</source>
+        <translation>Перевірку якості ШІ завершено — позначено рядків: {flagged}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check running on {total} row(s)…</source>
+        <translation>ШІ-перевірка якості виконується для рядків: {total}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Added {added} official glossary term(s)</source>
+        <translation>Додано офіційних термінів глосарія: {added}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Applied to {applied} identical source(s)</source>
+        <translation>Застосовано до однакових джерел: {applied}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned profile &apos;{pid}&apos; to {row_id_hex}</source>
+        <translation>Профіль &apos;{pid}&apos; призначено {row_id_hex}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned {profile_id} to the selected row</source>
+        <translation>Профіль {profile_id} призначено вибраному рядку</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Auto-fix: {fixed} row(s) repaired</source>
+        <translation>Автовиправлення: виправлено рядків: {fixed}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Built-in: {default_rule}</source>
+        <translation>Вбудоване: {default_rule}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV export failed: {e}</source>
+        <translation>Не вдалося експортувати CSV: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV import failed: {e}</source>
+        <translation>Не вдалося імпортувати CSV: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read new file: {e}</source>
+        <translation>Не вдалося прочитати новий файл: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read old file: {e}</source>
+        <translation>Не вдалося прочитати старий файл: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cleared profile for {row_id_hex}</source>
+        <translation>Профіль для {row_id_hex} очищено</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not open {name}: {e}</source>
+        <translation>Не вдалося відкрити {name}: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not save protected term: {e}</source>
+        <translation>Не вдалося зберегти захищений термін: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Crowd ({})</source>
+        <translation>Натовп ({})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decode failed: {e}</source>
+        <translation>Не вдалося декодувати: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decoded: {}</source>
+        <translation>Декодовано: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Download failed: {e}</source>
+        <translation>Не вдалося завантажити: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Downloading {}…</source>
+        <translation>Завантаження {}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Elderly {gender}</source>
+        <translation>Людина похилого віку ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Export failed: {e}</source>
+        <translation>Не вдалося експортувати: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Exported to {}</source>
+        <translation>Експортовано до {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Extra game tag in translation not present in original ({extra}× extra)</source>
+        <translation>У перекладі є зайвий ігровий тег, якого немає в оригіналі ({extra}× надлишок)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Failed: {e}</source>
+        <translation>Помилка: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Files: {e}</source>
+        <translation>Файли: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Flag set. Original saved to {}</source>
+        <translation>Прапорець встановлено. Оригінал збережено до {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Game tag missing from translation ({short}× short)</source>
+        <translation>У перекладі бракує ігрового тега ({short}× бракує)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Global: {global_len} terms</source>
+        <translation>Глобальних термінів: {global_len}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Glossary save failed: {e}</source>
+        <translation>Не вдалося зберегти глосарій: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>ID {}</source>
+        <translation>ID {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported theme &apos;{name}&apos;</source>
+        <translation>Імпортовано тему &apos;{name}&apos;</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {added} lore file(s)</source>
+        <translation>Імпортовано файлів лору: {added}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {applied} SST translation(s) (pending rows only)</source>
+        <translation>Імпортовано перекладів SST: {applied} (лише очікуючі рядки)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {n} glossary term(s)</source>
+        <translation>Імпортовано термінів глосарія: {n}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Jumped to {text}</source>
+        <translation>Перехід до {text}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Log file: {log_path}</source>
+        <translation>Файл журналу: {log_path}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long multi-sentence string ({n} sentences)</source>
+        <translation>Довгий рядок із кількох речень (речень: {n})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long source text ({n} chars) — AI may drift near the end</source>
+        <translation>Довгий вихідний текст ({n} символів) — ШІ може відхилитися ближче до кінця</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro load failed: {e}</source>
+        <translation>Не вдалося завантажити макрос: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro modified {modified} row(s)</source>
+        <translation>Макрос змінив рядків: {modified}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro save failed: {e}</source>
+        <translation>Не вдалося зберегти макрос: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro saved to {}</source>
+        <translation>Макрос збережено до {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro would modify {count} row(s)</source>
+        <translation>Макрос змінить рядків: {count}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Migrated {filled} translation(s) from the prior plugin</source>
+        <translation>Перенесено перекладів із попереднього плагіна: {filled}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No row matches: {text}</source>
+        <translation>Немає рядка за запитом: {text}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No spell-check dictionary for {lang} — install hunspell or aspell</source>
+        <translation>Немає словника перевірки орфографії для {lang} — встановіть hunspell або aspell</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open failed: {e}</source>
+        <translation>Не вдалося відкрити: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open this URL to approve: {url}</source>
+        <translation>Відкрийте це посилання для підтвердження: {url}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Previewing &apos;{name}&apos; — Save to keep it</source>
+        <translation>Попередній перегляд &apos;{name}&apos; — натисніть «Зберегти», щоб залишити</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Processing… (state: {state})</source>
+        <translation>Обробка… (стан: {state})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Project ({label}) loaded</source>
+        <translation>Проєкт ({label}) завантажено</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected terms save failed: {e}</source>
+        <translation>Не вдалося зберегти захищені терміни: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report export failed: {e}</source>
+        <translation>Не вдалося експортувати звіт якості: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report exported to {}</source>
+        <translation>Звіт якості експортовано до {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report import failed: {e}</source>
+        <translation>Не вдалося імпортувати звіт якості: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Queued {count} row(s) for AI retranslation</source>
+        <translation>У черзі на повторний AI-переклад рядків: {count}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Recovered {restored} translation(s)</source>
+        <translation>Відновлено перекладів: {restored}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Replaced in {changed} row(s)</source>
+        <translation>Замінено в рядках: {changed}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Request failed: {e}</source>
+        <translation>Не вдалося виконати запит: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Robot ({name})</source>
+        <translation>Робот ({name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST export failed: {e}</source>
+        <translation>Не вдалося експортувати SST: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST import failed: {e}</source>
+        <translation>Не вдалося імпортувати SST: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Save failed: {e}</source>
+        <translation>Не вдалося зберегти: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {}</source>
+        <translation>Збережено {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {} protected term(s)</source>
+        <translation>Збережено захищених термінів: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Scanning {} …</source>
+        <translation>Сканування {} …</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search decode failed: {e}</source>
+        <translation>Не вдалося декодувати результати пошуку: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search failed: {e}</source>
+        <translation>Не вдалося виконати пошук: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search request failed: {e}</source>
+        <translation>Не вдалося виконати пошуковий запит: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session file not found: {}</source>
+        <translation>Файл сеансу не знайдено: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session open failed: {e}</source>
+        <translation>Не вдалося відкрити сеанс: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session save failed: {e}</source>
+        <translation>Не вдалося зберегти сеанс: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings export failed: {e}</source>
+        <translation>Не вдалося експортувати налаштування: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings exported to {}</source>
+        <translation>Налаштування експортовано до {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings import failed: {e}</source>
+        <translation>Не вдалося імпортувати налаштування: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings imported from {}</source>
+        <translation>Налаштування імпортовано з {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings save failed: {e}</source>
+        <translation>Не вдалося зберегти налаштування: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Source has {orig_nl} line break(s), translation has {trans_nl}</source>
+        <translation>В оригіналі розривів рядків: {orig_nl}, у перекладі: {trans_nl}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Speaker: {}</source>
+        <translation>Мовець: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Spell check found {found} word(s)</source>
+        <translation>Перевірка орфографії знайшла слів: {found}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>String {} — {}</source>
+        <translation>Рядок {} — {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX export failed: {e}</source>
+        <translation>Не вдалося експортувати TBX: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX import failed: {e}</source>
+        <translation>Не вдалося імпортувати TBX: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TMX export failed: {e}</source>
+        <translation>Не вдалося експортувати TMX: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT export failed: {e}</source>
+        <translation>Не вдалося експортувати TXT: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT import failed: {e}</source>
+        <translation>Не вдалося імпортувати TXT: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{editing_name}&apos; deleted</source>
+        <translation>Тему &apos;{editing_name}&apos; видалено</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{name}&apos; saved</source>
+        <translation>Тему &apos;{name}&apos; збережено</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme delete failed: {e}</source>
+        <translation>Не вдалося видалити тему: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme import failed: {e}</source>
+        <translation>Не вдалося імпортувати тему: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme save failed: {e}</source>
+        <translation>Не вдалося зберегти тему: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Training-data export failed: {e}</source>
+        <translation>Не вдалося експортувати навчальні дані: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translate All Pending ({target_name})</source>
+        <translation>Перекласти всі очікуючі ({target_name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translating {} strings…</source>
+        <translation>Переклад рядків: {}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation complete — {msg}</source>
+        <translation>Переклад завершено — {msg}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation error: {err}</source>
+        <translation>Помилка перекладу: {err}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory loaded: {} entries</source>
+        <translation>Пам’ять перекладів завантажено: записів — {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory resolved {tm_hits} string(s)</source>
+        <translation>Пам’ять перекладів зіставила рядків: {tm_hits}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Unknown command: {other}</source>
+        <translation>Невідома команда: {other}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Update available: v{tag}</source>
+        <translation>Доступне оновлення: v{tag}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD apply failed: {e}</source>
+        <translation>Не вдалося застосувати VMAD: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD scan failed: {e}</source>
+        <translation>Не вдалося просканувати VMAD: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Version {}</source>
+        <translation>Версія {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Young adult {gender}</source>
+        <translation>Молода людина ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No voice clip found for {form_id}</source>
+        <translation>Голосовий фрагмент для {form_id} не знайдено</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Contains 5+ identical consecutive characters: &quot;{snippet}&quot;</source>
+        <translation>Містить 5+ однакових послідовних символів: &quot;{snippet}&quot;</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Deleted session &quot;{name}&quot;</source>
+        <translation>Сеанс &quot;{name}&quot; видалено</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Loaded session &quot;{name}&quot; ({restored} translation(s))</source>
+        <translation>Сеанс &quot;{name}&quot; завантажено (перекладів: {restored})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected &quot;{term}&quot;</source>
+        <translation>Захищено &quot;{term}&quot;</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved session &quot;{name}&quot;</source>
+        <translation>Сеанс &quot;{name}&quot; збережено</translation>
+    </message>
+</context>
 </TS>

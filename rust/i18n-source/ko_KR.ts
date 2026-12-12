@@ -10216,4 +10216,567 @@ Check the ones to add to the protection list. Edit category as needed.
         <translation>새 소식</translation>
     </message>
 </context>
+<context>
+    <name>RustUi</name>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>A theme named &apos;{name}&apos; already exists</source>
+        <translation>&apos;{name}&apos;이라는 이름의 테마가 이미 존재합니다.</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check finished — {flagged} row(s) flagged</source>
+        <translation>AI 품질 검사 완료 — 표시된 행: {flagged}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>AI quality check running on {total} row(s)…</source>
+        <translation>AI 품질 검사 진행 중: {total}개 행…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Added {added} official glossary term(s)</source>
+        <translation>공식 용어집 항목 추가: {added}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Applied to {applied} identical source(s)</source>
+        <translation>동일한 원문 {applied}개에 적용했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned profile &apos;{pid}&apos; to {row_id_hex}</source>
+        <translation>&apos;{pid}&apos; 프로필을 {row_id_hex}에 지정했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Assigned {profile_id} to the selected row</source>
+        <translation>선택한 행에 {profile_id}을(를) 지정했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Auto-fix: {fixed} row(s) repaired</source>
+        <translation>자동 수정: {fixed}개 행을 복구했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Built-in: {default_rule}</source>
+        <translation>기본 제공: {default_rule}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV export failed: {e}</source>
+        <translation>CSV 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>CSV import failed: {e}</source>
+        <translation>CSV 가져오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read new file: {e}</source>
+        <translation>새 파일을 읽을 수 없습니다: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cannot read old file: {e}</source>
+        <translation>이전 파일을 읽을 수 없습니다: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Cleared profile for {row_id_hex}</source>
+        <translation>{row_id_hex}의 프로필을 지웠습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not open {name}: {e}</source>
+        <translation>{name}을(를) 열 수 없습니다: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Could not save protected term: {e}</source>
+        <translation>보호 용어를 저장할 수 없습니다: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Crowd ({})</source>
+        <translation>군중 ({})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decode failed: {e}</source>
+        <translation>디코딩 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Decoded: {}</source>
+        <translation>디코딩됨: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Download failed: {e}</source>
+        <translation>다운로드 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Downloading {}…</source>
+        <translation>다운로드 중: {}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Elderly {gender}</source>
+        <translation>노년 ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Export failed: {e}</source>
+        <translation>내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Exported to {}</source>
+        <translation>내보냈습니다: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Extra game tag in translation not present in original ({extra}× extra)</source>
+        <translation>원문에 없는 추가 게임 태그가 번역에 있습니다 ({extra}× 초과)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Failed: {e}</source>
+        <translation>실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Files: {e}</source>
+        <translation>파일: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Flag set. Original saved to {}</source>
+        <translation>플래그를 설정했습니다. 원본 저장 위치: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Game tag missing from translation ({short}× short)</source>
+        <translation>번역에 게임 태그가 없습니다 ({short}× 부족)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Global: {global_len} terms</source>
+        <translation>전역 용어: {global_len}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Glossary save failed: {e}</source>
+        <translation>용어집 저장 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>ID {}</source>
+        <translation>ID {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported theme &apos;{name}&apos;</source>
+        <translation>&apos;{name}&apos; 테마를 가져왔습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {added} lore file(s)</source>
+        <translation>설정 파일 가져오기: {added}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {applied} SST translation(s) (pending rows only)</source>
+        <translation>SST 번역 가져오기: {applied}개 (대기 중인 행만)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Imported {n} glossary term(s)</source>
+        <translation>용어집 항목 가져오기: {n}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Jumped to {text}</source>
+        <translation>{text}(으)로 이동했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Log file: {log_path}</source>
+        <translation>로그 파일: {log_path}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long multi-sentence string ({n} sentences)</source>
+        <translation>여러 문장으로 된 긴 문자열 (문장 {n}개)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Long source text ({n} chars) — AI may drift near the end</source>
+        <translation>긴 원문 ({n}자) — AI가 끝부분에서 흐트러질 수 있습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro load failed: {e}</source>
+        <translation>매크로 불러오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro modified {modified} row(s)</source>
+        <translation>매크로로 수정한 행: {modified}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro save failed: {e}</source>
+        <translation>매크로 저장 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro saved to {}</source>
+        <translation>매크로를 저장했습니다: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Macro would modify {count} row(s)</source>
+        <translation>매크로로 수정될 행: {count}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Migrated {filled} translation(s) from the prior plugin</source>
+        <translation>이전 플러그인에서 번역 {filled}개를 이전했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No row matches: {text}</source>
+        <translation>일치하는 행이 없습니다: {text}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No spell-check dictionary for {lang} — install hunspell or aspell</source>
+        <translation>{lang} 맞춤법 사전이 없습니다 — hunspell 또는 aspell을 설치하세요</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open failed: {e}</source>
+        <translation>열기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Open this URL to approve: {url}</source>
+        <translation>승인하려면 이 주소를 여세요: {url}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Previewing &apos;{name}&apos; — Save to keep it</source>
+        <translation>&apos;{name}&apos; 미리 보기 중 — 유지하려면 저장하세요</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Processing… (state: {state})</source>
+        <translation>처리 중… (상태: {state})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Project ({label}) loaded</source>
+        <translation>프로젝트({label})를 불러왔습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected terms save failed: {e}</source>
+        <translation>보호 용어 저장 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report export failed: {e}</source>
+        <translation>품질 보고서 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report exported to {}</source>
+        <translation>품질 보고서를 내보냈습니다: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Quality report import failed: {e}</source>
+        <translation>품질 보고서 가져오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Queued {count} row(s) for AI retranslation</source>
+        <translation>AI 재번역 대기열에 행 {count}개를 추가했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Recovered {restored} translation(s)</source>
+        <translation>번역 복구: {restored}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Replaced in {changed} row(s)</source>
+        <translation>{changed}개 행에서 바꿨습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Request failed: {e}</source>
+        <translation>요청 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Robot ({name})</source>
+        <translation>로봇 ({name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST export failed: {e}</source>
+        <translation>SST 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>SST import failed: {e}</source>
+        <translation>SST 가져오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Save failed: {e}</source>
+        <translation>저장 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {}</source>
+        <translation>저장했습니다: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved {} protected term(s)</source>
+        <translation>보호 용어 저장: {}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Scanning {} …</source>
+        <translation>검사 중: {} …</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search decode failed: {e}</source>
+        <translation>검색 결과 디코딩 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search failed: {e}</source>
+        <translation>검색 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Search request failed: {e}</source>
+        <translation>검색 요청 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session file not found: {}</source>
+        <translation>세션 파일을 찾을 수 없습니다: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session open failed: {e}</source>
+        <translation>세션 열기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Session save failed: {e}</source>
+        <translation>세션 저장 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings export failed: {e}</source>
+        <translation>설정 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings exported to {}</source>
+        <translation>설정을 내보냈습니다: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings import failed: {e}</source>
+        <translation>설정 가져오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings imported from {}</source>
+        <translation>설정을 가져왔습니다: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Settings save failed: {e}</source>
+        <translation>설정 저장 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Source has {orig_nl} line break(s), translation has {trans_nl}</source>
+        <translation>원문 줄바꿈: {orig_nl}개, 번역 줄바꿈: {trans_nl}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Speaker: {}</source>
+        <translation>화자: {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Spell check found {found} word(s)</source>
+        <translation>맞춤법 검사에서 {found}개 단어를 찾았습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>String {} — {}</source>
+        <translation>문자열 {} — {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX export failed: {e}</source>
+        <translation>TBX 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TBX import failed: {e}</source>
+        <translation>TBX 가져오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TMX export failed: {e}</source>
+        <translation>TMX 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT export failed: {e}</source>
+        <translation>TXT 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>TXT import failed: {e}</source>
+        <translation>TXT 가져오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{editing_name}&apos; deleted</source>
+        <translation>&apos;{editing_name}&apos; 테마를 삭제했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme &apos;{name}&apos; saved</source>
+        <translation>&apos;{name}&apos; 테마를 저장했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme delete failed: {e}</source>
+        <translation>테마 삭제 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme import failed: {e}</source>
+        <translation>테마 가져오기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Theme save failed: {e}</source>
+        <translation>테마 저장 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Training-data export failed: {e}</source>
+        <translation>학습 데이터 내보내기 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translate All Pending ({target_name})</source>
+        <translation>대기 중인 항목 모두 번역 ({target_name})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translating {} strings…</source>
+        <translation>문자열 번역 중: {}…</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation complete — {msg}</source>
+        <translation>번역 완료 — {msg}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation error: {err}</source>
+        <translation>번역 오류: {err}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory loaded: {} entries</source>
+        <translation>번역 메모리를 불러왔습니다: 항목 {}개</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Translation memory resolved {tm_hits} string(s)</source>
+        <translation>번역 메모리에서 문자열 {tm_hits}개를 찾았습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Unknown command: {other}</source>
+        <translation>알 수 없는 명령: {other}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Update available: v{tag}</source>
+        <translation>업데이트 사용 가능: v{tag}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD apply failed: {e}</source>
+        <translation>VMAD 적용 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>VMAD scan failed: {e}</source>
+        <translation>VMAD 검사 실패: {e}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Version {}</source>
+        <translation>버전 {}</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Young adult {gender}</source>
+        <translation>청년 ({gender})</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>No voice clip found for {form_id}</source>
+        <translation>{form_id}에 대한 음성 클립을 찾을 수 없습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Contains 5+ identical consecutive characters: &quot;{snippet}&quot;</source>
+        <translation>동일한 문자가 5개 이상 연속됩니다: &quot;{snippet}&quot;</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Deleted session &quot;{name}&quot;</source>
+        <translation>세션 &quot;{name}&quot;을(를) 삭제했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Loaded session &quot;{name}&quot; ({restored} translation(s))</source>
+        <translation>세션 &quot;{name}&quot;을(를) 불러왔습니다 (번역 {restored}개)</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Protected &quot;{term}&quot;</source>
+        <translation>&quot;{term}&quot;을(를) 보호했습니다</translation>
+    </message>
+    <message>
+        <location filename="../crates/bs-gui/src" line="0"/>
+        <source>Saved session &quot;{name}&quot;</source>
+        <translation>세션 &quot;{name}&quot;을(를) 저장했습니다</translation>
+    </message>
+</context>
 </TS>

@@ -88,6 +88,7 @@ fn main() {
         target_language: target_lang.clone(),
         source_language: source_lang.clone(),
         glossary: None,
+        ui_strings: false,
     };
 
     let mut pairs: Vec<(String, String)> = Vec::new();

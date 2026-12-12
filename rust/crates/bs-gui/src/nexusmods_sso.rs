@@ -121,7 +121,7 @@ pub fn decode_frame(data: &[u8]) -> Option<(u8, Vec<u8>, usize)> {
 
 /// Browser URL the user opens to authorise the SSO request.
 pub fn build_sso_url(sso_id: &str, slug: &str) -> String {
-    format!("{SSO_WEB_URL}?id={sso_id}&application={slug}")
+    crate::trf!("{SSO_WEB_URL}?id={sso_id}&application={slug}", SSO_WEB_URL = SSO_WEB_URL, sso_id = sso_id, slug = slug)
 }
 
 #[derive(Debug, Clone)]
@@ -225,9 +225,7 @@ pub fn request_api_key(
         };
         if parsed.success == Some(false) {
             let err = parsed.error.unwrap_or_else(|| "unknown error".into());
-            return Err(SsoError::Connection(format!(
-                "Nexus Mods SSO rejected application '{slug}': {err}"
-            )));
+            return Err(SsoError::Connection(crate::trf!("Nexus Mods SSO rejected application '{slug}': {err}", slug = slug, err = err)));
         }
         if let Some(data) = &parsed.data {
             if let Some(t) = &data.connection_token {
@@ -257,7 +255,7 @@ pub fn request_api_key(
 fn connect_socket() -> Result<TlsStream, String> {
     use rustls::pki_types::ServerName;
 
-    let tcp = TcpStream::connect((SSO_WS_HOST, 443)).map_err(|e| format!("SSO connect: {e}"))?;
+    let tcp = TcpStream::connect((SSO_WS_HOST, 443)).map_err(|e| crate::trf!("SSO connect: {e}", e = e))?;
     tcp.set_read_timeout(Some(Duration::from_millis(250)))
         .map_err(|e| e.to_string())?;
     tcp.set_nodelay(true).ok();
@@ -271,13 +269,13 @@ fn connect_socket() -> Result<TlsStream, String> {
     let provider = rustls::crypto::aws_lc_rs::default_provider();
     let config = rustls::ClientConfig::builder_with_provider(provider.into())
         .with_safe_default_protocol_versions()
-        .map_err(|e| format!("SSO TLS config: {e}"))?
+        .map_err(|e| crate::trf!("SSO TLS config: {e}", e = e))?
         .with_root_certificates(roots)
         .with_no_client_auth();
     let server_name =
-        ServerName::try_from(SSO_WS_HOST.to_string()).map_err(|e| format!("SSO hostname: {e}"))?;
+        ServerName::try_from(SSO_WS_HOST.to_string()).map_err(|e| crate::trf!("SSO hostname: {e}", e = e))?;
     let connection = rustls::ClientConnection::new(std::sync::Arc::new(config), server_name)
-        .map_err(|e| format!("SSO TLS: {e}"))?;
+        .map_err(|e| crate::trf!("SSO TLS: {e}", e = e))?;
     Ok(rustls::StreamOwned::new(connection, tcp))
 }
 
@@ -309,14 +307,14 @@ impl WebSocket {
         );
         stream
             .write_all(request.as_bytes())
-            .map_err(|e| format!("SSO handshake write: {e}"))?;
+            .map_err(|e| crate::trf!("SSO handshake write: {e}", e = e))?;
         // read until \r\n\r\n, keeping any frame bytes that follow the header
         let mut resp = Vec::new();
         let mut chunk = [0u8; 4096];
         loop {
             let n = stream
                 .read(&mut chunk)
-                .map_err(|e| format!("SSO handshake read: {e}"))?;
+                .map_err(|e| crate::trf!("SSO handshake read: {e}", e = e))?;
             if n == 0 {
                 return Err("SSO server closed during handshake".into());
             }
@@ -327,7 +325,7 @@ impl WebSocket {
             if let Some(pos) = find_subslice(&resp, b"\r\n\r\n") {
                 let status_line = String::from_utf8_lossy(&resp[..pos]);
                 if !status_line.contains(" 101 ") {
-                    return Err(format!("SSO handshake failed: {status_line}"));
+                    return Err(crate::trf!("SSO handshake failed: {status_line}", status_line = status_line));
                 }
                 let rest = resp[pos + 4..].to_vec();
                 return Ok(Self {
@@ -374,7 +372,7 @@ impl WebSocket {
         let frame = encode_frame(text.as_bytes(), OP_TEXT, None);
         self.stream
             .write_all(&frame)
-            .map_err(|e| format!("SSO socket write: {e}"))
+            .map_err(|e| crate::trf!("SSO socket write: {e}", e = e))
     }
 
     /// Read one text message, giving up after `slice` without a full frame.

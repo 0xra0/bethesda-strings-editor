@@ -16,6 +16,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 
+use crate::poison;
+
 /// Where `run-strata-qwen4.sh` serves by default.
 pub const DEFAULT_URL: &str = "http://127.0.0.1:8087";
 /// The model the Strata fork runs (used for both translation and QA).
@@ -113,7 +115,7 @@ pub fn protect_source(
     protector: &SharedProtector,
     source: &str,
 ) -> (String, std::collections::HashMap<String, String>) {
-    let mut guard = protector.lock().unwrap();
+    let mut guard = poison::lock(protector);
     guard.protect_text(source, None)
 }
 
@@ -123,7 +125,7 @@ pub fn restore_translation(
     token_map: &std::collections::HashMap<String, String>,
     protected_text: &str,
 ) -> String {
-    let guard = protector.lock().unwrap();
+    let guard = poison::lock(protector);
     guard.restore_text(translated, token_map, protected_text)
 }
 
@@ -284,7 +286,7 @@ pub fn chat_once(
             Ok(response) => {
                 let json: serde_json::Value = response
                     .into_json()
-                    .map_err(|e| format!("Strata sent a malformed response: {e}"))?;
+                    .map_err(|e| crate::trf!("Strata sent a malformed response: {e}", e = e))?;
                 return parse_chat_response(&json);
             }
             Err(ureq::Error::Status(code, response)) => {
@@ -313,7 +315,7 @@ pub fn chat_once(
                     std::thread::sleep(std::time::Duration::from_secs(backoff_secs(attempt)));
                     continue;
                 }
-                return Err(format!("cannot reach Strata at {url}: {other}"));
+                return Err(crate::trf!("cannot reach Strata at {url}: {other}", url = url, other = other));
             }
         }
     }
@@ -345,12 +347,12 @@ fn describe_http_error(code: u16, detail: &str, retry_after: Option<u64>, attemp
         _ => String::new(),
     };
     let waited = retry_after
-        .map(|s| format!(" (server asked to retry after {s}s)"))
+        .map(|s| crate::trf!(" (server asked to retry after {s}s)", s = s))
         .unwrap_or_default();
     if detail.is_empty() {
-        format!("Strata HTTP {code} after {attempts} attempt(s){waited}.{hint}")
+        crate::trf!("Strata HTTP {code} after {attempts} attempt(s){waited}.{hint}", code = code, attempts = attempts, waited = waited, hint = hint)
     } else {
-        format!("Strata HTTP {code} after {attempts} attempt(s){waited}: {detail}{hint}")
+        crate::trf!("Strata HTTP {code} after {attempts} attempt(s){waited}: {detail}{hint}", code = code, attempts = attempts, waited = waited, detail = detail, hint = hint)
     }
 }
 
@@ -396,7 +398,7 @@ pub fn start_batch(
                 return;
             }
             let next = {
-                let mut q = queue.lock().unwrap();
+                let mut q = poison::lock(&queue);
                 q.pop()
             };
             let Some(req) = next else { return };
@@ -423,7 +425,7 @@ pub fn start_batch(
             // Per-string glossary terms, appended where the prompt builder puts them.
             let system_prompt = match &cfg.glossary {
                 Some(g) => {
-                    let snippet = g.lock().unwrap().build_prompt_snippet(&req.source);
+                    let snippet = poison::lock(g).build_prompt_snippet(&req.source);
                     with_glossary_snippet(&base_system, &snippet)
                 }
                 None => base_system,
@@ -442,7 +444,7 @@ pub fn start_batch(
             // Lore context per string (user turn, prefixed like Python's to_prompt).
             let lore_prefix = match &cfg.lore {
                 Some(lore) => {
-                    let snippet = lore.lock().unwrap().get_snippet(&req.source);
+                    let snippet = poison::lock(lore).get_snippet(&req.source);
                     if snippet.is_empty() {
                         String::new()
                     } else {
@@ -609,7 +611,7 @@ pub fn start_ai_qc_batch(
                 return;
             }
             let next = {
-                let mut q = queue.lock().unwrap();
+                let mut q = poison::lock(&queue);
                 q.pop()
             };
             let Some(item) = next else { return };

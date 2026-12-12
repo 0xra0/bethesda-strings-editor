@@ -174,7 +174,7 @@ pub fn parse_wav_duration(bytes: &[u8]) -> f32 {
 
 /// Deterministic cache filename component from synthesis parameters.
 pub fn cache_key(text: &str, voice: &str, engine: &str) -> String {
-    let digest = sha2_bytes(&format!("{text}|{voice}|{engine}"));
+    let digest = sha2_bytes(&crate::trf!("{text}|{voice}|{engine}", text = text, voice = voice, engine = engine));
     digest[..24].to_string()
 }
 
@@ -202,7 +202,7 @@ fn espeak_voice(voice: &str) -> &str {
 
 /// Words-per-minute for espeak-ng (`-s`). Game dialogue is read slower than the
 /// espeak default of 175 WPM.
-const ESPEAK_SPEED: u32 = 130;
+pub const DEFAULT_ESPEAK_SPEED: u32 = 130;
 
 pub fn espeak_available(binary: &str) -> bool {
     which(binary)
@@ -210,6 +210,27 @@ pub fn espeak_available(binary: &str) -> bool {
 
 pub fn piper_available(binary: &str) -> bool {
     which(binary)
+}
+
+/// Resolve the user's Piper settings into the argument pair `synthesize` takes.
+///
+/// Returns `None` when no voice model is configured. This is the rule that was
+/// previously duplicated in the audio panel and the settings page: a binary
+/// with no model must disable Piper entirely, because `synthesize` only tries
+/// it when *both* are `Some`. Passing the binary alone made the neural engine
+/// unreachable while the fallback silently took over.
+///
+/// An empty binary means "look for `piper` on PATH".
+pub fn piper_args(binary: &str, model: &str) -> Option<(String, std::path::PathBuf)> {
+    let model = model.trim();
+    if model.is_empty() {
+        return None;
+    }
+    let binary = match binary.trim() {
+        "" => "piper".to_string(),
+        b => b.to_string(),
+    };
+    Some((binary, std::path::PathBuf::from(model)))
 }
 
 fn which(binary: &str) -> bool {
@@ -315,8 +336,10 @@ pub fn synthesize_piper(text: &str, model: &Path, output_path: &Path, binary: &s
         .unwrap_or(false)
 }
 
-/// Synthesize with the best available engine: Piper when configured and
-/// present, else eSpeak-NG. `None` when neither can run.
+/// Synthesize with the configured engine. `auto` prefers Piper when fully
+/// configured and falls back to eSpeak-NG; an explicit engine disables the
+/// other path. `None` when no permitted engine can run.
+#[allow(clippy::too_many_arguments)] // engine choice + three fallback knobs
 pub fn synthesize(
     text: &str,
     voice: &str,
@@ -324,7 +347,11 @@ pub fn synthesize(
     piper_binary: Option<&str>,
     piper_model: Option<&Path>,
     espeak_binary: &str,
+    espeak_speed: u32,
+    engine: &str,
 ) -> Option<TtsResult> {
+    let want_piper = !engine.eq_ignore_ascii_case("espeak");
+    let want_espeak = !engine.eq_ignore_ascii_case("piper");
     let key = cache_key(
         text,
         &piper_model
@@ -332,22 +359,24 @@ pub fn synthesize(
             .unwrap_or_default(),
         "piper",
     );
-    if let (Some(binary), Some(model)) = (piper_binary, piper_model) {
-        if piper_available(binary) {
-            let output_path = cache_dir.join(format!("piper_{key}.wav"));
-            if synthesize_piper(text, model, &output_path, binary) {
-                return Some(TtsResult {
-                    duration: wav_duration(&output_path),
-                    audio_path: output_path,
-                    engine: "piper",
-                });
+    if want_piper {
+        if let (Some(binary), Some(model)) = (piper_binary, piper_model) {
+            if piper_available(binary) {
+                let output_path = cache_dir.join(crate::trf!("piper_{key}.wav", key = key));
+                if synthesize_piper(text, model, &output_path, binary) {
+                    return Some(TtsResult {
+                        duration: wav_duration(&output_path),
+                        audio_path: output_path,
+                        engine: "piper",
+                    });
+                }
             }
         }
     }
     let espeak_key = cache_key(text, voice, "espeak");
-    if espeak_available(espeak_binary) {
-        let output_path = cache_dir.join(format!("espeak_{espeak_key}.wav"));
-        if synthesize_espeak(text, voice, &output_path, espeak_binary, ESPEAK_SPEED) {
+    if want_espeak && espeak_available(espeak_binary) {
+        let output_path = cache_dir.join(crate::trf!("espeak_{espeak_key}.wav", espeak_key = espeak_key));
+        if synthesize_espeak(text, voice, &output_path, espeak_binary, espeak_speed) {
             return Some(TtsResult {
                 duration: wav_duration(&output_path),
                 audio_path: output_path,

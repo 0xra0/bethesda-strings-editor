@@ -93,6 +93,7 @@ fn diagnose_coverage_false_positive() {
         target_language: "uk".into(),
         source_language: "ru".into(),
         glossary: None,
+        ui_strings: false,
     };
     let source = "Назначить <Alias.CurrentName=Crew08>";
     let translated = "Призначити <Alias.CurrentName=Crew08>";
