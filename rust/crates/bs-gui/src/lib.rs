@@ -43,6 +43,7 @@ pub mod theme;
 pub mod tools_window;
 pub mod translation_cache;
 pub mod translation_memory;
+pub mod word_checker;
 pub mod tts_engine;
 pub mod updater;
 
