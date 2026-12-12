@@ -36,6 +36,8 @@ pub struct SettingsState {
     pub sso_status: Option<String>,
     /// A Sign-in request the app should run in the background.
     pub sso_request: bool,
+    /// Appearance → Theme Editor… was clicked; the app owns the window.
+    pub open_theme_editor: bool,
 }
 
 impl SettingsState {
@@ -49,7 +51,12 @@ impl SettingsState {
 }
 
 /// Render the settings window. Returns true when the user pressed Save.
-pub fn draw(ctx: &egui::Context, state: &mut SettingsState, settings: &mut AppSettings) -> bool {
+pub fn draw(
+    ctx: &egui::Context,
+    state: &mut SettingsState,
+    settings: &mut AppSettings,
+    theme_names: &[String],
+) -> bool {
     if !state.open {
         return false;
     }
@@ -78,7 +85,9 @@ pub fn draw(ctx: &egui::Context, state: &mut SettingsState, settings: &mut AppSe
                     SettingsTab::Backend => draw_backend(ui, settings, state),
                     SettingsTab::Language => draw_language(ui, settings),
                     SettingsTab::Prompt => draw_prompt(ui, settings, state),
-                    SettingsTab::Appearance => draw_appearance(ui, settings),
+                    SettingsTab::Appearance => {
+                        draw_appearance(ui, settings, state, theme_names)
+                    }
                     SettingsTab::Nexus => draw_nexus(ui, settings, state),
                 });
 
@@ -535,22 +544,30 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
     );
 }
 
-fn draw_appearance(ui: &mut egui::Ui, settings: &mut AppSettings) {
+fn draw_appearance(
+    ui: &mut egui::Ui,
+    settings: &mut AppSettings,
+    state: &mut SettingsState,
+    theme_names: &[String],
+) {
     ui.heading("Appearance");
     ui.horizontal(|ui| {
         ui.label("Theme:");
         egui::ComboBox::from_id_salt("theme")
             .selected_text(settings.theme.clone())
             .show_ui(ui, |ui| {
-                for theme in crate::app::THEMES {
+                for theme in theme_names {
                     if ui
-                        .selectable_label(settings.theme == *theme, *theme)
+                        .selectable_label(settings.theme == *theme, theme)
                         .clicked()
                     {
-                        settings.theme = (*theme).to_string();
+                        settings.theme = theme.clone();
                     }
                 }
             });
+        if ui.button("Theme Editor…").clicked() {
+            state.open_theme_editor = true;
+        }
     });
     ui.horizontal(|ui| {
         ui.label("UI font size:");

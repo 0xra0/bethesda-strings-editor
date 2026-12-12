@@ -240,6 +240,20 @@ pub struct EditorApp {
     pub show_about: bool,
     pub show_shortcuts: bool,
 
+    // Custom themes (egui flavor of gui/theme_dialog.py).
+    pub custom_themes: Vec<crate::theme::CustomTheme>,
+    pub show_theme_editor: bool,
+    pub theme_editor_index: usize,
+    pub theme_editor_loaded: String,
+    pub theme_editor_form: crate::theme::CustomTheme,
+    pub theme_new_name: String,
+    pub theme_editor_status: String,
+
+    // Right-click "Assign Character Profile…" on a table row.
+    pub show_profile_assign: bool,
+    pub profile_assign_row: Option<usize>,
+    pub profile_assign_selected: usize,
+
     // Pre-batch player-gender nudge: the only_selected flag of the batch that
     // was paused, so "Set Gender…" can resume it.
     pub gender_nudge_batch: Option<bool>,
@@ -311,6 +325,7 @@ impl EditorApp {
             .unwrap_or(2);
         let _ = &mut settings;
         let config_dir = crate::settings::config_dir();
+        let custom_themes = crate::theme::load_custom_themes(&config_dir);
         // Install persisted prompt customizations and player gender so the very
         // first batch uses them (the settings window can change them later).
         crate::prompts::set_prompt_customizations(
@@ -348,6 +363,7 @@ impl EditorApp {
             profiles: crate::profiles::ProfileManager::new(&config_dir),
             assignments: crate::profiles::ProfileAssignments::new(&config_dir),
             profile_formality: "neutral".into(),
+            custom_themes,
             settings,
             theme_index,
             ..Default::default()
@@ -2511,10 +2527,19 @@ impl EditorApp {
                 self.update_result = Some(slot);
                 self.status_message = "Checking for updates…".into();
             }
+            "theme_editor" => {
+                self.palette_open = false;
+                self.show_theme_editor = true;
+            }
             "theme" => {
-                // cycle to the next built-in theme
-                self.theme_index = (self.theme_index + 1) % THEMES.len();
-                self.settings.theme = THEMES[self.theme_index].to_string();
+                // Cycle through built-ins *and* saved custom themes.
+                let names = self.theme_names();
+                let current = names
+                    .iter()
+                    .position(|n| n == &self.settings.theme)
+                    .unwrap_or(0);
+                let next = (current + 1) % names.len().max(1);
+                self.settings.theme = names.get(next).cloned().unwrap_or_else(|| "Slate".into());
                 let _ = self.settings.save_settings();
             }
             other => self.status_message = format!("Unknown command: {other}"),
@@ -4629,11 +4654,432 @@ impl EditorApp {
         }
         self.status_message = format!("Applied to {applied} identical source(s)");
     }
+
+    /// Built-ins first, then saved custom themes. Used by both the settings
+    /// combo and the F6 cycle so a custom theme is a first-class choice.
+    fn theme_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = THEMES.iter().map(|t| (*t).to_string()).collect();
+        for t in &self.custom_themes {
+            if t.name.trim().is_empty() {
+                continue;
+            }
+            if !names.iter().any(|n| n.eq_ignore_ascii_case(&t.name)) {
+                names.push(t.name.clone());
+            }
+        }
+        names
+    }
+
+    fn valid_theme_name(name: &str) -> bool {
+        let name = name.trim();
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == ' ' || c == '-' || c == '_')
+    }
+
+    fn persist_custom_themes(&mut self) -> Result<(), String> {
+        crate::theme::save_custom_themes(&crate::settings::config_dir(), &self.custom_themes)
+            .map_err(|e| e.to_string())
+    }
+
+    fn seed_theme_form_from(&mut self, name: &str) {
+        if let Some(t) = self.custom_themes.iter().find(|t| t.name == name) {
+            self.theme_editor_form = t.clone();
+            return;
+        }
+        let mut form = crate::theme::CustomTheme {
+            name: name.to_string(),
+            ..Default::default()
+        };
+        if let Some(v) = crate::theme::visuals_for(name, &self.custom_themes) {
+            form.panel_fill = crate::theme::color_to_hex(v.panel_fill);
+            form.window_fill = crate::theme::color_to_hex(v.window_fill);
+            form.selection = crate::theme::color_to_hex(v.selection.bg_fill);
+            form.hover = crate::theme::color_to_hex(v.widgets.hovered.bg_fill);
+            form.text = v
+                .override_text_color
+                .map(crate::theme::color_to_hex)
+                .unwrap_or_else(|| {
+                    crate::theme::color_to_hex(v.widgets.noninteractive.text_color())
+                });
+        }
+        self.theme_editor_form = form;
+    }
+
+    /// Theme Manager — create/edit/save/delete/import/export themes. QSS is a
+    /// Qt concept, so export is JSON with the egui color fields instead.
+    fn draw_theme_editor(&mut self, ctx: &egui::Context) {
+        if !self.show_theme_editor {
+            return;
+        }
+        let mut names = self.theme_names();
+        // An unsaved draft is a temporary list entry. Without it the next frame
+        // resets the out-of-range index to the first built-in and silently
+        // overwrites the form the user is editing.
+        let draft = self.theme_editor_form.name.trim().to_string();
+        if !draft.is_empty() && !names.iter().any(|n| n == &draft) {
+            names.push(draft.clone());
+        }
+        if self.theme_editor_index >= names.len() {
+            self.theme_editor_index = 0;
+        }
+        let selected = names
+            .get(self.theme_editor_index)
+            .cloned()
+            .unwrap_or_default();
+        if self.theme_editor_loaded != selected
+            && (THEMES.contains(&selected.as_str())
+                || self.custom_themes.iter().any(|t| t.name == selected))
+        {
+            self.seed_theme_form_from(&selected);
+            self.theme_editor_loaded = selected.clone();
+        }
+        let editing_name = self.theme_editor_form.name.trim().to_string();
+        let builtin = THEMES.contains(&editing_name.as_str());
+
+        let mut open = self.show_theme_editor;
+        egui::Window::new("Theme Manager")
+            .open(&mut open)
+            .default_width(880.0)
+            .default_height(560.0)
+            .resizable(true)
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_min_width(230.0);
+                        ui.label(egui::RichText::new("Available themes").strong());
+                        egui::ScrollArea::vertical()
+                            .max_height(400.0)
+                            .show(ui, |ui| {
+                                for (i, name) in names.iter().enumerate() {
+                                    let custom =
+                                        self.custom_themes.iter().any(|t| &t.name == name);
+                                    let label = if custom {
+                                        format!("✏ {name}  (custom)")
+                                    } else {
+                                        name.clone()
+                                    };
+                                    if ui
+                                        .selectable_label(self.theme_editor_index == i, label)
+                                        .clicked()
+                                    {
+                                        self.theme_editor_index = i;
+                                    }
+                                }
+                            });
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.theme_new_name)
+                                    .hint_text("New theme name")
+                                    .desired_width(130.0),
+                            );
+                            if ui.button("New").clicked() {
+                                let name = self.theme_new_name.trim().to_string();
+                                if !Self::valid_theme_name(&name) {
+                                    self.theme_editor_status =
+                                        "Name may only use letters, digits, spaces, - and _".into();
+                                } else if names.iter().any(|n| n == &name) {
+                                    self.theme_editor_status =
+                                        format!("A theme named '{name}' already exists");
+                                } else {
+                                    let mut form = self.theme_editor_form.clone();
+                                    form.name = name.clone();
+                                    form.description.clear();
+                                    self.theme_editor_form = form;
+                                    self.theme_editor_loaded = name.clone();
+                                    self.theme_editor_index = names.len();
+                                    self.theme_new_name.clear();
+                                    self.theme_editor_status =
+                                        format!("'{name}' is unsaved — click Save");
+                                }
+                            }
+                        });
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add_enabled(!builtin, egui::Button::new("Save"))
+                                .clicked()
+                            {
+                                let name = self.theme_editor_form.name.trim().to_string();
+                                if !Self::valid_theme_name(&name) {
+                                    self.theme_editor_status = "Enter a valid theme name".into();
+                                } else if THEMES.contains(&name.as_str()) {
+                                    self.theme_editor_status =
+                                        "Built-in names cannot be overwritten".into();
+                                } else if self.theme_editor_form.visuals().is_none() {
+                                    self.theme_editor_status =
+                                        "Every color must be a #rrggbb value".into();
+                                } else {
+                                    // Renaming an existing custom theme must not
+                                    // leave the old copy behind.
+                                    let previous = self.theme_editor_loaded.trim();
+                                    if !previous.is_empty()
+                                        && previous != name
+                                        && !THEMES.contains(&previous)
+                                    {
+                                        if let Some(i) =
+                                            self.custom_themes.iter().position(|t| t.name == previous)
+                                        {
+                                            self.custom_themes.remove(i);
+                                        }
+                                    }
+                                    let existing = self
+                                        .custom_themes
+                                        .iter()
+                                        .position(|t| t.name == name);
+                                    let form = self.theme_editor_form.clone();
+                                    match existing {
+                                        Some(i) => self.custom_themes[i] = form,
+                                        None => self.custom_themes.push(form),
+                                    }
+                                    self.settings.theme = name.clone();
+                                    self.theme_editor_loaded = name.clone();
+                                    self.status_message = match self.persist_custom_themes() {
+                                        Ok(()) => format!("Theme '{name}' saved"),
+                                        Err(e) => format!("Theme save failed: {e}"),
+                                    };
+                                    let _ = self.settings.save_settings();
+                                }
+                            }
+                            if ui
+                                .add_enabled(!builtin, egui::Button::new("Delete"))
+                                .clicked()
+                            {
+                                if let Some(i) = self
+                                    .custom_themes
+                                    .iter()
+                                    .position(|t| t.name == editing_name)
+                                {
+                                    self.custom_themes.remove(i);
+                                    let result = self.persist_custom_themes();
+                                    self.theme_editor_form = crate::theme::CustomTheme::default();
+                                    self.theme_editor_loaded.clear();
+                                    self.theme_editor_index = 0;
+                                    self.status_message = match result {
+                                        Ok(()) => format!("Theme '{editing_name}' deleted"),
+                                        Err(e) => format!("Theme delete failed: {e}"),
+                                    };
+                                }
+                            }
+                        });
+                        ui.horizontal(|ui| {
+                            if ui.button("Import JSON…").clicked() {
+                                if let Some(path) = rfd::FileDialog::new()
+                                    .add_filter("Theme", &["json"])
+                                    .pick_file()
+                                {
+                                    match std::fs::read_to_string(&path)
+                                        .ok()
+                                        .and_then(|s| serde_json::from_str::<crate::theme::CustomTheme>(&s).ok())
+                                    {
+                                        Some(mut t) => {
+                                            if t.name.trim().is_empty() {
+                                                t.name = path
+                                                    .file_stem()
+                                                    .map(|s| s.to_string_lossy().to_string())
+                                                    .unwrap_or_else(|| "Imported".into());
+                                            }
+                                            let base = t.name.clone();
+                                            let mut suffix = 1;
+                                            while THEMES.contains(&t.name.as_str())
+                                                || self.custom_themes.iter().any(|x| x.name == t.name)
+                                            {
+                                                t.name = format!("{base}_{suffix}");
+                                                suffix += 1;
+                                            }
+                                            let name = t.name.clone();
+                                            self.custom_themes.push(t);
+                                            self.status_message = match self.persist_custom_themes() {
+                                                Ok(()) => format!("Imported theme '{name}'"),
+                                                Err(e) => format!("Theme import failed: {e}"),
+                                            };
+                                        }
+                                        None => {
+                                            self.theme_editor_status =
+                                                "Could not read that theme JSON".into();
+                                        }
+                                    }
+                                }
+                            }
+                            if ui.button("Export JSON…").clicked() {
+                                if let Some(path) =
+                                    rfd::FileDialog::new().add_filter("Theme", &["json"]).save_file()
+                                {
+                                    match serde_json::to_string_pretty(&self.theme_editor_form) {
+                                        Ok(text) => {
+                                            if let Err(e) = std::fs::write(&path, text) {
+                                                self.theme_editor_status =
+                                                    format!("Export failed: {e}");
+                                            }
+                                        }
+                                        Err(e) => {
+                                            self.theme_editor_status = format!("Export failed: {e}");
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    });
+
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        ui.set_min_width(480.0);
+                        ui.horizontal(|ui| {
+                            ui.label("Name:");
+                            ui.add_enabled(
+                                !builtin,
+                                egui::TextEdit::singleline(&mut self.theme_editor_form.name)
+                                    .desired_width(260.0),
+                            );
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Description:");
+                            ui.add_enabled(
+                                !builtin,
+                                egui::TextEdit::singleline(&mut self.theme_editor_form.description)
+                                    .desired_width(260.0),
+                            );
+                        });
+                        ui.separator();
+                        for (label, field) in [
+                            ("Panel:", &mut self.theme_editor_form.panel_fill),
+                            ("Window:", &mut self.theme_editor_form.window_fill),
+                            ("Selection:", &mut self.theme_editor_form.selection),
+                            ("Hover:", &mut self.theme_editor_form.hover),
+                            ("Text:", &mut self.theme_editor_form.text),
+                        ] {
+                            ui.horizontal(|ui| {
+                                ui.label(label);
+                                ui.add_enabled(
+                                    !builtin,
+                                    egui::TextEdit::singleline(field).desired_width(120.0),
+                                );
+                            });
+                        }
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add_enabled(!builtin, egui::Button::new("Preview / Use"))
+                                .clicked()
+                            {
+                                match self.theme_editor_form.visuals() {
+                                    Some(v) => {
+                                        let name = self.theme_editor_form.name.trim().to_string();
+                                        let form = self.theme_editor_form.clone();
+                                        match self
+                                            .custom_themes
+                                            .iter()
+                                            .position(|t| t.name == name)
+                                        {
+                                            Some(i) => self.custom_themes[i] = form,
+                                            None => self.custom_themes.push(form),
+                                        }
+                                        self.settings.theme = name.clone();
+                                        ctx.set_visuals(v);
+                                        self.theme_editor_status =
+                                            format!("Previewing '{name}' — Save to keep it");
+                                    }
+                                    None => {
+                                        self.theme_editor_status =
+                                            "Every color must be a #rrggbb value".into();
+                                    }
+                                }
+                            }
+                            ui.label(
+                                egui::RichText::new(&self.theme_editor_status).small().weak(),
+                            );
+                        });
+                    });
+                });
+            });
+        self.show_theme_editor = open;
+    }
+
+    /// Right-click handler target: assign/clear the character profile for one
+    /// row without going through the full profile editor.
+    fn draw_profile_assign(&mut self, ctx: &egui::Context) {
+        if !self.show_profile_assign {
+            return;
+        }
+        let Some(row_index) = self.profile_assign_row else {
+            self.show_profile_assign = false;
+            return;
+        };
+        let Some((row_id_hex, source_preview)) = self
+            .rows
+            .get(row_index)
+            .map(|r| (r.string_id.clone(), r.source.clone()))
+        else {
+            self.show_profile_assign = false;
+            return;
+        };
+        let ids: Vec<String> = self
+            .profiles
+            .all()
+            .iter()
+            .map(|p| p.profile_id.clone())
+            .collect();
+        if self.profile_assign_selected >= ids.len() {
+            self.profile_assign_selected = 0;
+        }
+
+        let mut open = self.show_profile_assign;
+        let mut assign: Option<String> = None;
+        let mut clear = false;
+        egui::Window::new("Assign Character Profile")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label(format!("String {} — {}", row_id_hex, truncate(&source_preview, 52)));
+                if ids.is_empty() {
+                    ui.label("No profiles yet — create one in Character Profiles…");
+                } else {
+                    egui::ComboBox::from_id_salt("assign_profile")
+                        .selected_text(
+                            ids.get(self.profile_assign_selected)
+                                .cloned()
+                                .unwrap_or_default(),
+                        )
+                        .show_ui(ui, |ui| {
+                            for (i, id) in ids.iter().enumerate() {
+                                if ui
+                                    .selectable_label(self.profile_assign_selected == i, id)
+                                    .clicked()
+                                {
+                                    self.profile_assign_selected = i;
+                                }
+                            }
+                        });
+                    if ui.button("Assign").clicked() {
+                        assign = ids.get(self.profile_assign_selected).cloned();
+                    }
+                }
+                if ui.button("Clear assignment").clicked() {
+                    clear = true;
+                }
+            });
+        self.show_profile_assign = open;
+        let Ok(id) = u32::from_str_radix(row_id_hex.trim(), 16) else {
+            return;
+        };
+        if let Some(pid) = assign {
+            self.assignments.set(id, Some(&pid));
+            self.assignments.save();
+            self.status_message = format!("Assigned profile '{pid}' to {row_id_hex}");
+        } else if clear {
+            self.assignments.set(id, None);
+            self.assignments.save();
+            self.status_message = format!("Cleared profile for {row_id_hex}");
+        }
+    }
 }
 
 impl eframe::App for EditorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        crate::theme::apply_theme(ctx, THEMES[self.theme_index.min(THEMES.len() - 1)]);
+        crate::theme::apply_theme(ctx, &self.settings.theme, &self.custom_themes);
         self.poll_batch();
         self.poll_ai_qc();
         self.poll_chat();
@@ -4650,8 +5096,18 @@ impl eframe::App for EditorApp {
 
         // ── menu bar ──
         // Settings window (modal-ish overlay); Save writes settings + prompt state.
-        if crate::settings_window::draw(ctx, &mut self.settings_state, &mut self.settings) {
+        let theme_names = self.theme_names();
+        if crate::settings_window::draw(
+            ctx,
+            &mut self.settings_state,
+            &mut self.settings,
+            &theme_names,
+        ) {
             self.apply_settings();
+        }
+        if self.settings_state.open_theme_editor {
+            self.settings_state.open_theme_editor = false;
+            self.show_theme_editor = true;
         }
 
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
@@ -5227,6 +5683,7 @@ impl eframe::App for EditorApp {
                             RowStatus::Approved => "✓",
                         };
                         let has_qc = self.row_has_quality_issue(row_index).is_some();
+                        let row_id_hex = row.string_id.clone();
                         let label = format!(
                             "{} {}  {}  {}  {}",
                             status_mark,
@@ -5243,6 +5700,28 @@ impl eframe::App for EditorApp {
                             self.selected = Some(row_index);
                             self.approve_current();
                         }
+                        response.context_menu(|ui| {
+                            self.selected = Some(row_index);
+                            if ui.button("Assign Character Profile…").clicked() {
+                                let ids: Vec<String> = self
+                                    .profiles
+                                    .all()
+                                    .iter()
+                                    .map(|p| p.profile_id.clone())
+                                    .collect();
+                                let current = u32::from_str_radix(row_id_hex.trim(), 16)
+                                    .ok()
+                                    .and_then(|id| self.assignments.get(id))
+                                    .unwrap_or("")
+                                    .to_string();
+                                self.profile_assign_selected = ids
+                                    .iter()
+                                    .position(|id| id == &current)
+                                    .unwrap_or(0);
+                                self.profile_assign_row = Some(row_index);
+                                self.show_profile_assign = true;
+                            }
+                        });
                     }
                 },
             );
@@ -5278,6 +5757,8 @@ impl eframe::App for EditorApp {
         self.draw_term_discovery_window(ctx);
         self.draw_companion_window(ctx);
         self.draw_help_windows(ctx);
+        self.draw_theme_editor(ctx);
+        self.draw_profile_assign(ctx);
         self.draw_gender_nudge(ctx);
 
         self.draw_command_palette(ctx);

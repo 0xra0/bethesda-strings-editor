@@ -193,6 +193,13 @@ pub fn all_actions() -> Vec<ActionEntry> {
             keywords: &["dark", "light", "appearance"],
         },
         ActionEntry {
+            id: "theme_editor",
+            name: "Theme Manager…",
+            category: "View",
+            shortcut: "",
+            keywords: &["custom", "color", "stylesheet", "appear"],
+        },
+        ActionEntry {
             id: "chat",
             name: "Chat with AI…",
             category: "View",
