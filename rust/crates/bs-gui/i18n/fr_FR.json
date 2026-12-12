@@ -116,6 +116,8 @@
   ", {count} failed": ", {count} échouée(s)",
   "- {instr}": "- {instr}",
   "-{out}": "-{out}",
+  ".{ext}": ".{ext}",
+  ".{ext}\\OpenWithProgids": ".{ext}\\OpenWithProgids",
   "/* Enter QSS stylesheet here */\nQMainWindow { background-color: #1e1e2e; color: #cdd6f4; }": "/* Saisissez la feuille de style QSS ici */\nQMainWindow { background-color: #1e1e2e; color: #cdd6f4; }",
   "0 results": "0 résultat",
   "0.00 = use the worker's default temperature.\nHigher values increase creativity/variation;\nlower values produce more deterministic output": "0,00 = utiliser la température par défaut du worker.\nDes valeurs plus élevées augmentent la créativité/variation ;\ndes valeurs plus basses produisent une sortie plus déterministe.",

@@ -114,12 +114,12 @@ pub fn windows_registry_plan(
         ));
         for ext in *extensions {
             plan.push((
-                crate::trf!(r"\.{ext}\OpenWithProgids", ext = ext),
+                crate::trf!(r".{ext}\OpenWithProgids", ext = ext),
                 prog_id.to_string(),
                 String::new(),
             ));
             if set_default {
-                plan.push((crate::trf!(r"\.{ext}", ext = ext), String::new(), prog_id.to_string()));
+                plan.push((crate::trf!(r".{ext}", ext = ext), String::new(), prog_id.to_string()));
             }
         }
     }
@@ -137,7 +137,7 @@ pub fn windows_uninstall_values() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for (_, prog_id, extensions) in PROG_IDS {
         for ext in *extensions {
-            out.push((crate::trf!(r"\.{ext}\OpenWithProgids", ext = ext), prog_id.to_string()));
+            out.push((crate::trf!(r".{ext}\OpenWithProgids", ext = ext), prog_id.to_string()));
         }
     }
     out

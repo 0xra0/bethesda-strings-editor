@@ -135,13 +135,17 @@ fn windows_registry_plan_covers_every_extension_and_quotes_the_command() {
         "esl",
         "ba2",
     ] {
-        let key = format!(r"\.{ext}\OpenWithProgids");
+        let key = format!(r".{ext}\OpenWithProgids");
         assert!(plan.iter().any(|(k, _, _)| *k == key), "{key} missing");
         assert!(
             !plan
                 .iter()
-                .any(|(k, n, _)| *k == format!(r"\.{ext}") && n.is_empty()),
+                .any(|(k, n, _)| *k == format!(r".{ext}") && n.is_empty()),
             "default handler claimed without set_default"
+        );
+        assert!(
+            plan.iter().all(|(k, _, _)| !k.starts_with('\\')),
+            "reg.exe rejects subkeys with a leading backslash"
         );
     }
 }
@@ -153,7 +157,7 @@ fn windows_default_handler_is_only_claimed_when_asked() {
     for ext in ["strings", "esp", "ba2"] {
         assert!(
             plan.iter()
-                .any(|(k, n, _)| *k == format!(r"\.{ext}") && n.is_empty() && true),
+                .any(|(k, n, _)| *k == format!(r".{ext}") && n.is_empty() && true),
             ".{ext} default entry missing with set_default"
         );
     }
@@ -168,7 +172,7 @@ fn windows_uninstall_removes_every_openwithprogids_value() {
             assert!(
                 values
                     .iter()
-                    .any(|(k, v)| k == &format!(r"\.{ext}\OpenWithProgids") && v == prog_id),
+                    .any(|(k, v)| k == &format!(r".{ext}\OpenWithProgids") && v == prog_id),
                 "{ext}/{prog_id} missing from uninstall plan"
             );
         }
