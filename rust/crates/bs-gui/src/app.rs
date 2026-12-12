@@ -590,10 +590,11 @@ impl EditorApp {
             self.rows.len(),
             path.display()
         ));
-        self.status_message = format!(
-            "Loaded {} strings from {}{adopted}",
-            self.rows.len(),
-            self.file_name
+        self.status_message = crate::trf!(
+            "Loaded {count} strings from {file}{adopted}",
+            count = self.rows.len(),
+            file = self.file_name.clone(),
+            adopted = adopted.clone(),
         );
         Ok(())
     }
@@ -1290,13 +1291,13 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.session_name_edit)
-                            .hint_text("Session name")
+                            .hint_text(tr("Session name"))
                             .desired_width(240.0),
                     );
                     if ui
                         .add_enabled(
                             !self.session_name_edit.trim().is_empty() && self.loaded.is_some(),
-                            egui::Button::new("Save current as…"),
+                            egui::Button::new(tr("Save current as…")),
                         )
                         .clicked()
                     {
@@ -1325,7 +1326,7 @@ impl EditorApp {
                     .list()
                     .to_vec();
                 if sessions.is_empty() {
-                    ui.label("No saved sessions yet.");
+                    ui.label(tr("No saved sessions yet."));
                 }
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
@@ -1436,10 +1437,10 @@ impl EditorApp {
                     }
                 ));
                 ui.horizontal(|ui| {
-                    if ui.button("Restore").clicked() {
+                    if ui.button(tr("Restore")).clicked() {
                         restore = true;
                     }
-                    if ui.button("Discard").clicked() {
+                    if ui.button(tr("Discard")).clicked() {
                         dismiss = true;
                     }
                 });
@@ -1583,20 +1584,20 @@ impl EditorApp {
                             ui.add_space(4.0);
                         }
                         if pending {
-                            ui.label(egui::RichText::new("Claude is thinking…").italics().weak());
+                            ui.label(egui::RichText::new(tr("Claude is thinking…")).italics().weak());
                         }
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.chat_input)
-                            .hint_text("Ask about wording, register, terminology…")
+                            .hint_text(tr("Ask about wording, register, terminology…"))
                             .desired_width(ui.available_width() - 200.0),
                     );
                     if ui
                         .add_enabled(
                             !pending && !self.chat_input.trim().is_empty(),
-                            egui::Button::new("Send"),
+                            egui::Button::new(tr("Send")),
                         )
                         .clicked()
                     {
@@ -1606,13 +1607,13 @@ impl EditorApp {
                     if ui
                         .add_enabled(
                             !suggestion.is_empty(),
-                            egui::Button::new("Use as translation"),
+                            egui::Button::new(tr("Use as translation")),
                         )
                         .clicked()
                     {
                         apply = true;
                     }
-                    if ui.button("Clear").clicked() {
+                    if ui.button(tr("Clear")).clicked() {
                         self.chat_history.clear();
                     }
                 });
@@ -1877,7 +1878,7 @@ impl EditorApp {
             .resizable(false)
             .default_width(460.0)
             .show(ctx, |ui| {
-                ui.label("This archive carries several localisation files — pick the one to edit.");
+                ui.label(tr("This archive carries several localisation files — pick the one to edit."));
                 ui.add_space(4.0);
                 egui::ScrollArea::vertical()
                     .max_height(300.0)
@@ -1889,7 +1890,7 @@ impl EditorApp {
                         }
                     });
                 ui.add_space(4.0);
-                if ui.button("Cancel").clicked() {
+                if ui.button(tr("Cancel")).clicked() {
                     cancel = true;
                 }
             });
@@ -1948,7 +1949,7 @@ impl EditorApp {
                     ui.horizontal(|ui| {
                         ui.label(format!("{} row(s)", rows.len()));
                         ui.separator();
-                        if ui.button("Close").clicked() {
+                        if ui.button(tr("Close")).clicked() {
                             close = true;
                         }
                     });
@@ -2023,10 +2024,10 @@ impl EditorApp {
                 ));
                 match backend {
                     crate::strata::BackendKind::Strata => {
-                        ui.label("Runs on your own machine — no cost beyond electricity.");
+                        ui.label(tr("Runs on your own machine — no cost beyond electricity."));
                     }
                     crate::strata::BackendKind::ClaudeCodeCli => {
-                        ui.label("Uses your Claude subscription — tokens, not billed dollars.");
+                        ui.label(tr("Uses your Claude subscription — tokens, not billed dollars."));
                     }
                     crate::strata::BackendKind::ClaudeApi => {
                         if let (Some(wc), Some(wo)) = (with_cache, without_cache) {
@@ -2038,11 +2039,11 @@ impl EditorApp {
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Start").clicked() {
+                    if ui.button(tr("Start")).clicked() {
                         start = true;
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(tr("Cancel")).clicked() {
                         cancel = true;
                         close = true;
                     }
@@ -2187,7 +2188,7 @@ impl EditorApp {
                 );
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Choose game Data folder…").clicked() {
+                    if ui.button(tr("Choose game Data folder…")).clicked() {
                         if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                             set_dir = Some(dir);
                         }
@@ -2197,22 +2198,22 @@ impl EditorApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.label("FormID:");
+                    ui.label(tr("FormID:"));
                     let response = ui.add(
                         egui::TextEdit::singleline(&mut self.audio.form_id_text)
-                            .hint_text("00082C7A")
+                            .hint_text(tr("00082C7A"))
                             .desired_width(110.0),
                     );
                     if response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         resolve = true;
                     }
-                    if ui.button("Load voice").clicked() {
+                    if ui.button(tr("Load voice")).clicked() {
                         resolve = true;
                     }
                     if ui
                         .add_enabled(
                             !self.audio.voice_types.is_empty(),
-                            egui::Button::new("▶ Original"),
+                            egui::Button::new(tr("▶ Original")),
                         )
                         .clicked()
                     {
@@ -2236,7 +2237,7 @@ impl EditorApp {
                             });
                     }
                     if ui
-                        .add_enabled(self.audio.tts_wav.is_some(), egui::Button::new("▶ TTS"))
+                        .add_enabled(self.audio.tts_wav.is_some(), egui::Button::new(tr("▶ TTS")))
                         .clicked()
                     {
                         if let Some(path) = self.audio.tts_wav.clone() {
@@ -2248,13 +2249,13 @@ impl EditorApp {
                     if ui
                         .add_enabled(
                             context.translation.is_empty(),
-                            egui::Button::new("Speak translation"),
+                            egui::Button::new(tr("Speak translation")),
                         )
                         .clicked()
                     {
                         speak = true;
                     }
-                    if ui.button("■ Stop").clicked() {
+                    if ui.button(tr("■ Stop")).clicked() {
                         stop = true;
                     }
                 });
@@ -2287,7 +2288,7 @@ impl EditorApp {
                     if ratio > 1.3 {
                         ui.colored_label(
                             colour,
-                            "Much longer than the original — consider a shorter phrasing.",
+                            tr("Much longer than the original — consider a shorter phrasing."),
                         );
                     }
                 }
@@ -2395,18 +2396,18 @@ impl EditorApp {
                         }
                         ui.add_space(16.0);
                         ui.horizontal(|ui| {
-                            if ui.button("◀ Prev").clicked() && index > 0 {
+                            if ui.button(tr("◀ Prev")).clicked() && index > 0 {
                                 self.selected = Some(index - 1);
                                 self.focus_draft.clear();
                             }
-                            if ui.button("Next untranslated (F7)").clicked() {
+                            if ui.button(tr("Next untranslated (F7)")).clicked() {
                                 self.focus_next_untranslated();
                             }
-                            if ui.button("Approve & Next (Ctrl+Enter)").clicked() {
+                            if ui.button(tr("Approve & Next (Ctrl+Enter)")).clicked() {
                                 self.approve_current();
                                 self.focus_next_untranslated();
                             }
-                            if ui.button("Exit (Esc)").clicked() {
+                            if ui.button(tr("Exit (Esc)")).clicked() {
                                 self.focus_open = false;
                             }
                         });
@@ -2466,7 +2467,7 @@ impl EditorApp {
             .show(ctx, |ui| {
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut self.palette_query)
-                        .hint_text("Type a command…")
+                        .hint_text(tr("Type a command…"))
                         .desired_width(620.0),
                 );
                 response.request_focus();
@@ -2919,18 +2920,18 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.lore_import_title)
-                            .hint_text("Title")
+                            .hint_text(tr("Title"))
                             .desired_width(220.0),
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut self.lore_import_source)
-                            .hint_text("Source (uesp / wiki / manual)")
+                            .hint_text(tr("Source (uesp / wiki / manual)"))
                             .desired_width(200.0),
                     );
                 });
                 ui.add(
                     egui::TextEdit::multiline(&mut self.lore_import_body)
-                        .hint_text("Article text (markup is stripped on insert)")
+                        .hint_text(tr("Article text (markup is stripped on insert)"))
                         .desired_rows(6)
                         .desired_width(f32::INFINITY),
                 );
@@ -2938,7 +2939,7 @@ impl EditorApp {
                     let can_add = !self.lore_import_title.trim().is_empty()
                         && !self.lore_import_body.trim().is_empty();
                     if ui
-                        .add_enabled(can_add, egui::Button::new("Add article"))
+                        .add_enabled(can_add, egui::Button::new(tr("Add article")))
                         .clicked()
                     {
                         let mut rag = lore.lock().unwrap();
@@ -2957,7 +2958,7 @@ impl EditorApp {
                         self.lore_import_body.clear();
                         self.status_message = "Lore article added".into();
                     }
-                    if ui.button("Import .txt folder…").clicked() {
+                    if ui.button(tr("Import .txt folder…")).clicked() {
                         if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                             let mut added = 0usize;
                             if let Ok(entries) = std::fs::read_dir(&dir) {
@@ -2987,7 +2988,7 @@ impl EditorApp {
                             self.status_message = format!("Imported {added} lore file(s)");
                         }
                     }
-                    if ui.button("Clear library").clicked() {
+                    if ui.button(tr("Clear library")).clicked() {
                         lore.lock().unwrap().db.delete_all();
                         save_needed = true;
                         self.status_message = "Lore library cleared".into();
@@ -3006,7 +3007,7 @@ impl EditorApp {
                     .auto_shrink(false)
                     .show(ui, |ui| {
                         if titles.is_empty() {
-                            ui.label("No lore articles yet.");
+                            ui.label(tr("No lore articles yet."));
                         }
                         for title in titles {
                             ui.label(title);
@@ -3049,17 +3050,17 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.macro_pattern)
-                            .hint_text("Pattern (regex)")
+                            .hint_text(tr("Pattern (regex)"))
                             .desired_width(180.0),
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut self.macro_replacement)
-                            .hint_text("Replacement")
+                            .hint_text(tr("Replacement"))
                             .desired_width(180.0),
                     );
-                    ui.checkbox(&mut self.macro_ignore_case, "Ignore case");
-                    ui.checkbox(&mut self.macro_field_source, "Source field");
-                    if ui.button("Add replace step").clicked() && !self.macro_pattern.is_empty() {
+                    ui.checkbox(&mut self.macro_ignore_case, tr("Ignore case"));
+                    ui.checkbox(&mut self.macro_field_source, tr("Source field"));
+                    if ui.button(tr("Add replace step")).clicked() && !self.macro_pattern.is_empty() {
                         self.macro_recorder.push(MacroStep::regex_replace(
                             &self.macro_pattern,
                             &self.macro_replacement,
@@ -3075,29 +3076,29 @@ impl EditorApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("+ Set status: translated").clicked() {
+                    if ui.button(tr("+ Set status: translated")).clicked() {
                         self.macro_recorder.push(MacroStep::SetStatus {
                             status: MacroStatus::Translated,
                         });
                     }
-                    if ui.button("+ Set status: approved").clicked() {
+                    if ui.button(tr("+ Set status: approved")).clicked() {
                         self.macro_recorder.push(MacroStep::SetStatus {
                             status: MacroStatus::Approved,
                         });
                     }
-                    if ui.button("+ Set status: pending").clicked() {
+                    if ui.button(tr("+ Set status: pending")).clicked() {
                         self.macro_recorder.push(MacroStep::SetStatus {
                             status: MacroStatus::Pending,
                         });
                     }
-                    if ui.button("Clear steps").clicked() {
+                    if ui.button(tr("Clear steps")).clicked() {
                         clear = true;
                     }
                 });
                 ui.separator();
 
                 if self.macro_recorder.steps().is_empty() {
-                    ui.label("No steps yet.");
+                    ui.label(tr("No steps yet."));
                 } else {
                     for (i, step) in self.macro_recorder.steps().iter().enumerate() {
                         ui.label(format!("{}. {}", i + 1, step.description()));
@@ -3107,18 +3108,18 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     let has_steps = !self.macro_recorder.steps().is_empty();
                     if ui
-                        .add_enabled(has_steps, egui::Button::new("Dry run (count matches)"))
+                        .add_enabled(has_steps, egui::Button::new(tr("Dry run (count matches)")))
                         .clicked()
                     {
                         dry_run = true;
                     }
                     if ui
-                        .add_enabled(has_steps, egui::Button::new("Run on visible rows"))
+                        .add_enabled(has_steps, egui::Button::new(tr("Run on visible rows")))
                         .clicked()
                     {
                         run = true;
                     }
-                    if ui.button("Save macro…").clicked() {
+                    if ui.button(tr("Save macro…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .set_file_name("macro.json")
                             .save_file()
@@ -3130,7 +3131,7 @@ impl EditorApp {
                             };
                         }
                     }
-                    if ui.button("Load macro…").clicked() {
+                    if ui.button(tr("Load macro…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("Macro", &["json"])
                             .pick_file()
@@ -3256,7 +3257,7 @@ impl EditorApp {
                 rows.sort_by_key(|(_, score, _, _, _)| *score);
 
                 if rows.is_empty() {
-                    ui.label("Nothing pending to analyse.");
+                    ui.label(tr("Nothing pending to analyse."));
                     return;
                 }
                 egui::ScrollArea::vertical()
@@ -3395,17 +3396,17 @@ impl EditorApp {
                             if sev.is_empty() { "All" } else { sev },
                         );
                     }
-                    if ui.button("Auto-fix issues").clicked() {
+                    if ui.button(tr("Auto-fix issues")).clicked() {
                         self.run_auto_fix();
                         self.status_message = "Auto-fix applied".into();
                     }
-                    if ui.button("Auto-Retranslate Issues").clicked() {
+                    if ui.button(tr("Auto-Retranslate Issues")).clicked() {
                         self.run_auto_retranslate();
                     }
                 });
                 ui.separator();
                 if self.quality_reports.is_empty() {
-                    ui.label("No issues found.");
+                    ui.label(tr("No issues found."));
                     return;
                 }
                 let filter = self.quality_severity_filter.clone();
@@ -3465,7 +3466,7 @@ impl EditorApp {
             .resizable(true)
             .show(ctx, |ui| {
                 if self.consistency_groups.is_empty() {
-                    ui.label("No inconsistencies — every repeated source uses one translation.");
+                    ui.label(tr("No inconsistencies — every repeated source uses one translation."));
                     return;
                 }
                 egui::ScrollArea::vertical()
@@ -3556,10 +3557,10 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.label(format!("{} entries", self.tm.len()));
                     ui.separator();
-                    ui.label("🔍");
+                    ui.label(tr("🔍"));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.tm_filter)
-                            .hint_text("Filter ID, source or translation…")
+                            .hint_text(tr("Filter ID, source or translation…"))
                             .desired_width(ui.available_width() - 8.0),
                     );
                 });
@@ -3635,10 +3636,10 @@ impl EditorApp {
 
                 // Search
                 ui.horizontal(|ui| {
-                    ui.label("🔍");
+                    ui.label(tr("🔍"));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.glossary_filter)
-                            .hint_text("Filter terms…")
+                            .hint_text(tr("Filter terms…"))
                             .desired_width(ui.available_width() - 8.0),
                     );
                 });
@@ -3647,20 +3648,20 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.glossary_new_source)
-                            .hint_text("Source term")
+                            .hint_text(tr("Source term"))
                             .desired_width(180.0),
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut self.glossary_new_target)
-                            .hint_text("Target term")
+                            .hint_text(tr("Target term"))
                             .desired_width(180.0),
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut self.glossary_new_category)
-                            .hint_text("Category")
+                            .hint_text(tr("Category"))
                             .desired_width(120.0),
                     );
-                    if ui.button("Add").clicked() && !self.glossary_new_source.trim().is_empty() {
+                    if ui.button(tr("Add")).clicked() && !self.glossary_new_source.trim().is_empty() {
                         let mut entry = crate::glossary::GlossaryEntry::new(
                             self.glossary_new_source.trim(),
                             self.glossary_new_target.trim(),
@@ -3721,7 +3722,7 @@ impl EditorApp {
 
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Import CSV…").clicked() {
+                    if ui.button(tr("Import CSV…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("CSV", &["csv"])
                             .pick_file()
@@ -3733,7 +3734,7 @@ impl EditorApp {
                             };
                         }
                     }
-                    if ui.button("Import TBX…").clicked() {
+                    if ui.button(tr("Import TBX…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("TBX", &["tbx", "xml"])
                             .pick_file()
@@ -3745,7 +3746,7 @@ impl EditorApp {
                             };
                         }
                     }
-                    if ui.button("Export CSV…").clicked() {
+                    if ui.button(tr("Export CSV…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .set_file_name("glossary.csv")
                             .save_file()
@@ -3757,7 +3758,7 @@ impl EditorApp {
                             };
                         }
                     }
-                    if ui.button("Export TBX…").clicked() {
+                    if ui.button(tr("Export TBX…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .set_file_name("glossary.tbx")
                             .save_file()
@@ -3769,14 +3770,14 @@ impl EditorApp {
                             };
                         }
                     }
-                    if ui.button("Save Glossary").clicked() {
+                    if ui.button(tr("Save Glossary")).clicked() {
                         let result = glossary.lock().unwrap().global_glossary.save_json(None);
                         self.status_message = match result {
                             Ok(()) => "Glossary saved".into(),
                             Err(e) => format!("Glossary save failed: {e}"),
                         };
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.button(tr("Close")).clicked() {
                         close_requested = true;
                     }
                 });
@@ -3834,7 +3835,7 @@ impl EditorApp {
             .show(ctx, |ui| {
                 // Assign the selected profile to the current row.
                 ui.horizontal(|ui| {
-                    ui.label("Assign to selected row:");
+                    ui.label(tr("Assign to selected row:"));
                     let current = ids.get(self.profile_selected).cloned().unwrap_or_default();
                     egui::ComboBox::from_id_salt("profile_assign")
                         .selected_text(current.clone())
@@ -3848,10 +3849,10 @@ impl EditorApp {
                                 }
                             }
                         });
-                    if ui.button("Assign").clicked() {
+                    if ui.button(tr("Assign")).clicked() {
                         assign_requested = true;
                     }
-                    if ui.button("Clear").clicked() {
+                    if ui.button(tr("Clear")).clicked() {
                         if let Some(index) = self.selected {
                             if let Some(id) = self
                                 .rows
@@ -3873,7 +3874,7 @@ impl EditorApp {
                     // Left: list
                     ui.vertical(|ui| {
                         ui.set_min_width(230.0);
-                        ui.label(egui::RichText::new("Profiles").strong());
+                        ui.label(egui::RichText::new(tr("Profiles")).strong());
                         egui::ScrollArea::vertical()
                             .max_height(380.0)
                             .show(ui, |ui| {
@@ -3939,7 +3940,7 @@ impl EditorApp {
                             );
                         }
                         egui::Grid::new("profile_form").num_columns(2).show(ui, |ui| {
-                            ui.label("Name:");
+                            ui.label(tr("Name:"));
                             ui.add_enabled_ui(!builtin, |ui| {
                                 ui.add(
                                     egui::TextEdit::singleline(&mut self.profile_name_edit)
@@ -3947,7 +3948,7 @@ impl EditorApp {
                                 );
                             });
                             ui.end_row();
-                            ui.label("Formality:");
+                            ui.label(tr("Formality:"));
                             ui.horizontal(|ui| {
                                 for option in ["casual", "neutral", "formal"] {
                                     if ui
@@ -3959,25 +3960,25 @@ impl EditorApp {
                                 }
                             });
                             ui.end_row();
-                            ui.label("Temperature:");
+                            ui.label(tr("Temperature:"));
                             ui.add(
                                 egui::Slider::new(&mut self.profile_temperature, 0.0..=1.0)
                                     .fixed_decimals(2)
                                     .text("0.00 = worker default"),
                             );
                             ui.end_row();
-                            ui.label("");
-                            ui.checkbox(&mut self.profile_contractions, "Allow contractions");
+                            ui.label(tr(""));
+                            ui.checkbox(&mut self.profile_contractions, tr("Allow contractions"));
                             ui.end_row();
                         });
-                        ui.label("System prompt addendum:");
+                        ui.label(tr("System prompt addendum:"));
                         ui.add(
                             egui::TextEdit::multiline(&mut self.profile_addendum)
                                 .desired_rows(7)
                                 .desired_width(f32::INFINITY),
                         );
                         ui.horizontal(|ui| {
-                            if ui.button("⟲ Regenerate from fields").clicked() {
+                            if ui.button(tr("⟲ Regenerate from fields")).clicked() {
                                 let tmp = crate::profiles::CharacterProfile {
                                     name: self.profile_name_edit.clone(),
                                     formality: self.profile_formality.clone(),
@@ -3986,7 +3987,7 @@ impl EditorApp {
                                 };
                                 self.profile_addendum = tmp.generate_addendum();
                             }
-                            if ui.button("Save changes").clicked() {
+                            if ui.button(tr("Save changes")).clicked() {
                                 if let Some(id) = ids.get(self.profile_selected) {
                                     let is_builtin = self
                                         .profiles
@@ -4055,7 +4056,7 @@ impl EditorApp {
                 );
                 ui.separator();
                 if self.discovered_terms.is_empty() {
-                    ui.label("No candidates found.");
+                    ui.label(tr("No candidates found."));
                     return;
                 }
                 egui::ScrollArea::vertical()
@@ -4135,10 +4136,10 @@ impl EditorApp {
                     .weak(),
                 );
                 ui.horizontal(|ui| {
-                    ui.label("🔍");
+                    ui.label(tr("🔍"));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.companion_filter)
-                            .hint_text("Filter ID or text…")
+                            .hint_text(tr("Filter ID or text…"))
                             .desired_width(ui.available_width() - 8.0),
                     );
                 });
@@ -4181,10 +4182,10 @@ impl EditorApp {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
-                    ui.heading("Bethesda Strings Editor (Rust)");
+                    ui.heading(tr("Bethesda Strings Editor (Rust)"));
                     ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
-                    ui.label("Rust/egui port of the Python/PySide6 editor.");
-                    ui.label("Licence: GPL-3.0.");
+                    ui.label(tr("Rust/egui port of the Python/PySide6 editor."));
+                    ui.label(tr("Licence: GPL-3.0."));
                     ui.separator();
                     let log_path = crate::log_setup::log_path()
                         .map(|p| p.display().to_string())
@@ -4255,16 +4256,16 @@ impl EditorApp {
                 ] {
                     ui.radio_value(&mut self.gender_nudge_choice, value.to_string(), label);
                 }
-                ui.checkbox(&mut self.gender_nudge_dont_warn, "Don't warn me again");
+                ui.checkbox(&mut self.gender_nudge_dont_warn, tr("Don't warn me again"));
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Set Gender & Continue").clicked() {
+                    if ui.button(tr("Set Gender & Continue")).clicked() {
                         resume = Some(true);
                     }
-                    if ui.button("Translate Anyway").clicked() {
+                    if ui.button(tr("Translate Anyway")).clicked() {
                         resume = Some(false);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(tr("Cancel")).clicked() {
                         cancel = true;
                     }
                 });
@@ -4894,7 +4895,7 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.set_min_width(230.0);
-                        ui.label(egui::RichText::new("Available themes").strong());
+                        ui.label(egui::RichText::new(tr("Available themes")).strong());
                         egui::ScrollArea::vertical()
                             .max_height(400.0)
                             .show(ui, |ui| {
@@ -4918,10 +4919,10 @@ impl EditorApp {
                         ui.horizontal(|ui| {
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.theme_new_name)
-                                    .hint_text("New theme name")
+                                    .hint_text(tr("New theme name"))
                                     .desired_width(130.0),
                             );
-                            if ui.button("New").clicked() {
+                            if ui.button(tr("New")).clicked() {
                                 let name = self.theme_new_name.trim().to_string();
                                 if !Self::valid_theme_name(&name) {
                                     self.theme_editor_status =
@@ -4944,7 +4945,7 @@ impl EditorApp {
                         });
                         ui.horizontal(|ui| {
                             if ui
-                                .add_enabled(!builtin, egui::Button::new("Save"))
+                                .add_enabled(!builtin, egui::Button::new(tr("Save")))
                                 .clicked()
                             {
                                 let name = self.theme_editor_form.name.trim().to_string();
@@ -4989,7 +4990,7 @@ impl EditorApp {
                                 }
                             }
                             if ui
-                                .add_enabled(!builtin, egui::Button::new("Delete"))
+                                .add_enabled(!builtin, egui::Button::new(tr("Delete")))
                                 .clicked()
                             {
                                 if let Some(i) = self
@@ -5010,7 +5011,7 @@ impl EditorApp {
                             }
                         });
                         ui.horizontal(|ui| {
-                            if ui.button("Import JSON…").clicked() {
+                            if ui.button(tr("Import JSON…")).clicked() {
                                 if let Some(path) = rfd::FileDialog::new()
                                     .add_filter("Theme", &["json"])
                                     .pick_file()
@@ -5048,7 +5049,7 @@ impl EditorApp {
                                     }
                                 }
                             }
-                            if ui.button("Export JSON…").clicked() {
+                            if ui.button(tr("Export JSON…")).clicked() {
                                 if let Some(path) =
                                     rfd::FileDialog::new().add_filter("Theme", &["json"]).save_file()
                                 {
@@ -5072,7 +5073,7 @@ impl EditorApp {
                     ui.vertical(|ui| {
                         ui.set_min_width(480.0);
                         ui.horizontal(|ui| {
-                            ui.label("Name:");
+                            ui.label(tr("Name:"));
                             ui.add_enabled(
                                 !builtin,
                                 egui::TextEdit::singleline(&mut self.theme_editor_form.name)
@@ -5080,7 +5081,7 @@ impl EditorApp {
                             );
                         });
                         ui.horizontal(|ui| {
-                            ui.label("Description:");
+                            ui.label(tr("Description:"));
                             ui.add_enabled(
                                 !builtin,
                                 egui::TextEdit::singleline(&mut self.theme_editor_form.description)
@@ -5106,7 +5107,7 @@ impl EditorApp {
                         ui.add_space(8.0);
                         ui.horizontal(|ui| {
                             if ui
-                                .add_enabled(!builtin, egui::Button::new("Preview / Use"))
+                                .add_enabled(!builtin, egui::Button::new(tr("Preview / Use")))
                                 .clicked()
                             {
                                 match self.theme_editor_form.visuals() {
@@ -5181,7 +5182,7 @@ impl EditorApp {
             .show(ctx, |ui| {
                 ui.label(format!("String {} — {}", row_id_hex, truncate(&source_preview, 52)));
                 if ids.is_empty() {
-                    ui.label("No profiles yet — create one in Character Profiles…");
+                    ui.label(tr("No profiles yet — create one in Character Profiles…"));
                 } else {
                     egui::ComboBox::from_id_salt("assign_profile")
                         .selected_text(
@@ -5199,11 +5200,11 @@ impl EditorApp {
                                 }
                             }
                         });
-                    if ui.button("Assign").clicked() {
+                    if ui.button(tr("Assign")).clicked() {
                         assign = ids.get(self.profile_assign_selected).cloned();
                     }
                 }
-                if ui.button("Clear assignment").clicked() {
+                if ui.button(tr("Clear assignment")).clicked() {
                     clear = true;
                 }
             });
@@ -5287,7 +5288,7 @@ impl EditorApp {
             .resizable(true)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Source:");
+                    ui.label(tr("Source:"));
                     let current_source = self.prompt_editor_source.clone();
                     egui::ComboBox::from_id_salt("prompt_source")
                         .selected_text(crate::settings::language_code_to_name(&current_source)
@@ -5302,7 +5303,7 @@ impl EditorApp {
                                 }
                             }
                         });
-                    ui.label("Target:");
+                    ui.label(tr("Target:"));
                     let current_target = self.prompt_editor_target.clone();
                     egui::ComboBox::from_id_salt("prompt_target")
                         .selected_text(crate::settings::language_code_to_name(&current_target)
@@ -5320,7 +5321,7 @@ impl EditorApp {
                                 }
                             }
                         });
-                    ui.label("Player gender:");
+                    ui.label(tr("Player gender:"));
                     egui::ComboBox::from_id_salt("prompt_gender")
                         .selected_text(match self.prompt_editor_gender.as_str() {
                             "male" => "Masculine",
@@ -5348,7 +5349,7 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.set_min_width(500.0);
-                        ui.label(egui::RichText::new("Translation preferences (dials)").strong());
+                        ui.label(egui::RichText::new(tr("Translation preferences (dials)")).strong());
                         for spec in crate::prompts::PROMPT_DIALS {
                             ui.horizontal(|ui| {
                                 ui.label(spec.label);
@@ -5398,7 +5399,7 @@ impl EditorApp {
                             });
                         }
                         ui.separator();
-                        ui.label(egui::RichText::new("Rule 1 override (target language)").strong());
+                        ui.label(egui::RichText::new(tr("Rule 1 override (target language)")).strong());
                         let default_rule =
                             crate::prompts::default_style_rule(&self.prompt_editor_target);
                         ui.add(
@@ -5408,15 +5409,15 @@ impl EditorApp {
                                 .desired_width(f32::INFINITY),
                         );
                         ui.separator();
-                        ui.label(egui::RichText::new("Global addendum").strong());
+                        ui.label(egui::RichText::new(tr("Global addendum")).strong());
                         ui.add(
                             egui::TextEdit::multiline(&mut self.prompt_editor_addendum)
                                 .desired_rows(5)
                                 .desired_width(f32::INFINITY),
                         );
                         ui.horizontal(|ui| {
-                            save = ui.button("Save").clicked();
-                            if ui.button("Close").clicked() {
+                            save = ui.button(tr("Save")).clicked();
+                            if ui.button(tr("Close")).clicked() {
                                 close = true;
                             }
                         });
@@ -5425,7 +5426,7 @@ impl EditorApp {
                     ui.vertical(|ui| {
                         ui.set_min_width(520.0);
                         ui.label(
-                            egui::RichText::new("Preview — assembled system prompt").strong(),
+                            egui::RichText::new(tr("Preview — assembled system prompt")).strong(),
                         );
                         ui.label(
                             egui::RichText::new(
@@ -5556,13 +5557,13 @@ impl EditorApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                ui.label("Export mode:");
+                ui.label(tr("Export mode:"));
                 ui.radio_value(&mut self.txt_export_translated_only, false, "All strings");
                 ui.radio_value(&mut self.txt_export_translated_only, true, "Translated only");
                 ui.separator();
                 ui.horizontal(|ui| {
-                    export = ui.button("Export…").clicked();
-                    if ui.button("Cancel").clicked() {
+                    export = ui.button(tr("Export…")).clicked();
+                    if ui.button(tr("Cancel")).clicked() {
                         close = true;
                     }
                 });
@@ -5619,7 +5620,7 @@ impl EditorApp {
                             .font(egui::FontId::monospace(12.0)),
                     );
                 });
-                if ui.button("Close").clicked() {
+                if ui.button(tr("Close")).clicked() {
                     close = true;
                 }
             });
@@ -5638,7 +5639,7 @@ impl EditorApp {
             .open(&mut open)
             .default_width(560.0)
             .show(ctx, |ui| {
-                ui.heading("Guide to the editor");
+                ui.heading(tr("Guide to the editor"));
                 for line in [
                     "String table — click a row to edit it; double-click approves it.",
                     "Translation — run batches, quality checks, glossary/TM tools.",
@@ -5665,11 +5666,11 @@ impl EditorApp {
             .default_width(480.0)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("FormID:");
+                    ui.label(tr("FormID:"));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.speaker_form_id).desired_width(140.0),
                     );
-                    if ui.button("Look up").clicked() {
+                    if ui.button(tr("Look up")).clicked() {
                         self.audio.form_id_text = self.speaker_form_id.clone();
                         let slots = self.audio_slots.clone();
                         self.audio.resolve_form_id(&slots);
@@ -5677,7 +5678,7 @@ impl EditorApp {
                 });
                 ui.separator();
                 if speakers.is_empty() {
-                    ui.label("No speaker resolved for this FormID.");
+                    ui.label(tr("No speaker resolved for this FormID."));
                 } else {
                     for s in &speakers {
                         ui.heading(&s.display_name);
@@ -5753,15 +5754,15 @@ impl EditorApp {
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.protected_new_term)
-                            .hint_text("Term")
+                            .hint_text(tr("Term"))
                             .desired_width(180.0),
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut self.protected_new_category)
-                            .hint_text("Category")
+                            .hint_text(tr("Category"))
                             .desired_width(120.0),
                     );
-                    if ui.button("Add").clicked() {
+                    if ui.button(tr("Add")).clicked() {
                         let term = self.protected_new_term.trim().to_string();
                         if !term.is_empty() {
                             let category = if self.protected_new_category.trim().is_empty() {
@@ -5776,8 +5777,8 @@ impl EditorApp {
                     }
                 });
                 ui.horizontal(|ui| {
-                    save = ui.button("Save").clicked();
-                    if ui.button("Close").clicked() {
+                    save = ui.button(tr("Save")).clicked();
+                    if ui.button(tr("Close")).clicked() {
                         close = true;
                     }
                 });
@@ -5829,10 +5830,10 @@ impl EditorApp {
             .open(&mut open)
             .default_width(520.0)
             .show(ctx, |ui| {
-                ui.label("Canonical terms found in the selected source string:");
+                ui.label(tr("Canonical terms found in the selected source string:"));
                 ui.separator();
                 if suggestions.is_empty() {
-                    ui.label("No glossary term appears in this string.");
+                    ui.label(tr("No glossary term appears in this string."));
                 }
                 for (source_term, target_term) in &suggestions {
                     ui.horizontal(|ui| {
@@ -6027,7 +6028,7 @@ impl eframe::App for EditorApp {
                     ui.menu_button(tr("Open Recent"), |ui| {
                         let recent = self.settings.recent_files.clone();
                         if recent.is_empty() {
-                            ui.label(egui::RichText::new("No recent files").weak());
+                            ui.label(egui::RichText::new(tr("No recent files")).weak());
                         }
                         for path in recent {
                             if ui.button(path.clone()).clicked() {
@@ -6047,18 +6048,18 @@ impl eframe::App for EditorApp {
                         ui.close();
                         self.export_sst_file();
                     }
-                    if ui.button("Import from TXT…  (Ctrl+I)").clicked() {
+                    if ui.button(tr("Import from TXT…  (Ctrl+I)")).clicked() {
                         ui.close();
                         self.import_txt_file();
                     }
-                    if ui.button("Export to TXT…  (Ctrl+E)").clicked() {
+                    if ui.button(tr("Export to TXT…  (Ctrl+E)")).clicked() {
                         ui.close();
                         self.show_txt_export = true;
                     }
                     if ui
                         .add_enabled(
                             !self.tm.is_empty(),
-                            egui::Button::new("Export Translation Memory as TMX…"),
+                            egui::Button::new(tr("Export Translation Memory as TMX…")),
                         )
                         .clicked()
                     {
@@ -6068,7 +6069,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             !self.rows.is_empty(),
-                            egui::Button::new("Export Training Data (JSONL)…"),
+                            egui::Button::new(tr("Export Training Data (JSONL)…")),
                         )
                         .clicked()
                     {
@@ -6076,16 +6077,16 @@ impl eframe::App for EditorApp {
                         self.export_training_file();
                     }
                     ui.separator();
-                    if ui.button("Export Settings…").clicked() {
+                    if ui.button(tr("Export Settings…")).clicked() {
                         ui.close();
                         self.export_settings_file();
                     }
-                    if ui.button("Import Settings…").clicked() {
+                    if ui.button(tr("Import Settings…")).clicked() {
                         ui.close();
                         self.import_settings_file();
                     }
                     ui.separator();
-                    if ui.button("Sessions…").clicked() {
+                    if ui.button(tr("Sessions…")).clicked() {
                         ui.close();
                         self.show_sessions = true;
                     }
@@ -6106,7 +6107,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             self.selected.is_some(),
-                            egui::Button::new("Copy Source → Translation  (Ctrl+Shift+V)"),
+                            egui::Button::new(tr("Copy Source → Translation  (Ctrl+Shift+V)")),
                         )
                         .clicked()
                     {
@@ -6135,7 +6136,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             self.selected.is_some() && !self.batch_running,
-                            egui::Button::new("Translate Selected"),
+                            egui::Button::new(tr("Translate Selected")),
                         )
                         .clicked()
                     {
@@ -6143,26 +6144,26 @@ impl eframe::App for EditorApp {
                         self.start_translation(true);
                     }
                     if ui
-                        .add_enabled(self.batch_running, egui::Button::new("Cancel batch"))
+                        .add_enabled(self.batch_running, egui::Button::new(tr("Cancel batch")))
                         .clicked()
                     {
                         ui.close();
                         self.cancel_batch();
                     }
                     ui.separator();
-                    if ui.button("Browse NexusMods…").clicked() {
+                    if ui.button(tr("Browse NexusMods…")).clicked() {
                         ui.close();
                         self.nexus_browser.open = true;
                     }
                     ui.separator();
-                    if ui.button("Run Quality Check").clicked() {
+                    if ui.button(tr("Run Quality Check")).clicked() {
                         ui.close();
                         self.run_quality_check();
                     }
                     if ui
                         .add_enabled(
                             !self.quality_reports.is_empty(),
-                            egui::Button::new("Quality Results…"),
+                            egui::Button::new(tr("Quality Results…")),
                         )
                         .clicked()
                     {
@@ -6172,7 +6173,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             self.selected.is_some(),
-                            egui::Button::new("Diff Source vs Translation"),
+                            egui::Button::new(tr("Diff Source vs Translation")),
                         )
                         .clicked()
                     {
@@ -6182,7 +6183,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             self.selected.is_some(),
-                            egui::Button::new("Ask Claude about this string…"),
+                            egui::Button::new(tr("Ask Claude about this string…")),
                         )
                         .clicked()
                     {
@@ -6190,7 +6191,7 @@ impl eframe::App for EditorApp {
                         self.show_chat = true;
                     }
                     if ui
-                        .add_enabled(self.selected.is_some(), egui::Button::new("Audio Preview…"))
+                        .add_enabled(self.selected.is_some(), egui::Button::new(tr("Audio Preview…")))
                         .clicked()
                     {
                         ui.close();
@@ -6199,45 +6200,45 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             self.selected.is_some(),
-                            egui::Button::new("Visual Context Preview…"),
+                            egui::Button::new(tr("Visual Context Preview…")),
                         )
                         .clicked()
                     {
                         ui.close();
                         self.show_preview = true;
                     }
-                    if ui.button("Lore Library…").clicked() {
+                    if ui.button(tr("Lore Library…")).clicked() {
                         ui.close();
                         self.show_lore = true;
                     }
-                    if ui.button("Macros…  (Ctrl+M)").clicked() {
+                    if ui.button(tr("Macros…  (Ctrl+M)")).clicked() {
                         ui.close();
                         self.show_macros = true;
                     }
                     if ui
                         .add_enabled(
                             !self.ai_qc_running && !self.rows.is_empty(),
-                            egui::Button::new("AI Quality Check (Strata)"),
+                            egui::Button::new(tr("AI Quality Check (Strata)")),
                         )
                         .clicked()
                     {
                         ui.close();
                         self.start_ai_qc();
                     }
-                    if ui.button("Pre-translation Analysis…").clicked() {
+                    if ui.button(tr("Pre-translation Analysis…")).clicked() {
                         ui.close();
                         self.refresh_estimates();
                         self.show_estimator = true;
                     }
-                    if ui.button("Check Spelling").clicked() {
+                    if ui.button(tr("Check Spelling")).clicked() {
                         ui.close();
                         self.run_spell_check();
                     }
-                    if ui.button("Check Gender Agreement").clicked() {
+                    if ui.button(tr("Check Gender Agreement")).clicked() {
                         ui.close();
                         self.run_gender_check();
                     }
-                    if ui.button("Check Consistency…").clicked() {
+                    if ui.button(tr("Check Consistency…")).clicked() {
                         ui.close();
                         let rows: Vec<(String, String, String)> = self
                             .rows
@@ -6255,7 +6256,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             !self.quality_reports.is_empty(),
-                            egui::Button::new("Auto-fix Issues"),
+                            egui::Button::new(tr("Auto-fix Issues")),
                         )
                         .clicked()
                     {
@@ -6263,35 +6264,35 @@ impl eframe::App for EditorApp {
                         self.run_auto_fix();
                     }
                     ui.separator();
-                    if ui.button("Find Player-Referring Strings").clicked() {
+                    if ui.button(tr("Find Player-Referring Strings")).clicked() {
                         ui.close();
                         self.select_player_referring_rows();
                     }
-                    if ui.button("Prompt Editor…").clicked() {
+                    if ui.button(tr("Prompt Editor…")).clicked() {
                         ui.close();
                         self.open_prompt_editor();
                     }
-                    if ui.button("Glossary Suggestions…").clicked() {
+                    if ui.button(tr("Glossary Suggestions…")).clicked() {
                         ui.close();
                         self.show_glossary_suggest = true;
                     }
-                    if ui.button("Protected Terms…").clicked() {
+                    if ui.button(tr("Protected Terms…")).clicked() {
                         ui.close();
                         self.load_protected_terms();
                         self.show_protected_terms = true;
                     }
-                    if ui.button("Speaker Panel…").clicked() {
+                    if ui.button(tr("Speaker Panel…")).clicked() {
                         ui.close();
                         self.show_speaker = true;
                     }
-                    if ui.button("Character Profiles…").clicked() {
+                    if ui.button(tr("Character Profiles…")).clicked() {
                         ui.close();
                         self.show_profiles = true;
                     }
                     if ui
                         .add_enabled(
                             !self.rows.is_empty(),
-                            egui::Button::new("Discover Protected Terms…"),
+                            egui::Button::new(tr("Discover Protected Terms…")),
                         )
                         .clicked()
                     {
@@ -6301,7 +6302,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             self.companion.is_some(),
-                            egui::Button::new("Companion Strings…"),
+                            egui::Button::new(tr("Companion Strings…")),
                         )
                         .clicked()
                     {
@@ -6311,7 +6312,7 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             !self.quality_reports.is_empty(),
-                            egui::Button::new("Export Quality Report…"),
+                            egui::Button::new(tr("Export Quality Report…")),
                         )
                         .clicked()
                     {
@@ -6321,25 +6322,25 @@ impl eframe::App for EditorApp {
                     if ui
                         .add_enabled(
                             !self.rows.is_empty(),
-                            egui::Button::new("Import Quality Report…"),
+                            egui::Button::new(tr("Import Quality Report…")),
                         )
                         .clicked()
                     {
                         ui.close();
                         self.import_quality_report();
                     }
-                    if ui.button("Glossary Editor…").clicked() {
+                    if ui.button(tr("Glossary Editor…")).clicked() {
                         ui.close();
                         self.show_glossary = true;
                     }
-                    if ui.button("Tools…").clicked() {
+                    if ui.button(tr("Tools…")).clicked() {
                         ui.close();
                         self.tools_state.open = true;
                     }
                     if ui
                         .add_enabled(
                             !self.tm.is_empty(),
-                            egui::Button::new("Browse Translation Memory…"),
+                            egui::Button::new(tr("Browse Translation Memory…")),
                         )
                         .clicked()
                     {
@@ -6378,7 +6379,7 @@ impl eframe::App for EditorApp {
                         }
                     }
                     ui.separator();
-                    ui.menu_button("Target language", |ui| {
+                    ui.menu_button(tr("Target language"), |ui| {
                         for (name, code) in SUPPORTED_LANGUAGES {
                             if ui
                                 .selectable_label(self.settings.default_target_lang == *code, *name)
@@ -6406,15 +6407,15 @@ impl eframe::App for EditorApp {
                     ui.label(format!("({:?})", self.mode));
                 }
                 ui.separator();
-                ui.checkbox(&mut self.filter_untranslated_only, "Untranslated only");
+                ui.checkbox(&mut self.filter_untranslated_only, tr("Untranslated only"));
                 ui.separator();
-                if ui.button("🔍 Quality Check").clicked() {
+                if ui.button(tr("🔍 Quality Check")).clicked() {
                     self.run_quality_check();
                 }
                 if ui
                     .add_enabled(
                         !self.quality_reports.is_empty(),
-                        egui::Button::new("🔧 Auto-fix"),
+                        egui::Button::new(tr("🔧 Auto-fix")),
                     )
                     .clicked()
                 {
@@ -6433,16 +6434,20 @@ impl eframe::App for EditorApp {
                     .filter(|r| !r.translation.is_empty())
                     .count();
                 let pct = (done * 100).checked_div(total).unwrap_or(0);
-                ui.label(format!(
-                    "Total {total} · Done {done} ({pct}%) · Left {}",
-                    total - done
+                ui.label(crate::trf!(
+                    "Total {total} · Done {done} ({pct}%) · Left {left}",
+                    total = total,
+                    done = done,
+                    pct = pct,
+                    left = total - done,
                 ));
                 ui.separator();
                 if self.batch_running {
                     ui.spinner();
-                    ui.label(format!(
-                        "Translating {}/{}…",
-                        self.batch_done, self.batch_total
+                    ui.label(crate::trf!(
+                        "Translating {done}/{total}…",
+                        done = self.batch_done,
+                        total = self.batch_total,
                     ));
                 } else {
                     ui.label(&self.status_message);
@@ -6458,7 +6463,7 @@ impl eframe::App for EditorApp {
                     };
                     ui.colored_label(colour, dot);
                     ui.label(egui::RichText::new(&self.settings.strata_model).small());
-                    ui.label(egui::RichText::new("Strata").small().weak());
+                    ui.label(egui::RichText::new(tr("Strata")).small().weak());
                     if !self.gpu_label.is_empty() {
                         ui.separator();
                         ui.label(egui::RichText::new(&self.gpu_label).small().weak());
@@ -6472,7 +6477,7 @@ impl eframe::App for EditorApp {
             .resizable(true)
             .default_width(420.0)
             .show(ctx, |ui| {
-                ui.heading("String editor");
+                ui.heading(tr("String editor"));
                 ui.separator();
                 if let Some(sel) = self.selected {
                     let has_qc_issue = self.row_has_quality_issue(sel).map(|r| r.issues.len());
@@ -6488,7 +6493,7 @@ impl eframe::App for EditorApp {
                         ui.separator();
                         ui.group(|ui| {
                             ui.set_min_width(ui.available_width());
-                            ui.label(egui::RichText::new("Source").weak());
+                            ui.label(egui::RichText::new(tr("Source")).weak());
                             let mut src = row.source.clone();
                             ui.add(
                                 egui::TextEdit::multiline(&mut src)
@@ -6499,7 +6504,7 @@ impl eframe::App for EditorApp {
                         ui.add_space(4.0);
                         ui.group(|ui| {
                             ui.set_min_width(ui.available_width());
-                            ui.label(egui::RichText::new("Translation").weak());
+                            ui.label(egui::RichText::new(tr("Translation")).weak());
                             let status_before = row.status;
                             let source_for_learning = row.source.clone();
                             let translated_before = row.translation.clone();
@@ -6528,12 +6533,12 @@ impl eframe::App for EditorApp {
                                 };
                             }
                             ui.horizontal(|ui| {
-                                if ui.button("✓ Approve (Ctrl+Enter)").clicked()
+                                if ui.button(tr("✓ Approve (Ctrl+Enter)")).clicked()
                                     && !row.translation.is_empty()
                                 {
                                     row.status = RowStatus::Approved;
                                 }
-                                if ui.button("✗ Clear (Del)").clicked() {
+                                if ui.button(tr("✗ Clear (Del)")).clicked() {
                                     row.translation.clear();
                                     row.status = RowStatus::Pending;
                                 }
@@ -6541,17 +6546,17 @@ impl eframe::App for EditorApp {
                         });
                     }
                 } else {
-                    ui.label("Select a row to edit it.");
+                    ui.label(tr("Select a row to edit it."));
                 }
             });
 
         // ── string table ──
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label("🔍");
+                ui.label(tr("🔍"));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.filter_text)
-                        .hint_text("Filter (ID, source or translation)…")
+                        .hint_text(tr("Filter (ID, source or translation)…"))
                         .desired_width(ui.available_width() - 60.0),
                 );
             });
@@ -6602,7 +6607,7 @@ impl eframe::App for EditorApp {
                         }
                         response.context_menu(|ui| {
                             self.selected = Some(row_index);
-                            if ui.button("Assign Character Profile…").clicked() {
+                            if ui.button(tr("Assign Character Profile…")).clicked() {
                                 let ids: Vec<String> = self
                                     .profiles
                                     .all()

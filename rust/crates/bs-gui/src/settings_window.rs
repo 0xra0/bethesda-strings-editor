@@ -5,6 +5,7 @@
 //! behaviour; presentation-only pages (NexusMods SSO, audio devices) live
 //! elsewhere.
 
+use crate::i18n::tr;
 use crate::prompts::{self, Dials, PROMPT_DIALS};
 use crate::settings::{AppSettings, SUPPORTED_LANGUAGES};
 
@@ -95,10 +96,10 @@ pub fn draw(
 
             ui.separator();
             ui.horizontal(|ui| {
-                if ui.button("Save").clicked() {
+                if ui.button(tr("Save")).clicked() {
                     save_clicked = true;
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button(tr("Cancel")).clicked() {
                     close_clicked = true;
                 }
                 ui.separator();
@@ -122,7 +123,7 @@ pub fn draw(
 }
 
 fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut SettingsState) {
-    ui.heading("Translation backend");
+    ui.heading(tr("Translation backend"));
     ui.label(
         egui::RichText::new(
             "Strata is the local backend and the default: it serves qwen4-35b for both \
@@ -135,7 +136,7 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
     ui.add_space(6.0);
 
     ui.horizontal(|ui| {
-        ui.label("Model:");
+        ui.label(tr("Model:"));
         ui.add(egui::TextEdit::singleline(&mut settings.strata_model).desired_width(240.0));
         if ui
             .button("Reset to default")
@@ -157,7 +158,7 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
     ui.add_space(8.0);
     ui.collapsing("Strata server", |ui| {
         ui.horizontal(|ui| {
-            ui.label("Server URL:");
+            ui.label(tr("Server URL:"));
             ui.add(egui::TextEdit::singleline(&mut settings.strata_url).desired_width(240.0));
             if ui
                 .button("Reset")
@@ -191,28 +192,28 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
         );
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label("In-flight requests:");
+            ui.label(tr("In-flight requests:"));
             ui.add(egui::Slider::new(&mut settings.strata_workers, 1..=16))
                 .on_hover_text(
                     "Strata runs one sequence at a time; extra requests only prime its queue.",
                 );
         });
         ui.horizontal(|ui| {
-            ui.label("Answer budget (max_tokens):");
+            ui.label(tr("Answer budget (max_tokens):"));
             ui.add(egui::Slider::new(
                 &mut settings.strata_max_tokens,
                 128..=8192,
             ));
         });
         ui.horizontal(|ui| {
-            ui.label("Temperature:");
+            ui.label(tr("Temperature:"));
             ui.add(egui::Slider::new(
                 &mut settings.strata_temperature,
                 0.0..=1.5,
             ));
         });
         ui.horizontal(|ui| {
-            ui.label("Request timeout:");
+            ui.label(tr("Request timeout:"));
             ui.add(egui::Slider::new(&mut settings.strata_timeout_secs, 30..=1800).suffix(" s"));
         });
         ui.checkbox(
@@ -229,9 +230,9 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
     ui.add_space(6.0);
     ui.collapsing("AI quality check", |ui| {
         ui.horizontal(|ui| {
-            ui.label("Model:");
+            ui.label(tr("Model:"));
             ui.add(egui::TextEdit::singleline(&mut settings.ai_qc_model).desired_width(200.0));
-            if ui.button("Reset").clicked() {
+            if ui.button(tr("Reset")).clicked() {
                 settings.ai_qc_model = crate::strata::DEFAULT_MODEL.to_string();
             }
         });
@@ -248,7 +249,7 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
     ui.add_space(6.0);
     ui.collapsing("Claude (optional)", |ui| {
         ui.horizontal(|ui| {
-            ui.label("API key:");
+            ui.label(tr("API key:"));
             ui.add(
                 egui::TextEdit::singleline(&mut state.claude_api_key)
                     .password(true)
@@ -259,7 +260,7 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
                     })
                     .desired_width(320.0),
             );
-            if ui.button("Save key").clicked() {
+            if ui.button(tr("Save key")).clicked() {
                 let key = state.claude_api_key.trim().to_string();
                 if key.is_empty() {
                     settings.claude_api_key_set = false;
@@ -271,7 +272,7 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
                     }
                 }
             }
-            if ui.button("Clear").clicked() {
+            if ui.button(tr("Clear")).clicked() {
                 state.claude_api_key.clear();
                 let _ = crate::settings::save_claude_api_key("");
                 settings.claude_api_key_set = false;
@@ -303,17 +304,17 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
                 ui.label(format!("{}.", i + 1));
                 ui.add(
                     egui::TextEdit::singleline(&mut server.name)
-                        .hint_text("name")
+                        .hint_text(tr("name"))
                         .desired_width(90.0),
                 );
                 ui.add(
                     egui::TextEdit::singleline(&mut server.url)
-                        .hint_text("https://…/mcp")
+                        .hint_text(tr("https://…/mcp"))
                         .desired_width(240.0),
                 );
                 ui.add(
                     egui::TextEdit::singleline(&mut server.authorization_token)
-                        .hint_text("auth token (optional)")
+                        .hint_text(tr("auth token (optional)"))
                         .password(true)
                         .desired_width(140.0),
                 );
@@ -325,7 +326,7 @@ fn draw_backend(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setti
         if let Some(i) = remove {
             settings.mcp_servers.remove(i);
         }
-        if ui.button("+ Add server").clicked() {
+        if ui.button(tr("+ Add server")).clicked() {
             settings
                 .mcp_servers
                 .push(crate::claude::McpServer::default());
@@ -353,10 +354,10 @@ fn probe_strata(url: &str) -> String {
 }
 
 fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
-    ui.heading("Languages");
+    ui.heading(tr("Languages"));
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label("Source:");
+        ui.label(tr("Source:"));
         egui::ComboBox::from_id_salt("src_lang")
             .selected_text(
                 crate::settings::language_code_to_name(&settings.default_source_lang)
@@ -375,7 +376,7 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
             });
     });
     ui.horizontal(|ui| {
-        ui.label("Target:");
+        ui.label(tr("Target:"));
         egui::ComboBox::from_id_salt("tgt_lang")
             .selected_text(
                 crate::settings::language_code_to_name(&settings.default_target_lang)
@@ -396,7 +397,7 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
 
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.label("Target file encoding:");
+        ui.label(tr("Target file encoding:"));
         egui::ComboBox::from_id_salt("tgt_enc")
             .selected_text(settings.target_encoding.clone())
             .show_ui(ui, |ui| {
@@ -412,7 +413,7 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
     });
 
     ui.add_space(10.0);
-    ui.heading("Player gender");
+    ui.heading(tr("Player gender"));
     ui.label(
         egui::RichText::new(
             "English does not encode the player's grammatical gender, but many targets do. \
@@ -453,11 +454,11 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
 }
 
 fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut SettingsState) {
-    if ui.button("Open Full Prompt Editor…").clicked() {
+    if ui.button(tr("Open Full Prompt Editor…")).clicked() {
         state.open_prompt_editor = true;
     }
     ui.separator();
-    ui.heading("Translation prompt");
+    ui.heading(tr("Translation prompt"));
     ui.label(
         egui::RichText::new(
             "These apply to every backend: dials tweak tone, the style override replaces \
@@ -515,7 +516,7 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
     }
 
     ui.separator();
-    ui.heading("Style rule override");
+    ui.heading(tr("Style rule override"));
     let target = settings.default_target_lang.clone();
     ui.label(
         egui::RichText::new(format!(
@@ -542,7 +543,7 @@ fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Settin
     });
 
     ui.separator();
-    ui.heading("Global addendum");
+    ui.heading(tr("Global addendum"));
     ui.add(
         egui::TextEdit::multiline(&mut state.addendum)
             .desired_rows(4)
@@ -556,9 +557,9 @@ fn draw_appearance(
     state: &mut SettingsState,
     theme_names: &[String],
 ) {
-    ui.heading("Appearance");
+    ui.heading(tr("Appearance"));
     ui.horizontal(|ui| {
-        ui.label("Theme:");
+        ui.label(tr("Theme:"));
         egui::ComboBox::from_id_salt("theme")
             .selected_text(settings.theme.clone())
             .show_ui(ui, |ui| {
@@ -571,12 +572,12 @@ fn draw_appearance(
                     }
                 }
             });
-        if ui.button("Theme Editor…").clicked() {
+        if ui.button(tr("Theme Editor…")).clicked() {
             state.open_theme_editor = true;
         }
     });
     ui.horizontal(|ui| {
-        ui.label("UI language:");
+        ui.label(tr("UI language:"));
         egui::ComboBox::from_id_salt("ui_language")
             .selected_text(
                 crate::i18n::LOCALES
@@ -598,7 +599,7 @@ fn draw_appearance(
             });
     });
     ui.horizontal(|ui| {
-        ui.label("UI font size:");
+        ui.label(tr("UI font size:"));
         ui.add(egui::Slider::new(&mut settings.ui_font_size, 9.0..=22.0));
     });
 }
@@ -623,9 +624,9 @@ fn draw_nexus(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setting
         if signed_in {
             ui.colored_label(
                 egui::Color32::from_rgb(120, 200, 120),
-                "Signed in (key stored, obfuscated on disk)",
+                tr("Signed in (key stored, obfuscated on disk)"),
             );
-            if ui.button("Sign out").clicked() {
+            if ui.button(tr("Sign out")).clicked() {
                 settings.nexusmods_api_key.clear();
                 settings.nexusmods_sso_token.clear();
                 let _ = settings.save_settings();
@@ -634,7 +635,7 @@ fn draw_nexus(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setting
         } else if ui
             .add_enabled(
                 !state.sso_request,
-                egui::Button::new("Sign in with browser…"),
+                egui::Button::new(tr("Sign in with browser…")),
             )
             .clicked()
         {
@@ -645,7 +646,7 @@ fn draw_nexus(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut Setting
 
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label("SSO app slug:");
+        ui.label(tr("SSO app slug:"));
         if ui
             .add(
                 egui::TextEdit::singleline(&mut settings.nexusmods_sso_slug)

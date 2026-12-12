@@ -15,6 +15,7 @@
 use crate::nexusmods::{NexusClient, NexusModFile, NexusSearchResult};
 use egui::Color32;
 use std::collections::HashMap;
+use crate::i18n::tr;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -694,7 +695,7 @@ impl NexusBrowser {
                 if self.client.is_none() {
                     ui.colored_label(
                         Color32::from_rgb(218, 54, 51),
-                        "⚠  No NexusMods API key configured — go to Settings → NexusMods to add one.",
+                        tr("⚠  No NexusMods API key configured — go to Settings → NexusMods to add one."),
                     );
                     ui.add_space(6.0);
                 }
@@ -716,7 +717,7 @@ impl NexusBrowser {
                         let entered = h
                             .add(
                                 egui::TextEdit::singleline(&mut self.query)
-                                    .hint_text("Search: e.g. \"Ukrainian translation\"")
+                                    .hint_text(tr("Search: e.g. \"Ukrainian translation\""))
                                     .desired_width(240.0),
                             )
                             .lost_focus()
@@ -727,7 +728,7 @@ impl NexusBrowser {
                         if h
                             .add_enabled(
                                 self.client.is_some() && !self.searching,
-                                egui::Button::new("🔍  Search"),
+                                egui::Button::new(tr("🔍  Search")),
                             )
                             .clicked()
                         {
@@ -803,10 +804,10 @@ impl NexusBrowser {
                                 .num_columns(4)
                                 .striped(true)
                                 .show(ui, |grid| {
-                                    grid.label(egui::RichText::new("File name").strong());
-                                    grid.label(egui::RichText::new("Version").strong());
-                                    grid.label(egui::RichText::new("Size").strong());
-                                    grid.label(egui::RichText::new("Category").strong());
+                                    grid.label(egui::RichText::new(tr("File name")).strong());
+                                    grid.label(egui::RichText::new(tr("Version")).strong());
+                                    grid.label(egui::RichText::new(tr("Size")).strong());
+                                    grid.label(egui::RichText::new(tr("Category")).strong());
                                     grid.end_row();
                                     for (i, f) in self.files.iter().enumerate() {
                                         let mut text =
@@ -830,7 +831,7 @@ impl NexusBrowser {
                         });
                     right.separator();
                     if right
-                        .add_enabled(true, egui::Button::new("🌐  Open mod page in browser"))
+                        .add_enabled(true, egui::Button::new(tr("🌐  Open mod page in browser")))
                         .clicked()
                     {
                         open_page = true;
@@ -849,18 +850,18 @@ impl NexusBrowser {
                         .unwrap_or(false)
                         && can;
                     if right
-                        .add_enabled(open_ok, egui::Button::new("⬇  Download & Open in Editor"))
+                        .add_enabled(open_ok, egui::Button::new(tr("⬇  Download & Open in Editor")))
                         .clicked()
                     {
                         start = Some(DownloadAction::OpenPlugin);
                     }
                     right.horizontal(|h| {
-                        if h.add_enabled(can, egui::Button::new("⬇  Download & Import as TM"))
+                        if h.add_enabled(can, egui::Button::new(tr("⬇  Download & Import as TM")))
                             .clicked()
                         {
                             start = Some(DownloadAction::ImportTm);
                         }
-                        if h.add_enabled(can, egui::Button::new("⬇  Download & Merge into Current"))
+                        if h.add_enabled(can, egui::Button::new(tr("⬇  Download & Merge into Current")))
                             .clicked()
                         {
                             start = Some(DownloadAction::Merge);

@@ -6,6 +6,7 @@
 //! (measuring, parsing, classifying) happens in the core crates so the GUI
 //! never re-implements game semantics.
 
+use crate::i18n::tr;
 use std::path::PathBuf;
 
 use bs_core::font_checker::FontChecker;
@@ -284,7 +285,7 @@ fn draw_width_fit(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, St
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Run width check").clicked() {
+        if ui.button(tr("Run width check")).clicked() {
             run_width_fit(state, rows);
         }
         ui.separator();
@@ -296,7 +297,7 @@ fn draw_width_fit(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, St
     ui.separator();
     if state.width.rows.is_empty() {
         if state.width.scanned {
-            ui.label("No overflowing labels — every measured string fits its box.");
+            ui.label(tr("No overflowing labels — every measured string fits its box."));
         }
         return;
     }
@@ -343,7 +344,7 @@ fn draw_font_check(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, S
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Scan glyph coverage").clicked() {
+        if ui.button(tr("Scan glyph coverage")).clicked() {
             run_font_check(state, rows);
         }
         ui.separator();
@@ -361,7 +362,7 @@ fn draw_font_check(ui: &mut egui::Ui, state: &mut ToolsState, rows: &[(String, S
     ui.separator();
     if state.font.issues.is_empty() {
         if state.font.scanned {
-            ui.label("Every character is drawable by the loaded fonts.");
+            ui.label(tr("Every character is drawable by the loaded fonts."));
         }
         return;
     }
@@ -397,7 +398,7 @@ fn draw_validate(ui: &mut egui::Ui, state: &mut ToolsState) {
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Choose translation folder…").clicked() {
+        if ui.button(tr("Choose translation folder…")).clicked() {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 state.translation_dir = Some(dir);
             }
@@ -411,7 +412,7 @@ fn draw_validate(ui: &mut egui::Ui, state: &mut ToolsState) {
         );
     });
     ui.horizontal(|ui| {
-        if ui.button("Choose game Data folder…").clicked() {
+        if ui.button(tr("Choose game Data folder…")).clicked() {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 state.data_dir = Some(dir);
             }
@@ -426,7 +427,7 @@ fn draw_validate(ui: &mut egui::Ui, state: &mut ToolsState) {
     });
     let can_run = state.translation_dir.is_some() && state.data_dir.is_some();
     if ui
-        .add_enabled(can_run, egui::Button::new("Validate"))
+        .add_enabled(can_run, egui::Button::new(tr("Validate")))
         .clicked()
     {
         run_validate(state);
@@ -476,7 +477,7 @@ fn draw_vmad(ui: &mut egui::Ui, state: &mut ToolsState) {
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Choose plugin…").clicked() {
+        if ui.button(tr("Choose plugin…")).clicked() {
             if let Some(path) = rfd::FileDialog::new()
                 .add_filter("Bethesda plugin", &["esp", "esm", "esl"])
                 .pick_file()
@@ -494,7 +495,7 @@ fn draw_vmad(ui: &mut egui::Ui, state: &mut ToolsState) {
                 .unwrap_or_else(|| "(none)".into()),
         );
         let can = state.vmad.plugin.is_some();
-        if ui.add_enabled(can, egui::Button::new("Scan")).clicked() {
+        if ui.add_enabled(can, egui::Button::new(tr("Scan"))).clicked() {
             run_vmad_scan(state);
         }
     });
@@ -583,7 +584,7 @@ fn draw_version_diff(ui: &mut egui::Ui, state: &mut ToolsState) {
     ] {
         ui.horizontal(|ui| {
             ui.label(label);
-            if ui.button("Choose…").clicked() {
+            if ui.button(tr("Choose…")).clicked() {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter("Bethesda strings", &["strings", "dlstrings", "ilstrings"])
                     .pick_file()
@@ -600,18 +601,18 @@ fn draw_version_diff(ui: &mut egui::Ui, state: &mut ToolsState) {
         });
     }
     let can = state.diff.old_file.is_some() && state.diff.new_file.is_some();
-    if ui.add_enabled(can, egui::Button::new("Compare")).clicked() {
+    if ui.add_enabled(can, egui::Button::new(tr("Compare"))).clicked() {
         run_version_diff(state);
     }
     if !state.diff.summary.is_empty() {
         ui.label(egui::RichText::new(&state.diff.summary).strong());
     }
     ui.horizontal(|ui| {
-        ui.checkbox(&mut state.diff.only_changed, "Changed only");
+        ui.checkbox(&mut state.diff.only_changed, tr("Changed only"));
         if ui
             .add_enabled(
                 !state.diff.entries.is_empty(),
-                egui::Button::new("Export CSV…"),
+                egui::Button::new(tr("Export CSV…")),
             )
             .clicked()
         {
@@ -627,7 +628,7 @@ fn draw_version_diff(ui: &mut egui::Ui, state: &mut ToolsState) {
         if ui
             .add_enabled(
                 !state.diff.entries.is_empty(),
-                egui::Button::new("Export HTML…"),
+                egui::Button::new(tr("Export HTML…")),
             )
             .clicked()
         {
@@ -700,7 +701,7 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Choose game Data folder…").clicked() {
+        if ui.button(tr("Choose game Data folder…")).clicked() {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 state.data_dir = Some(dir);
                 state.voice.index = None;
@@ -716,7 +717,7 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
         );
         let can = state.data_dir.is_some();
         if ui
-            .add_enabled(can, egui::Button::new("Build voice index"))
+            .add_enabled(can, egui::Button::new(tr("Build voice index")))
             .on_hover_text("Reads every voice archive's name table — a few seconds.")
             .clicked()
         {
@@ -744,19 +745,19 @@ fn draw_voice(ui: &mut egui::Ui, state: &mut ToolsState) {
     }
     ui.separator();
     ui.horizontal(|ui| {
-        ui.label("FormID:");
+        ui.label(tr("FormID:"));
         ui.add(
             egui::TextEdit::singleline(&mut state.voice.form_id_text)
-                .hint_text("8 hex digits")
+                .hint_text(tr("8 hex digits"))
                 .desired_width(110.0),
         );
-        if ui.button("Look up").clicked() {
+        if ui.button(tr("Look up")).clicked() {
             run_voice_lookup(state);
         }
         if ui
             .add_enabled(
                 state.voice.form_id_text.len() >= 6,
-                egui::Button::new("Decode clip"),
+                egui::Button::new(tr("Decode clip")),
             )
             .clicked()
         {
@@ -863,7 +864,7 @@ fn draw_official_tm(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Choose game Data folder…").clicked() {
+        if ui.button(tr("Choose game Data folder…")).clicked() {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 state.data_dir = Some(dir.clone());
                 let langs = bs_core::official_tm_miner::available_languages(&dir);
@@ -890,16 +891,16 @@ fn draw_official_tm(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
         ));
     }
     ui.horizontal(|ui| {
-        ui.label("Source:");
+        ui.label(tr("Source:"));
         ui.add(egui::TextEdit::singleline(&mut state.official.source_lang).desired_width(60.0));
-        ui.label("Official target:");
+        ui.label(tr("Official target:"));
         ui.add(egui::TextEdit::singleline(&mut state.official.target_lang).desired_width(60.0));
-        ui.label("Reference langs:");
+        ui.label(tr("Reference langs:"));
         ui.add(egui::TextEdit::singleline(&mut state.official.reference_langs).desired_width(80.0));
         let can = state.data_dir.is_some()
             && !state.official.source_lang.is_empty()
             && !state.official.target_lang.is_empty();
-        if ui.add_enabled(can, egui::Button::new("Mine")).clicked() {
+        if ui.add_enabled(can, egui::Button::new(tr("Mine"))).clicked() {
             run_official_mine(state);
         }
     });
@@ -917,10 +918,10 @@ fn draw_official_tm(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
             result.glossary.len()
         ));
         ui.horizontal(|ui| {
-            if ui.button("Import TM pairs").clicked() {
+            if ui.button(tr("Import TM pairs")).clicked() {
                 action = Some(ToolsAction::ImportTmPairs(result.tm_pairs.clone()));
             }
-            if ui.button("Import glossary").clicked() {
+            if ui.button(tr("Import glossary")).clicked() {
                 action = Some(ToolsAction::ImportGlossary(result.glossary.clone()));
             }
         });
@@ -1002,7 +1003,7 @@ fn draw_esp_migrate(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
     ] {
         ui.horizontal(|ui| {
             ui.label(label);
-            if ui.button("Choose…").clicked() {
+            if ui.button(tr("Choose…")).clicked() {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter("Bethesda plugin", &["esp", "esm", "esl"])
                     .pick_file()
@@ -1018,7 +1019,7 @@ fn draw_esp_migrate(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
         });
     }
     let can = state.esp.old_plugin.is_some() && state.esp.new_plugin.is_some();
-    if ui.add_enabled(can, egui::Button::new("Compare")).clicked() {
+    if ui.add_enabled(can, egui::Button::new(tr("Compare"))).clicked() {
         run_esp_diff(state);
     }
     if !state.esp.summary.is_empty() {
@@ -1027,7 +1028,7 @@ fn draw_esp_migrate(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsAc
     ui.separator();
     let mut action = None;
     if !state.esp.rows.is_empty() {
-        if ui.button("Migrate translations").clicked() {
+        if ui.button(tr("Migrate translations")).clicked() {
             let items: Vec<(u32, String, String, usize, String)> = state
                 .esp
                 .rows
@@ -1379,7 +1380,7 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Choose plugin…").clicked() {
+        if ui.button(tr("Choose plugin…")).clicked() {
             if let Some(path) = rfd::FileDialog::new()
                 .add_filter("Plugin", &["esp", "esm", "esl"])
                 .pick_file()
@@ -1392,7 +1393,7 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
         }
         if let Some(path) = &state.plugin.path {
             ui.label(path.display().to_string());
-            if ui.button("Scan").clicked() {
+            if ui.button(tr("Scan")).clicked() {
                 match bs_core::plugin_validator::validate_plugin(path) {
                     Ok(result) => state.plugin.result = Some(result),
                     Err(e) => state.plugin.error = Some(e),
@@ -1413,9 +1414,9 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let flag = if result.is_localized {
-            egui::RichText::new("Localized ✓").color(egui::Color32::from_rgb(120, 200, 120))
+            egui::RichText::new(tr("Localized ✓")).color(egui::Color32::from_rgb(120, 200, 120))
         } else {
-            egui::RichText::new("Localized ✗ (missing flag)")
+            egui::RichText::new(tr("Localized ✗ (missing flag)"))
                 .color(egui::Color32::from_rgb(220, 90, 90))
         };
         ui.label(flag);
@@ -1453,9 +1454,9 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         if result.is_localized {
-            ui.label(egui::RichText::new("The Localized flag is set — nothing to patch.").weak());
+            ui.label(egui::RichText::new(tr("The Localized flag is set — nothing to patch.")).weak());
         } else {
-            if ui.button("Set Localized flag (backs up first)").clicked() {
+            if ui.button(tr("Set Localized flag (backs up first)")).clicked() {
                 if let Some(path) = &state.plugin.path {
                     match bs_core::plugin_validator::patch_localized_flag(path) {
                         Ok(backup) => {
@@ -1470,7 +1471,7 @@ fn draw_plugin_check(ui: &mut egui::Ui, state: &mut ToolsState) {
                 }
             }
             ui.label(
-                egui::RichText::new("A localization plugin needs this flag — see the error above.")
+                egui::RichText::new(tr("A localization plugin needs this flag — see the error above."))
                     .weak(),
             );
         }
@@ -1496,7 +1497,7 @@ fn draw_batch_folder(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsA
     ui.add_space(4.0);
 
     ui.horizontal(|ui| {
-        if ui.button("Target folder (edited in place)…").clicked() {
+        if ui.button(tr("Target folder (edited in place)…")).clicked() {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 state.batch.target_dir = Some(dir);
             }
@@ -1506,7 +1507,7 @@ fn draw_batch_folder(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsA
         }
     });
     ui.horizontal(|ui| {
-        if ui.button("Source folder (optional)…").clicked() {
+        if ui.button(tr("Source folder (optional)…")).clicked() {
             if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                 state.batch.source_dir = Some(dir);
             }
@@ -1530,14 +1531,14 @@ fn draw_batch_folder(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<ToolsA
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         if state.batch.running {
-            if ui.button("Stop").clicked() {
+            if ui.button(tr("Stop")).clicked() {
                 action = Some(ToolsAction::CancelBatchFolder);
             }
             ui.spinner();
         } else if ui
             .add_enabled(
                 state.batch.target_dir.is_some(),
-                egui::Button::new("Start batch"),
+                egui::Button::new(tr("Start batch")),
             )
             .clicked()
         {
@@ -1577,7 +1578,7 @@ fn draw_dialogue_tree(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<Tools
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        if ui.button("Choose plugin…").clicked() {
+        if ui.button(tr("Choose plugin…")).clicked() {
             if let Some(path) = rfd::FileDialog::new()
                 .add_filter("Plugin", &["esp", "esm", "esl"])
                 .pick_file()
@@ -1589,7 +1590,7 @@ fn draw_dialogue_tree(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<Tools
         }
         if let Some(path) = &state.dialogue.path {
             ui.label(path.display().to_string());
-            if ui.button("Build tree").clicked() {
+            if ui.button(tr("Build tree")).clicked() {
                 match bs_core::dialogue_tree::build_dialogue_tree(path, "utf-8") {
                     Ok(tree) => state.dialogue.tree = Some(tree),
                     Err(e) => state.dialogue.error = Some(e),
@@ -1612,7 +1613,7 @@ fn draw_dialogue_tree(ui: &mut egui::Ui, state: &mut ToolsState) -> Option<Tools
             tree.responses.len()
         ));
         ui.separator();
-        ui.label("Filter:");
+        ui.label(tr("Filter:"));
         ui.text_edit_singleline(&mut state.dialogue.filter);
     });
     let filter = state.dialogue.filter.to_lowercase();

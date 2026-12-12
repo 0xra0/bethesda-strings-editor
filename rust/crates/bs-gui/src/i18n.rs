@@ -84,6 +84,26 @@ pub fn tr(source: &str) -> String {
     translated
 }
 
+/// Format a translated template with named `{key}` placeholders. Rust's
+/// `format!` needs a literal, so UI strings with values use this helper.
+pub fn tformat(template: &str, args: &[(&str, String)]) -> String {
+    let mut out = tr(template);
+    for (key, value) in args {
+        out = out.replace(&format!("{{{key}}}"), value);
+    }
+    out
+}
+
+#[macro_export]
+macro_rules! trf {
+    ($fmt:literal $(, $key:ident = $value:expr)* $(,)?) => {{
+        $crate::i18n::tformat(
+            $fmt,
+            &[$( (stringify!($key), $value.to_string()) ),*],
+        )
+    }};
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +116,18 @@ mod tests {
         assert_eq!(tr("string with no translation"), "string with no translation");
         set_locale("en");
         assert_eq!(tr("File"), "File");
+    }
+
+    #[test]
+    fn tformat_keeps_named_placeholders() {
+        set_locale("en");
+        assert_eq!(
+            tformat("Total {total} · Left {left}", &[
+                ("total", "3".into()),
+                ("left", "2".into()),
+            ]),
+            "Total 3 · Left 2"
+        );
     }
 
     #[test]

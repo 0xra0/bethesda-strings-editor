@@ -6,6 +6,7 @@
 //! what that palette entry now opens (and `Ctrl+F` in the app).
 
 use crate::advanced_search::{Column, SearchQuery, SearchRow, StatusFilter};
+use crate::i18n::tr;
 
 /// What the window asks the app to do after this frame.
 pub enum SearchAction {
@@ -85,22 +86,22 @@ pub fn draw(
         .resizable(true)
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Text:");
+                ui.label(tr("Text:"));
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut state.text)
-                            .hint_text("Search text…")
+                            .hint_text(tr("Search text…"))
                             .desired_width(280.0),
                     )
                     .changed()
                 {
                     state.stale = true;
                 }
-                ui.label("ID:");
+                ui.label(tr("ID:"));
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut state.id_text)
-                            .hint_text("0x12345 / 74565 / 00012345")
+                            .hint_text(tr("0x12345 / 74565 / 00012345"))
                             .desired_width(150.0),
                     )
                     .changed()
@@ -158,28 +159,28 @@ pub fn draw(
                     state.stale = true;
                 }
                 ui.separator();
-                if ui.checkbox(&mut state.is_regex, "Regex").changed() {
+                if ui.checkbox(&mut state.is_regex, tr("Regex")).changed() {
                     state.stale = true;
                 }
-                if ui.checkbox(&mut state.case_sensitive, "Case").changed() {
+                if ui.checkbox(&mut state.case_sensitive, tr("Case")).changed() {
                     state.stale = true;
                 }
-                if ui.checkbox(&mut state.whole_word, "Whole word").changed() {
+                if ui.checkbox(&mut state.whole_word, tr("Whole word")).changed() {
                     state.stale = true;
                 }
             });
             ui.horizontal(|ui| {
-                if ui.button("🔍 Find").clicked() {
+                if ui.button(tr("🔍 Find")).clicked() {
                     state.stale = true;
                 }
                 ui.separator();
-                ui.label("Replace with:");
+                ui.label(tr("Replace with:"));
                 ui.add(egui::TextEdit::singleline(&mut state.replacement).desired_width(220.0));
                 let has_regex_group = state.is_regex && state.replacement.contains('$');
                 if ui
                     .add_enabled(
                         !state.results.is_empty() && (!has_regex_group || state.is_regex),
-                        egui::Button::new("Replace in results"),
+                        egui::Button::new(tr("Replace in results")),
                     )
                     .on_hover_text(
                         "Replaces in the translation column of every matching row. \
