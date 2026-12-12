@@ -703,6 +703,10 @@ pub struct ClaudeBatchRequest {
     pub source: String,
     /// Character-voice addendum from a Character Profile assigned to the row.
     pub character_addendum: String,
+    /// QC retry hint; non-empty means fix mode (proofreader prompt).
+    pub retry_hint: String,
+    /// The flawed translation being corrected in fix mode.
+    pub flawed_translation: String,
 }
 
 pub struct ClaudeBatchResult {
@@ -800,6 +804,9 @@ pub fn start_claude_batch(
                 target_lang: target_lang.clone(),
                 original_text: protected.clone(),
                 character_profile_addendum: req.character_addendum.clone(),
+                fix_translation: !req.flawed_translation.trim().is_empty(),
+                flawed_translation: req.flawed_translation.clone(),
+                retry_hint: req.retry_hint.clone(),
                 ..Default::default()
             };
 

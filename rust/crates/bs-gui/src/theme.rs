@@ -10,6 +10,46 @@ use egui::{Color32, Visuals};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+/// A built-in preset, transcribed from `gui/theme_manager.py`'s QSS. egui
+/// cannot render QSS, so only the five colors that paint an eframe window are
+/// kept; the names and palette remain identical to Python.
+pub struct ThemePreset {
+    pub name: &'static str,
+    pub panel: &'static str,
+    pub window: &'static str,
+    pub selection: &'static str,
+    pub hover: &'static str,
+    pub text: &'static str,
+}
+
+/// `Dark` is a Rust-only compatibility preset; the other 16 mirror Python.
+pub const BUILTIN_THEMES: &[ThemePreset] = &[
+    ThemePreset { name: "Dark",      panel: "#1b1b1b", window: "#1b1b1b", selection: "#005c80", hover: "#464646", text: "#d4d4d4" },
+    ThemePreset { name: "Slate",     panel: "#1e293b", window: "#334155", selection: "#3b82f6", hover: "#64748b", text: "#f1f5f9" },
+    ThemePreset { name: "Midnight",  panel: "#0f172a", window: "#1e293b", selection: "#2563eb", hover: "#475569", text: "#e2e8f0" },
+    ThemePreset { name: "Nord",      panel: "#2e3440", window: "#3b4252", selection: "#5e81ac", hover: "#5e81ac", text: "#eceff4" },
+    ThemePreset { name: "Dracula",   panel: "#282a36", window: "#343746", selection: "#bd93f9", hover: "#6272a4", text: "#f8f8f2" },
+    ThemePreset { name: "Catppuccin", panel: "#1e1e2e", window: "#313244", selection: "#89b4fa", hover: "#585b70", text: "#cdd6f4" },
+    ThemePreset { name: "Light",     panel: "#f8fafc", window: "#ffffff", selection: "#3b82f6", hover: "#cbd5e1", text: "#1e293b" },
+    ThemePreset { name: "Solarized Dark", panel: "#002b36", window: "#073642", selection: "#268bd2", hover: "#657b83", text: "#839496" },
+    ThemePreset { name: "Gruvbox",   panel: "#282828", window: "#3c3836", selection: "#d79921", hover: "#665c54", text: "#ebdbb2" },
+    ThemePreset { name: "Tokyo Night", panel: "#1a1b26", window: "#16161e", selection: "#7aa2f7", hover: "#3d59a1", text: "#c0caf5" },
+    ThemePreset { name: "Monokai",   panel: "#272822", window: "#3e3d32", selection: "#a6e22e", hover: "#75715e", text: "#f8f8f2" },
+    ThemePreset { name: "One Dark",  panel: "#282c34", window: "#21252b", selection: "#61afef", hover: "#4b5263", text: "#abb2bf" },
+    ThemePreset { name: "Solarized Light", panel: "#fdf6e3", window: "#eee8d5", selection: "#268bd2", hover: "#b8b0a0", text: "#657b83" },
+    ThemePreset { name: "Sepia",     panel: "#f4edd6", window: "#ede3c8", selection: "#c67c2f", hover: "#c8b89a", text: "#3b2e1e" },
+    ThemePreset { name: "Starfield", panel: "#0a0e1a", window: "#111a28", selection: "#152030", hover: "#2a3a54", text: "#ececec" },
+    ThemePreset { name: "Starfield Terminal", panel: "#030e03", window: "#071407", selection: "#0a2010", hover: "#0a2010", text: "#00cc00" },
+    ThemePreset { name: "High Contrast", panel: "#000000", window: "#000000", selection: "#1aebff", hover: "#ffffff", text: "#ffffff" },
+];
+
+pub const BUILTIN_THEME_NAMES: &[&str] = &[
+    "Dark", "Slate", "Midnight", "Nord", "Dracula", "Catppuccin", "Light",
+    "Solarized Dark", "Gruvbox", "Tokyo Night", "Monokai", "One Dark",
+    "Solarized Light", "Sepia", "Starfield", "Starfield Terminal",
+    "High Contrast",
+];
+
 /// One user-defined theme. Colors are `#rrggbb` strings so they survive a
 /// config round-trip without egui-specific serialization and are easy to edit
 /// in a plain text field.
@@ -81,38 +121,22 @@ impl CustomTheme {
 /// Resolve built-in or custom visuals by name. The theme editor uses this to
 /// seed a new custom theme from the currently selected built-in.
 pub fn visuals_for(name: &str, custom: &[CustomTheme]) -> Option<Visuals> {
-    let v = match name {
-        "Dark" => Visuals::dark(),
-        "Light" => Visuals::light(),
-        "Slate" => {
-            let mut v = Visuals::dark();
-            v.panel_fill = Color32::from_rgb(0x2b, 0x2f, 0x36);
-            v.window_fill = Color32::from_rgb(0x32, 0x37, 0x3f);
-            v.selection.bg_fill = Color32::from_rgb(0x3d, 0x6b, 0xa0);
-            v.widgets.noninteractive.bg_fill = Color32::from_rgb(0x27, 0x2b, 0x32);
-            v.widgets.inactive.bg_fill = Color32::from_rgb(0x33, 0x38, 0x41);
-            v.widgets.hovered.bg_fill = Color32::from_rgb(0x3d, 0x44, 0x4f);
-            return Some(v);
-        }
-        "Nord" => {
-            let mut v = Visuals::dark();
-            v.panel_fill = Color32::from_rgb(0x2e, 0x34, 0x40);
-            v.window_fill = Color32::from_rgb(0x3b, 0x42, 0x52);
-            v.selection.bg_fill = Color32::from_rgb(0x5e, 0x81, 0xac);
-            v.widgets.noninteractive.bg_fill = Color32::from_rgb(0x2e, 0x34, 0x40);
-            v.widgets.inactive.bg_fill = Color32::from_rgb(0x3b, 0x42, 0x52);
-            v.widgets.hovered.bg_fill = Color32::from_rgb(0x43, 0x4c, 0x5e);
-            v.override_text_color = Some(Color32::from_rgb(0xec, 0xef, 0xf4));
-            return Some(v);
-        }
-        _ => {
-            return custom
-                .iter()
-                .find(|t| t.name == name)
-                .and_then(|t| t.visuals());
-        }
-    };
-    Some(v)
+    if let Some(p) = BUILTIN_THEMES.iter().find(|p| p.name == name) {
+        let theme = CustomTheme {
+            name: p.name.into(),
+            description: String::new(),
+            panel_fill: p.panel.into(),
+            window_fill: p.window.into(),
+            selection: p.selection.into(),
+            hover: p.hover.into(),
+            text: p.text.into(),
+        };
+        return theme.visuals();
+    }
+    custom
+        .iter()
+        .find(|t| t.name == name)
+        .and_then(|t| t.visuals())
 }
 
 /// Apply a built-in or custom theme by name. Returns false if unknown, or if
@@ -170,6 +194,15 @@ mod tests {
         assert_eq!(v.override_text_color, Some(Color32::from_rgb(0xf1, 0xf5, 0xf9)));
         t.hover = "nope".into();
         assert!(t.visuals().is_none());
+    }
+
+    #[test]
+    fn every_builtin_theme_applies() {
+        for name in BUILTIN_THEME_NAMES {
+            let v = visuals_for(name, &[]).unwrap_or_else(|| panic!("theme {name} failed"));
+            assert!(v.override_text_color.is_some());
+        }
+        assert_eq!(BUILTIN_THEME_NAMES.len(), 17);
     }
 
     #[test]

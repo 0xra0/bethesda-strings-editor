@@ -74,6 +74,8 @@ pub struct AppSettings {
     /// API target encoding, e.g. "windows-1251" for Ukrainian plugins.
     pub target_encoding: String,
     pub theme: String,
+    /// BCP-47-ish locale for the UI; `en` uses the source strings.
+    pub ui_language: String,
     pub ui_font_size: f32,
     /// Player gender for gendered targets: "" / "male" / "female" / "neutral".
     pub player_gender: String,
@@ -137,6 +139,7 @@ impl Default for AppSettings {
             default_source_lang: "en".into(),
             target_encoding: "windows-1251".into(),
             theme: "Slate".into(),
+            ui_language: "en".into(),
             ui_font_size: 13.0,
             player_gender: String::new(),
             warn_player_gender_unset: true,
@@ -178,6 +181,121 @@ pub fn config_dir() -> PathBuf {
 
 pub fn get_config_path() -> PathBuf {
     config_dir().join("settings.json")
+}
+
+/// Import a config written by the Python/PySide6 app. Field names are stable;
+/// the backend-specific ones (Ollama URL/workers/model) are deliberately not
+/// copied — Strata replaces Ollama. Only a Claude-prefixed model name carries
+/// over, because that still selects the same backend on this side.
+pub fn import_python_config(path: &std::path::Path) -> Result<AppSettings, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let value: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("not a JSON config: {e}"))?;
+    let obj = value
+        .as_object()
+        .ok_or_else(|| "config is not a JSON object".to_string())?;
+    let get_str = |key: &str| -> String {
+        obj.get(key)
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string()
+    };
+    let get_bool = |key: &str, default: bool| -> bool {
+        obj.get(key).and_then(|v| v.as_bool()).unwrap_or(default)
+    };
+    if !obj.contains_key("config_version") && !obj.contains_key("ollama_model") {
+        return Err("not a Python app settings file".into());
+    }
+    let mut settings = AppSettings {
+        config_version: CONFIG_VERSION,
+        ..Default::default()
+    };
+    let source = get_str("default_source_lang");
+    if !source.is_empty() {
+        settings.default_source_lang = source;
+    }
+    let target = get_str("default_target_lang");
+    if !target.is_empty() {
+        settings.default_target_lang = target;
+    }
+    let theme = get_str("theme");
+    if crate::theme::BUILTIN_THEME_NAMES.contains(&theme.as_str()) {
+        settings.theme = theme;
+    }
+    let ui_language = get_str("ui_language");
+    if !ui_language.is_empty() {
+        settings.ui_language = ui_language;
+    }
+    if let Some(size) = obj.get("font_size").and_then(|v| v.as_f64()) {
+        if size > 0.0 {
+            settings.ui_font_size = size as f32;
+        }
+    }
+    settings.player_gender = get_str("player_gender");
+    settings.warn_player_gender_unset = get_bool("warn_player_gender_unset", true);
+    settings.protect_english_text = get_bool("protect_english_text", false);
+    let model = get_str("ollama_model");
+    if model.starts_with("claude-") {
+        settings.strata_model = model;
+    }
+    if let Some(map) = obj
+        .get("custom_style_rules")
+        .and_then(|v| v.as_object())
+    {
+        for (k, v) in map {
+            if let Some(text) = v.as_str() {
+                settings.custom_style_rules.insert(k.clone(), text.to_string());
+            }
+        }
+    }
+    settings.custom_prompt_addendum = get_str("custom_prompt_addendum");
+    if let Some(dials) = obj
+        .get("custom_prompt_dials")
+        .and_then(|v| v.as_object())
+    {
+        for (k, v) in dials {
+            if let Some(list) = v.as_array() {
+                let values: Vec<String> = list
+                    .iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect();
+                if !values.is_empty() {
+                    settings.custom_prompt_dials.multi.insert(k.clone(), values);
+                }
+            } else if let Some(value) = v.as_str() {
+                settings.custom_prompt_dials.single.insert(k.clone(), value.to_string());
+            }
+        }
+    }
+    settings.recent_files = obj
+        .get("recent_files")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+    settings.last_open_dir = get_str("last_open_dir");
+    settings.enable_mcp = get_bool("enable_mcp", false);
+    settings.mcp_servers = obj
+        .get("mcp_servers")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+    for field in [
+        "nexusmods_api_key",
+        "nexusmods_sso_token",
+        "nexusmods_sso_slug",
+    ] {
+        let raw = get_str(field);
+        let plain = raw.strip_prefix("enc:").unwrap_or(&raw);
+        let value = if raw.starts_with("enc:") {
+            deobfuscate(plain).unwrap_or_else(|| plain.to_string())
+        } else {
+            plain.to_string()
+        };
+        match field {
+            "nexusmods_api_key" => settings.nexusmods_api_key = value,
+            "nexusmods_sso_token" => settings.nexusmods_sso_token = value,
+            _ => settings.nexusmods_sso_slug = value,
+        }
+    }
+    Ok(settings)
 }
 
 impl AppSettings {
@@ -295,7 +413,117 @@ impl AppSettings {
 // report, and the honest limitation is documented here rather than implied.
 
 const KEY_SALT: &[u8] = b"bethesda-strings-editor-key-salt";
+const SECRET_MAGIC: &[u8; 4] = b"BSE1";
 
+/// A machine-derived 32-byte key (SHA-256 over the stable identifiers we can
+/// read without a keyring). This is at-rest protection for a single file, not
+/// a substitute for the OS credential store.
+fn machine_key() -> Vec<u8> {
+    use sha2::{Digest, Sha256};
+    let mut material = String::new();
+    if let Ok(id) = std::fs::read_to_string("/etc/machine-id") {
+        material.push_str(id.trim());
+    }
+    for var in [
+        "COMPUTERNAME",
+        "HOSTNAME",
+        "USERNAME",
+        "USER",
+        "HOME",
+    ] {
+        if let Ok(v) = std::env::var(var) {
+            material.push('|');
+            material.push_str(&v);
+        }
+    }
+    Sha256::digest(format!("bse-claude-key-v1:{material}").as_bytes()).to_vec()
+}
+
+fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut k = if key.len() > 64 {
+        Sha256::digest(key).to_vec()
+    } else {
+        key.to_vec()
+    };
+    k.resize(64, 0);
+    let inner: Vec<u8> = k.iter().map(|b| b ^ 0x36).collect();
+    let outer: Vec<u8> = k.iter().map(|b| b ^ 0x5c).collect();
+    let mut ih = Sha256::new();
+    ih.update(&inner);
+    ih.update(data);
+    let inner_hash = ih.finalize();
+    let mut oh = Sha256::new();
+    oh.update(&outer);
+    oh.update(inner_hash);
+    oh.finalize().into()
+}
+
+/// Authenticated encryption with a SHA-256 counter-mode keystream and an
+/// HMAC-SHA256 tag. `rand` supplies the nonce, so identical keys produce
+/// different files (the old fixed-XOR scheme did not).
+fn encrypt_secret(value: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let key = machine_key();
+    let nonce: [u8; 16] = rand::random();
+    let plain = value.as_bytes();
+    let mut cipher = Vec::with_capacity(plain.len());
+    for (i, byte) in plain.iter().enumerate() {
+        let mut input = key.clone();
+        input.extend_from_slice(&nonce);
+        input.extend_from_slice(&((i / 32) as u32).to_be_bytes());
+        let block = Sha256::digest(&input);
+        cipher.push(byte ^ block[i % 32]);
+    }
+    let mut body = Vec::new();
+    body.extend_from_slice(SECRET_MAGIC);
+    body.extend_from_slice(&nonce);
+    body.extend_from_slice(&cipher);
+    body.extend_from_slice(&hmac_sha256(&key, &body));
+    base64_encode(&body)
+}
+
+fn decrypt_secret(encoded: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let bytes = base64_decode(encoded)?;
+    // Legacy XOR-obfuscated files remain readable.
+    if bytes.len() < 4 || &bytes[..4] != SECRET_MAGIC {
+        return deobfuscate_legacy(encoded);
+    }
+    let key = machine_key();
+    let body_len = bytes.len() - 32;
+    let expected = hmac_sha256(&key, &bytes[..body_len]);
+    if expected.as_slice() != &bytes[body_len..] {
+        return None;
+    }
+    let nonce = &bytes[4..20];
+    let cipher = &bytes[20..body_len];
+    let mut plain = Vec::with_capacity(cipher.len());
+    for (i, byte) in cipher.iter().enumerate() {
+        let mut input = key.clone();
+        input.extend_from_slice(nonce);
+        input.extend_from_slice(&((i / 32) as u32).to_be_bytes());
+        let block = Sha256::digest(&input);
+        plain.push(byte ^ block[i % 32]);
+    }
+    String::from_utf8(plain).ok()
+}
+
+fn deobfuscate_legacy(encoded: &str) -> Option<String> {
+    let bytes = base64_decode(encoded)?;
+    String::from_utf8(
+        bytes
+            .iter()
+            .enumerate()
+            .map(|(i, b)| b ^ KEY_SALT[i % KEY_SALT.len()])
+            .collect(),
+    )
+    .ok()
+}
+
+/// Config-file fields (MCP tokens, NexusMods keys) keep the Python XOR scheme:
+/// they must stay readable by the Python app and the `enc:` prefix is part of
+/// that format. Only the standalone Claude key file uses authenticated crypto.
 fn obfuscate(value: &str) -> String {
     let bytes: Vec<u8> = value
         .bytes()
@@ -306,13 +534,7 @@ fn obfuscate(value: &str) -> String {
 }
 
 fn deobfuscate(encoded: &str) -> Option<String> {
-    let bytes = base64_decode(encoded)?;
-    let plain: Vec<u8> = bytes
-        .iter()
-        .enumerate()
-        .map(|(i, b)| b ^ KEY_SALT[i % KEY_SALT.len()])
-        .collect();
-    String::from_utf8(plain).ok()
+    deobfuscate_legacy(encoded)
 }
 
 fn key_path() -> PathBuf {
@@ -322,7 +544,7 @@ fn key_path() -> PathBuf {
 /// Read the stored Claude API key, or `None` when unset/unreadable.
 pub fn load_claude_api_key() -> Option<String> {
     let text = std::fs::read_to_string(key_path()).ok()?;
-    deobfuscate(text.trim())
+    decrypt_secret(text.trim())
 }
 
 /// Persist (or clear, when `key` is empty) the Claude API key.
@@ -335,7 +557,7 @@ pub fn save_claude_api_key(key: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, obfuscate(key))
+    std::fs::write(path, encrypt_secret(key))
 }
 
 fn base64_encode(bytes: &[u8]) -> String {
@@ -401,4 +623,72 @@ fn base64_decode(text: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "bse-settings-{name}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn secret_storage_round_trip_and_detects_tampering() {
+        let encoded = encrypt_secret("sk-ant-12345");
+        assert_eq!(decrypt_secret(&encoded).as_deref(), Some("sk-ant-12345"));
+        // A second encryption of the same key must not produce the same bytes.
+        assert_ne!(encoded, encrypt_secret("sk-ant-12345"));
+        let mut bytes = base64_decode(&encoded).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0x01;
+        assert!(decrypt_secret(&base64_encode(&bytes)).is_none());
+        // Legacy XOR files still load.
+        assert_eq!(
+            decrypt_secret(&obfuscate("legacy")).as_deref(),
+            Some("legacy")
+        );
+    }
+
+    #[test]
+    fn python_config_import_maps_shared_fields_only() {
+        let dir = temp_dir("pyconfig");
+        let path = dir.join("settings.json");
+        std::fs::write(
+            &path,
+            serde_json::json!({
+                "config_version": 43,
+                "default_source_lang": "ru",
+                "default_target_lang": "uk",
+                "theme": "Dracula",
+                "ollama_model": "translategemma3-st",
+                "player_gender": "female",
+                "custom_prompt_addendum": "Keep it terse.",
+                "custom_style_rules": { "uk": "Use ти." },
+                "recent_files": ["/tmp/a.STRINGS"],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let s = import_python_config(&path).unwrap();
+        assert_eq!(s.config_version, CONFIG_VERSION);
+        assert_eq!(s.default_source_lang, "ru");
+        assert_eq!(s.theme, "Dracula");
+        assert_eq!(s.player_gender, "female");
+        assert_eq!(s.custom_prompt_addendum, "Keep it terse.");
+        assert_eq!(s.custom_style_rules.get("uk").unwrap(), "Use ти.");
+        assert_eq!(s.recent_files.len(), 1);
+        // Ollama does not exist on this side; only Claude models carry over.
+        assert_eq!(s.strata_model, crate::strata::DEFAULT_MODEL);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

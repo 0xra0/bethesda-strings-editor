@@ -288,3 +288,46 @@ pub fn xdg_data_home() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     Path::new(&home).join(".local/share")
 }
+
+/// Apply the tested registry plan per user on Windows. `reg.exe` ships with
+/// every supported Windows install, so this needs no extra crate and still
+/// writes only `HKCU\Software\Classes` — no admin, no machine-wide changes.
+#[cfg(target_os = "windows")]
+pub fn install_windows(exe_path: &str, set_default: bool) -> std::io::Result<usize> {
+    let command = windows_command(exe_path);
+    let icon = format!("\"{exe_path}\",0");
+    let mut written = 0usize;
+    for (subkey, name, value) in windows_registry_plan(&command, &icon, set_default) {
+        let key = format!(r"HKCU\Software\Classes\{subkey}");
+        let mut cmd = std::process::Command::new("reg");
+        cmd.arg("add").arg(&key);
+        if name.is_empty() {
+            cmd.arg("/ve");
+        } else {
+            cmd.arg("/v").arg(&name);
+        }
+        let status = cmd.arg("/d").arg(&value).arg("/f").status()?;
+        if status.success() {
+            written += 1;
+        }
+    }
+    Ok(written)
+}
+
+#[cfg(target_os = "windows")]
+pub fn uninstall_windows() -> std::io::Result<()> {
+    for (description, prog_id, _extensions) in PROG_IDS {
+        let _ = description;
+        let key = format!(r"HKCU\Software\Classes\{prog_id}");
+        let _ = std::process::Command::new("reg")
+            .args(["delete", &key, "/f"])
+            .status();
+    }
+    for (subkey, name) in windows_uninstall_values() {
+        let key = format!(r"HKCU\Software\Classes\{subkey}");
+        let _ = std::process::Command::new("reg")
+            .args(["delete", &key, "/v", &name, "/f"])
+            .status();
+    }
+    Ok(())
+}

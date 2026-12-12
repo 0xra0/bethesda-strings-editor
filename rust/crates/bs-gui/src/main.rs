@@ -7,21 +7,34 @@ fn main() {
     bs_gui::log_setup::info("Bethesda Strings Editor starting");
     // Non-GUI flags are handled before Qt—here, before the window is created.
     let args: Vec<String> = std::env::args().collect();
+    #[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
+    let set_default = args.iter().any(|a| a == "--force");
     for arg in &args {
         match arg.as_str() {
             "--register-file-types" | "--install-file-associations" => {
                 let exe = std::env::current_exe()
                     .map(|p| p.display().to_string())
                     .unwrap_or_else(|_| "bs-gui".into());
-                match bs_gui::file_associations::install(
+                #[cfg(target_os = "windows")]
+                let outcome = bs_gui::file_associations::install_windows(&exe, set_default)
+                    .map(|n| {
+                        println!("Registered {n} registry value(s) for this user.");
+                        Vec::new()
+                    });
+                #[cfg(not(target_os = "windows"))]
+                let outcome = bs_gui::file_associations::install(
                     &bs_gui::file_associations::xdg_data_home(),
                     &exe,
-                ) {
-                    Ok(files) => {
-                        println!("Registered {} file(s) for this user:", files.len());
-                        for f in files {
-                            println!("  {}", f.display());
-                        }
+                )
+                .inspect(|files| {
+                    println!("Registered {} file(s) for this user:", files.len());
+                    for f in files {
+                        println!("  {}", f.display());
+                    }
+                });
+                match outcome {
+                    Ok(_files) => {
+                        // Details were printed above.
                     }
                     Err(e) => {
                         eprintln!("File-association install failed: {e}");
@@ -31,9 +44,13 @@ fn main() {
                 return;
             }
             "--unregister-file-types" | "--uninstall-file-associations" => {
-                match bs_gui::file_associations::uninstall(
+                #[cfg(target_os = "windows")]
+                let outcome = bs_gui::file_associations::uninstall_windows();
+                #[cfg(not(target_os = "windows"))]
+                let outcome = bs_gui::file_associations::uninstall(
                     &bs_gui::file_associations::xdg_data_home(),
-                ) {
+                );
+                match outcome {
                     Ok(()) => println!("File associations removed."),
                     Err(e) => {
                         eprintln!("File-association removal failed: {e}");

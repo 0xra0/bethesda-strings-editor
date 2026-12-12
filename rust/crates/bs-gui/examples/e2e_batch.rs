@@ -95,6 +95,8 @@ fn main() {
             string_id: String::new(),
             source: text.clone(),
             character_addendum: String::new(),
+            retry_hint: String::new(),
+            flawed_translation: String::new(),
         })
         .collect();
 

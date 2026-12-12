@@ -142,6 +142,137 @@ pub fn import_tmx(path: &Path) -> Result<Vec<(String, String)>, String> {
     Ok(out)
 }
 
+// ── TXT translation interchange ─────────────────────────────────────────────
+
+fn escape_txt(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('\"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t")
+}
+
+fn unescape_txt(s: &str) -> String {
+    let mut out = String::new();
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('\\') => out.push('\\'),
+                Some('n') => out.push('\n'),
+                Some('r') => out.push('\r'),
+                Some('t') => out.push('\t'),
+                Some('\"') => out.push('\"'),
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Export the current table as the Python app's line-numbered TXT format.
+/// `translated_only` mirrors the Export Mode dialog's second choice. Returns
+/// the number of exported rows.
+pub fn export_txt(
+    rows: &[(String, String, String)], // (id hex, source, translation)
+    source_name: &str,
+    translated_only: bool,
+    path: &Path,
+) -> Result<usize, String> {
+    let mut out = String::from("# Bethesda Strings Export\n");
+    out.push_str(&format!("# Source: {source_name}\n"));
+    out.push_str(&format!("# Total strings: {}\n", rows.len()));
+    out.push_str(&format!(
+        "# Export mode: {}\n",
+        if translated_only { "Translated only" } else { "All" }
+    ));
+    out.push_str("# Format: 0xID \"Original\" \"Translated\"\n");
+    out.push_str(&format!("#{}\n", "=".repeat(80)));
+    let mut written = 0usize;
+    for (i, (id, source, translation)) in rows.iter().enumerate() {
+        if translated_only && translation.trim().is_empty() {
+            continue;
+        }
+        let clean_id = id.trim().trim_start_matches("0x").trim_start_matches("0X");
+        let target = if translation.trim().is_empty() {
+            String::new()
+        } else {
+            escape_txt(translation)
+        };
+        out.push_str(&format!(
+            "{} 0x{} \"{}\" \"{}\"\n",
+            i + 1,
+            clean_id,
+            escape_txt(source),
+            target
+        ));
+        written += 1;
+    }
+    std::fs::write(path, out).map_err(|e| e.to_string())?;
+    Ok(written)
+}
+
+/// Import translations from any of the three formats Python accepts:
+/// `1 0xID "source" "target"`, `0xID\t"source"\t"target"`, or the
+/// multiline `[0xID]\nsource\ntarget` block. Returns `(id, source, target)`.
+pub fn import_txt(path: &Path) -> Result<Vec<(u32, String, String)>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let parse_id = |s: &str| u32::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok();
+
+    let line_re = regex::Regex::new(r#"(?m)^\d+\s+0x([0-9A-Fa-f]+)\s+"(.*?)"\s+"(.*?)"$"#)
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for cap in line_re.captures_iter(&text) {
+        if let (Some(id), Some(src), Some(tgt)) =
+            (parse_id(&cap[1]), cap.get(2), cap.get(3))
+        {
+            let target = unescape_txt(tgt.as_str());
+            if !target.is_empty() {
+                out.push((id, unescape_txt(src.as_str()), target));
+            }
+        }
+    }
+    if !out.is_empty() {
+        return Ok(out);
+    }
+
+    let tab_re = regex::Regex::new(r#"0x([0-9A-Fa-f]+)\t"(.+?)"\t"(.+?)""#)
+        .map_err(|e| e.to_string())?;
+    for cap in tab_re.captures_iter(&text) {
+        if let (Some(id), Some(src), Some(tgt)) =
+            (parse_id(&cap[1]), cap.get(2), cap.get(3))
+        {
+            let target = unescape_txt(tgt.as_str());
+            if !target.is_empty() {
+                out.push((id, unescape_txt(src.as_str()), target));
+            }
+        }
+    }
+    if !out.is_empty() {
+        return Ok(out);
+    }
+
+    let multi_re = regex::Regex::new(r#"(?m)^\[0x([0-9A-Fa-f]+)\]\r?\n(.+?)\r?\n(.+?)(?:\r?\n\r?\n|$)"#)
+        .map_err(|e| e.to_string())?;
+    for cap in multi_re.captures_iter(&text) {
+        if let (Some(id), Some(src), Some(tgt)) =
+            (parse_id(&cap[1]), cap.get(2), cap.get(3))
+        {
+            let target = tgt.as_str().to_string();
+            if !target.is_empty() {
+                out.push((id, src.as_str().to_string(), target));
+            }
+        }
+    }
+    Ok(out)
+}
+
 // ── Training data (ShareGPT JSONL) ───────────────────────────────────────────
 
 /// Write approved/translated rows as a ShareGPT JSONL fine-tuning dataset.
@@ -292,7 +423,12 @@ pub fn export_settings(settings: &AppSettings, path: &Path) -> Result<(), String
 
 pub fn import_settings(path: &Path) -> Result<AppSettings, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let mut settings: AppSettings = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let mut settings: AppSettings = match serde_json::from_str::<AppSettings>(&text) {
+        Ok(s) => s,
+        // A v43 Python config has a different schema. Import the fields that
+        // still mean the same thing rather than failing the dialog.
+        Err(_) => return crate::settings::import_python_config(path),
+    };
     settings.migrate_public();
     Ok(settings)
 }
@@ -329,6 +465,35 @@ mod tests {
         assert_eq!(written, 1);
         let pairs = import_sst(&path).unwrap();
         assert_eq!(pairs, vec![(1, "Привіт".to_string())]);
+    }
+
+    #[test]
+    fn txt_round_trip_preserves_escapes() {
+        let path = tmp("out.txt");
+        let rows = vec![
+            ("1".to_string(), "Hello".to_string(), "Привіт".to_string()),
+            ("2".to_string(), "Two \"quoted\" lines\nnext".to_string(), String::new()),
+        ];
+        assert_eq!(export_txt(&rows, "sample.STRINGS", false, &path).unwrap(), 2);
+        let pairs = import_txt(&path).unwrap();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].0, 1);
+        assert_eq!(pairs[0].2, "Привіт");
+    }
+
+    #[test]
+    fn txt_import_accepts_tab_and_multiline_formats() {
+        let path = tmp("formats.txt");
+        std::fs::write(
+            &path,
+            "0x2\t\"Source\"\t\"Переклад\"\n\n[0x3]\nAnother\nІнший\n\n",
+        )
+        .unwrap();
+        let pairs = import_txt(&path).unwrap();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0], (2, "Source".into(), "Переклад".into()));
+        std::fs::write(&path, "[0x3]\nAnother\nІнший\n\n").unwrap();
+        assert_eq!(import_txt(&path).unwrap(), vec![(3, "Another".into(), "Інший".into())]);
     }
 
     #[test]

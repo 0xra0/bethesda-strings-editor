@@ -114,6 +114,23 @@ pub const RETRANSLATE_CODES: &[&str] = &[
     "UI_OVERFLOW",
 ];
 
+/// Turn a row's issues into the retry hint passed to fix-mode prompts.
+/// Python's `QualityChecker.build_retry_hint` does the same: the model gets a
+/// short, unambiguous list and is told to change nothing else.
+pub fn build_retry_hint(issues: &[QualityIssue]) -> String {
+    if issues.is_empty() {
+        return String::new();
+    }
+    let mut lines = vec!["Fix only these detected issues; preserve everything else:".to_string()];
+    for issue in issues {
+        lines.push(format!("- {}: {}", issue.code, issue.message));
+        if !issue.detail.trim().is_empty() {
+            lines.push(format!("  {}", issue.detail.trim()));
+        }
+    }
+    lines.join("\n")
+}
+
 /// Translation too short / too long thresholds (character ratios).
 pub const SUSPICIOUSLY_SHORT_RATIO: f32 = 0.20;
 pub const SUSPICIOUSLY_LONG_RATIO: f32 = 4.0;

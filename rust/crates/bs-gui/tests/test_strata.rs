@@ -278,6 +278,8 @@ fn batch_pipeline_restores_protected_tokens() {
         index: 7,
         string_id: "00000007".into(),
         character_addendum: String::new(),
+        retry_hint: String::new(),
+        flawed_translation: String::new(),
         // "<Alias=Player>" is a structural token the protector locks.
         source: "Welcome aboard, <Alias=Player>.".into(),
     }];
@@ -464,6 +466,8 @@ fn batch_consults_the_cache_before_the_server() {
             string_id: String::new(),
             source: source.into(),
             character_addendum: String::new(),
+            retry_hint: String::new(),
+            flawed_translation: String::new(),
         }]
     };
     let config = |cache: Option<Arc<bs_gui::translation_cache::TranslationCache>>| {

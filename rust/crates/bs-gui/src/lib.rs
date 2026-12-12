@@ -17,6 +17,7 @@ pub mod fuzzy_match;
 pub mod gender_checker;
 pub mod glossary;
 pub mod gpu_monitor;
+pub mod i18n;
 pub mod ko_particles;
 pub mod log_setup;
 pub mod lore;

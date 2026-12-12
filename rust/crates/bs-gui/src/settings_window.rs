@@ -38,6 +38,8 @@ pub struct SettingsState {
     pub sso_request: bool,
     /// Appearance → Theme Editor… was clicked; the app owns the window.
     pub open_theme_editor: bool,
+    /// Prompt tab → Full Prompt Editor… was clicked.
+    pub open_prompt_editor: bool,
 }
 
 impl SettingsState {
@@ -451,6 +453,10 @@ fn draw_language(ui: &mut egui::Ui, settings: &mut AppSettings) {
 }
 
 fn draw_prompt(ui: &mut egui::Ui, settings: &mut AppSettings, state: &mut SettingsState) {
+    if ui.button("Open Full Prompt Editor…").clicked() {
+        state.open_prompt_editor = true;
+    }
+    ui.separator();
     ui.heading("Translation prompt");
     ui.label(
         egui::RichText::new(
@@ -568,6 +574,28 @@ fn draw_appearance(
         if ui.button("Theme Editor…").clicked() {
             state.open_theme_editor = true;
         }
+    });
+    ui.horizontal(|ui| {
+        ui.label("UI language:");
+        egui::ComboBox::from_id_salt("ui_language")
+            .selected_text(
+                crate::i18n::LOCALES
+                    .iter()
+                    .find(|(_, code)| *code == settings.ui_language)
+                    .map(|(name, _)| *name)
+                    .unwrap_or(&settings.ui_language),
+            )
+            .show_ui(ui, |ui| {
+                for (name, code) in crate::i18n::LOCALES {
+                    if ui
+                        .selectable_label(settings.ui_language == *code, *name)
+                        .clicked()
+                    {
+                        settings.ui_language = (*code).to_string();
+                        crate::i18n::set_locale(code);
+                    }
+                }
+            });
     });
     ui.horizontal(|ui| {
         ui.label("UI font size:");

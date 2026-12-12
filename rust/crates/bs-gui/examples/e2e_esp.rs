@@ -137,6 +137,8 @@ fn main() {
             string_id: String::new(),
             source: esp.strings[i].original.clone(),
             character_addendum: String::new(),
+            retry_hint: String::new(),
+            flawed_translation: String::new(),
         })
         .collect();
 

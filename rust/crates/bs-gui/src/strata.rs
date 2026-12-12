@@ -50,6 +50,10 @@ pub struct TranslationRequest {
     /// Per-row character-voice addendum (a Character Profile assigned to this
     /// string). Empty for unassigned rows.
     pub character_addendum: String,
+    /// QC retry hint; non-empty means fix mode (proofreader prompt).
+    pub retry_hint: String,
+    /// The flawed translation being corrected in fix mode.
+    pub flawed_translation: String,
 }
 
 pub struct TranslationResult {
@@ -396,14 +400,33 @@ pub fn start_batch(
                 q.pop()
             };
             let Some(req) = next else { return };
+            // QC fix mode: the proofreader persona and the code-level retry
+            // hint are built per row, while normal rows reuse the cached
+            // batch-wide translator system prompt.
+            let fix_request = if req.flawed_translation.trim().is_empty() {
+                None
+            } else {
+                Some(crate::prompts::TranslationRequest {
+                    source_lang: cfg.source_lang.clone(),
+                    target_lang: cfg.target_lang.clone(),
+                    fix_translation: true,
+                    flawed_translation: req.flawed_translation.clone(),
+                    retry_hint: req.retry_hint.clone(),
+                    ..Default::default()
+                })
+            };
+            let base_system = fix_request
+                .as_ref()
+                .map(|r| r.to_system_prompt())
+                .unwrap_or_else(|| cfg.system_prompt.clone());
 
             // Per-string glossary terms, appended where the prompt builder puts them.
             let system_prompt = match &cfg.glossary {
                 Some(g) => {
                     let snippet = g.lock().unwrap().build_prompt_snippet(&req.source);
-                    with_glossary_snippet(&cfg.system_prompt, &snippet)
+                    with_glossary_snippet(&base_system, &snippet)
                 }
-                None => cfg.system_prompt.clone(),
+                None => base_system,
             };
             // Per-row character profile: appended where the prompt builder puts
             // it ("## Character Voice"), so an assigned persona shapes this one
@@ -430,10 +453,17 @@ pub fn start_batch(
             };
             // English anchor (TranslateGemma fine-tune format).
             let anchor_user = |text: &str| -> String {
-                format!(
-                    "To {}:\n{lore_prefix}{text}",
-                    crate::prompts::lang_display(&cfg.target_lang)
-                )
+                if let Some(fix) = &fix_request {
+                    let mut fix = fix.clone();
+                    fix.original_text = text.to_string();
+                    fix.lore_snippet = lore_prefix.trim().to_string();
+                    fix.to_prompt()
+                } else {
+                    format!(
+                        "To {}:\n{lore_prefix}{text}",
+                        crate::prompts::lang_display(&cfg.target_lang)
+                    )
+                }
             };
 
             // Cache lookup happens on the ORIGINAL source (not the protected

@@ -214,6 +214,8 @@ fn run(
                 string_id: String::new(),
                 source: plan.rows[row].0.clone(),
                 character_addendum: String::new(),
+                retry_hint: String::new(),
+                flawed_translation: String::new(),
             })
             .collect();
         let cfg = crate::strata::StrataConfig {

@@ -2,6 +2,7 @@
 //! the working core: open/save strings·dlstrings·ilstrings·TXT·ESP, table,
 //! editor pane, quality checks, Strata batch translation, themes, settings).
 
+use crate::i18n::tr;
 use crate::quality::{QualityChecker, QualityReport};
 use crate::settings::{AppSettings, SUPPORTED_LANGUAGES};
 use crate::strata::TranslationRequest;
@@ -72,6 +73,8 @@ pub struct EditorApp {
 
     // Quality checking
     pub quality_reports: Vec<QualityReport>,
+    /// QC-driven fix-mode retranslation queue: (index, id, source, flawed, hint).
+    pub retranslation_queue: Option<Vec<RetranslationTask>>,
     pub quality_running: bool,
 
     // Translation memory (auto-loaded snapshot at startup, saved on exit).
@@ -227,6 +230,34 @@ pub struct EditorApp {
     // Find & Replace (advanced search).
     pub search: crate::search_window::SearchState,
 
+    // TXT interchange export-mode dialog.
+    pub show_txt_export: bool,
+    pub txt_export_translated_only: bool,
+
+    // Parity windows: glossary suggestions, protected terms, speaker panel,
+    // context help and the GitHub update dialog.
+    pub show_glossary_suggest: bool,
+    pub show_protected_terms: bool,
+    pub protected_terms_edit: Vec<(String, String)>,
+    pub protected_new_term: String,
+    pub protected_new_category: String,
+    pub show_speaker: bool,
+    pub speaker_form_id: String,
+    pub show_whats_this: bool,
+    pub show_update: bool,
+    pub update_tag: String,
+    pub update_changelog: String,
+
+    // Full prompt editor with a live assembled-system-prompt preview.
+    pub show_prompt_editor: bool,
+    pub prompt_editor_source: String,
+    pub prompt_editor_target: String,
+    pub prompt_editor_style: String,
+    pub prompt_editor_addendum: String,
+    pub prompt_editor_dials: crate::prompts::Dials,
+    pub prompt_editor_gender: String,
+    pub prompt_editor_preview: String,
+
     // Term discovery (candidate protected terms).
     pub show_term_discovery: bool,
     pub discovered_terms: Vec<crate::term_discoverer::CandidateTerm>,
@@ -239,6 +270,8 @@ pub struct EditorApp {
     // Help windows.
     pub show_about: bool,
     pub show_shortcuts: bool,
+    /// Transient bottom-right notifications: (message, expiry).
+    pub toasts: Vec<(String, std::time::Instant)>,
 
     // Custom themes (egui flavor of gui/theme_dialog.py).
     pub custom_themes: Vec<crate::theme::CustomTheme>,
@@ -261,7 +294,10 @@ pub struct EditorApp {
     pub gender_nudge_choice: String,
 }
 
-pub const THEMES: &[&str] = &["Dark", "Light", "Slate", "Nord"];
+/// (row index, string id, source, flawed translation, QC retry hint).
+type RetranslationTask = (usize, String, String, String, String);
+
+pub const THEMES: &[&str] = crate::theme::BUILTIN_THEME_NAMES;
 
 /// A batch waiting for the user to confirm the pre-flight estimate.
 pub struct PreflightBatch {
@@ -312,6 +348,7 @@ fn language_name(code: &str) -> String {
 impl EditorApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut settings = AppSettings::load_settings();
+        crate::i18n::set_locale(&settings.ui_language);
         // Font size preference.
         cc.egui_ctx.all_styles_mut(|style| {
             style.text_styles.insert(
@@ -822,6 +859,39 @@ impl EditorApp {
         self.status_message = format!("Auto-fix: {fixed} row(s) repaired");
     }
 
+    /// Queue every issue that needs AI attention for fix-mode retranslation.
+    /// The flawed translation and a code-level retry hint ride with each row,
+    /// so the model edits only what QC actually flagged.
+    pub fn run_auto_retranslate(&mut self) {
+        let mut queue = Vec::new();
+        for report in &self.quality_reports {
+            if !report.issues.iter().any(|i| {
+                crate::quality::RETRANSLATE_CODES.contains(&i.code.as_str())
+            }) {
+                continue;
+            }
+            let Some(row) = self.rows.get(report.row_index) else {
+                continue;
+            };
+            let hint = crate::quality::build_retry_hint(&report.issues);
+            queue.push((
+                report.row_index,
+                row.string_id.clone(),
+                row.source.clone(),
+                row.translation.clone(),
+                hint,
+            ));
+        }
+        if queue.is_empty() {
+            self.status_message = "No issues need retranslation".into();
+            return;
+        }
+        let count = queue.len();
+        self.retranslation_queue = Some(queue);
+        self.start_translation(false);
+        self.status_message = format!("Queued {count} row(s) for AI retranslation");
+    }
+
     // ── Strata batch translation ─────────────────────────────────────────────
 
     pub fn start_translation(&mut self, only_selected: bool) {
@@ -854,6 +924,20 @@ impl EditorApp {
         // retranslated: exact ID, then exact source, then fuzzy.
         let mut tm_hits = 0usize;
         let mut requests: Vec<TranslationRequest> = Vec::new();
+        if let Some(queue) = self.retranslation_queue.clone() {
+            // QC-driven fix mode: keep the flawed translation as reference and
+            // bypass the TM (a known translation is exactly what we are fixing).
+            for (index, string_id, source, flawed, hint) in queue {
+                requests.push(TranslationRequest {
+                    index,
+                    string_id: string_id.clone(),
+                    source,
+                    character_addendum: self.character_addendum_for(index, &string_id),
+                    retry_hint: hint,
+                    flawed_translation: flawed,
+                });
+            }
+        } else {
         let row_snapshot: Vec<(usize, String, String)> = self
             .rows
             .iter()
@@ -893,8 +977,11 @@ impl EditorApp {
                     string_id: string_id.clone(),
                     source: source.clone(),
                     character_addendum: self.character_addendum_for(*index, string_id),
+                    retry_hint: String::new(),
+                    flawed_translation: String::new(),
                 }),
             }
+        }
         }
         if tm_hits > 0 {
             self.status_message = format!("Translation memory resolved {tm_hits} string(s)");
@@ -982,6 +1069,8 @@ impl EditorApp {
                     index: r.index,
                     source: r.source,
                     character_addendum: r.character_addendum,
+                    retry_hint: r.retry_hint,
+                    flawed_translation: r.flawed_translation,
                 })
                 .collect();
             RunningBatch::Claude(crate::claude::start_claude_batch(
@@ -1001,6 +1090,7 @@ impl EditorApp {
                 self.settings.strata_timeout_secs.max(30),
             ))
         });
+        self.retranslation_queue = None;
         self.batch_running = true;
         self.status_message = format!("Translating {} strings…", self.batch_total);
     }
@@ -1147,6 +1237,7 @@ impl EditorApp {
             state.dials.clone(),
         );
         crate::prompts::set_player_gender(&self.settings.player_gender);
+        crate::i18n::set_locale(&self.settings.ui_language);
         self.settings.custom_style_rules = state.style_overrides.clone();
         self.settings.custom_prompt_addendum = state.addendum.clone();
         self.settings.custom_prompt_dials = state.dials.clone();
@@ -1634,6 +1725,7 @@ impl EditorApp {
         };
         let source = row.source.clone();
         let translation = row.translation.clone();
+        let string_id = row.string_id.clone();
         let kind = crate::string_type::classify(&source, "strings");
         let kind_name = match kind {
             crate::string_type::StringType::Dialogue => "DIALOGUE",
@@ -1665,6 +1757,48 @@ impl EditorApp {
             &source
         } else {
             &translation
+        };
+        // The Python preview carries a live width-fit line: measure the drawn
+        // text with real glyph advances against a game widget budget, not the
+        // preview canvas (which resizes with the dock and cannot answer this).
+        let fit_line = if translation.trim().is_empty()
+            || !bs_core::width_fit::is_length_critical(&translation)
+        {
+            None
+        } else {
+            let metrics = bs_core::width_fit::load_bundled_metrics();
+            metrics.values().next().and_then(|m| {
+                let mut by_role = std::collections::HashMap::new();
+                by_role.insert(bs_core::width_fit::ROLE_BODY.to_string(), m.clone());
+                let rows = [bs_core::width_fit::ScanRow {
+                    id: string_id.clone(),
+                    original: source.clone(),
+                    translated: translation.clone(),
+                }];
+                let result = bs_core::width_fit::scan_rows(&rows, &by_role, None, None);
+                result.measured.first().map(|r| {
+                    let pct = r.fill_ratio() * 100.0;
+                    let colour = if !r.fits {
+                        egui::Color32::from_rgb(220, 90, 90)
+                    } else if pct >= 90.0 {
+                        egui::Color32::from_rgb(230, 170, 60)
+                    } else {
+                        egui::Color32::from_rgb(120, 200, 120)
+                    };
+                    let approx = if r.is_approximate() { " ≈" } else { "" };
+                    (
+                        format!(
+                            "{:.0}/{:.0}px ({:.0}%){} — {}",
+                            r.width_px,
+                            r.budget_px,
+                            pct,
+                            approx,
+                            if r.fits { "fits" } else { "CLIPS" }
+                        ),
+                        colour,
+                    )
+                })
+            })
         };
         egui::Window::new("Visual preview")
             .open(&mut self.show_preview)
@@ -1724,6 +1858,9 @@ impl EditorApp {
                         }
                     ),
                 );
+                if let Some((line, colour)) = &fit_line {
+                    ui.colored_label(*colour, line);
+                }
             });
     }
 
@@ -2509,27 +2646,32 @@ impl EditorApp {
                 }
             }
             "check_updates" => {
-                let slot: SlotMutex<Result<Option<(String, String)>, String>> =
-                    std::sync::Arc::new(std::sync::Mutex::new(None));
-                let slot_for_thread = slot.clone();
-                let current = env!("CARGO_PKG_VERSION").to_string();
-                std::thread::spawn(move || {
-                    let outcome = match crate::updater::check_for_update(&current) {
-                        Ok(Some((tag, changelog, _assets))) => Ok(Some((tag, changelog))),
-                        Ok(None) => Ok(None),
-                        Err(crate::updater::UpdateError::None) => Ok(None),
-                        Err(crate::updater::UpdateError::Network(e)) => Err(e),
-                    };
-                    if let Ok(mut guard) = slot_for_thread.lock() {
-                        *guard = Some(outcome);
-                    }
-                });
-                self.update_result = Some(slot);
-                self.status_message = "Checking for updates…".into();
+                self.status_message = self.run_update_check();
             }
             "theme_editor" => {
                 self.palette_open = false;
                 self.show_theme_editor = true;
+            }
+            "prompt_editor" => {
+                self.palette_open = false;
+                self.open_prompt_editor();
+            }
+            "glossary_suggest" => {
+                self.palette_open = false;
+                self.show_glossary_suggest = true;
+            }
+            "protected_terms" => {
+                self.palette_open = false;
+                self.load_protected_terms();
+                self.show_protected_terms = true;
+            }
+            "speaker_panel" => {
+                self.palette_open = false;
+                self.show_speaker = true;
+            }
+            "whats_this" => {
+                self.palette_open = false;
+                self.show_whats_this = true;
             }
             "theme" => {
                 // Cycle through built-ins *and* saved custom themes.
@@ -2632,11 +2774,11 @@ impl EditorApp {
         if let Ok(mut guard) = slot.lock() {
             if let Some(Ok(outcome)) = guard.take() {
                 self.status_message = match outcome {
-                    Some((tag, _changelog)) => {
-                        format!(
-                            "Update available: v{tag} — see {}/releases",
-                            "github.com/0xra0/bethesda-strings-editor"
-                        )
+                    Some((tag, changelog)) => {
+                        self.update_tag = tag.clone();
+                        self.update_changelog = changelog;
+                        self.show_update = true;
+                        format!("Update available: v{tag}")
                     }
                     None => "You are up to date.".into(),
                 };
@@ -3256,6 +3398,9 @@ impl EditorApp {
                     if ui.button("Auto-fix issues").clicked() {
                         self.run_auto_fix();
                         self.status_message = "Auto-fix applied".into();
+                    }
+                    if ui.button("Auto-Retranslate Issues").clicked() {
+                        self.run_auto_retranslate();
                     }
                 });
                 ui.separator();
@@ -4186,6 +4331,7 @@ impl EditorApp {
             );
             // Batch-complete desktop notification (Python `_on_ollama_finished`).
             crate::desktop_notify::send_notification("Translation complete", &msg, 5000);
+            self.show_toast(format!("Translation complete — {msg}"));
             self.batch_errors = 0;
             self.run_quality_check();
         }
@@ -5075,11 +5221,728 @@ impl EditorApp {
             self.status_message = format!("Cleared profile for {row_id_hex}");
         }
     }
+
+    /// Open the full prompt editor, seeded from the currently installed
+    /// customizations (the same three layers all backends read).
+    fn open_prompt_editor(&mut self) {
+        let (rules, addendum, dials) = crate::prompts::get_prompt_customizations();
+        let target = self.settings.default_target_lang.clone();
+        self.prompt_editor_source = self.settings.default_source_lang.clone();
+        self.prompt_editor_target = target.clone();
+        self.prompt_editor_style = rules.get(&target).cloned().unwrap_or_default();
+        self.prompt_editor_addendum = addendum;
+        self.prompt_editor_dials = dials;
+        self.prompt_editor_gender = crate::prompts::get_player_gender();
+        self.show_prompt_editor = true;
+        self.refresh_prompt_preview();
+    }
+
+    /// Build the preview by briefly installing the *edited* customizations,
+    /// exactly as the Python dialog does. The dialog is modal, so no batch can
+    /// observe the temporary state.
+    fn refresh_prompt_preview(&mut self) {
+        let (saved_rules, saved_addendum, saved_dials) =
+            crate::prompts::get_prompt_customizations();
+        let saved_gender = crate::prompts::get_player_gender();
+        let mut rules = saved_rules.clone();
+        let target = if self.prompt_editor_target.trim().is_empty() {
+            self.settings.default_target_lang.clone()
+        } else {
+            self.prompt_editor_target.clone()
+        };
+        if self.prompt_editor_style.trim().is_empty() {
+            rules.remove(&target);
+        } else {
+            rules.insert(target.clone(), self.prompt_editor_style.trim().to_string());
+        }
+        crate::prompts::set_prompt_customizations(
+            rules,
+            self.prompt_editor_addendum.clone(),
+            self.prompt_editor_dials.clone(),
+        );
+        crate::prompts::set_player_gender(&self.prompt_editor_gender);
+        let request = crate::prompts::TranslationRequest {
+            source_lang: self.prompt_editor_source.clone(),
+            target_lang: target,
+            original_text: "Example source text.".into(),
+            ..Default::default()
+        };
+        self.prompt_editor_preview = request.to_system_prompt();
+        crate::prompts::set_prompt_customizations(saved_rules, saved_addendum, saved_dials);
+        crate::prompts::set_player_gender(&saved_gender);
+    }
+
+    fn draw_prompt_editor(&mut self, ctx: &egui::Context) {
+        if !self.show_prompt_editor {
+            return;
+        }
+        self.refresh_prompt_preview();
+        let mut open = self.show_prompt_editor;
+        let mut save = false;
+        let mut close = false;
+        egui::Window::new("Translation Prompt Editor")
+            .open(&mut open)
+            .default_width(1180.0)
+            .default_height(720.0)
+            .resizable(true)
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Source:");
+                    let current_source = self.prompt_editor_source.clone();
+                    egui::ComboBox::from_id_salt("prompt_source")
+                        .selected_text(crate::settings::language_code_to_name(&current_source)
+                            .unwrap_or(&current_source))
+                        .show_ui(ui, |ui| {
+                            for (name, code) in crate::settings::SUPPORTED_LANGUAGES {
+                                if ui
+                                    .selectable_label(current_source == *code, *name)
+                                    .clicked()
+                                {
+                                    self.prompt_editor_source = (*code).to_string();
+                                }
+                            }
+                        });
+                    ui.label("Target:");
+                    let current_target = self.prompt_editor_target.clone();
+                    egui::ComboBox::from_id_salt("prompt_target")
+                        .selected_text(crate::settings::language_code_to_name(&current_target)
+                            .unwrap_or(&current_target))
+                        .show_ui(ui, |ui| {
+                            for (name, code) in crate::settings::SUPPORTED_LANGUAGES {
+                                if ui
+                                    .selectable_label(current_target == *code, *name)
+                                    .clicked()
+                                {
+                                    let (rules, _, _) = crate::prompts::get_prompt_customizations();
+                                    self.prompt_editor_target = (*code).to_string();
+                                    self.prompt_editor_style =
+                                        rules.get(*code).cloned().unwrap_or_default();
+                                }
+                            }
+                        });
+                    ui.label("Player gender:");
+                    egui::ComboBox::from_id_salt("prompt_gender")
+                        .selected_text(match self.prompt_editor_gender.as_str() {
+                            "male" => "Masculine",
+                            "female" => "Feminine",
+                            "neutral" => "Neutral",
+                            _ => "Unspecified",
+                        })
+                        .show_ui(ui, |ui| {
+                            for (value, label) in [
+                                ("", "Unspecified"),
+                                ("male", "Masculine"),
+                                ("female", "Feminine"),
+                                ("neutral", "Neutral"),
+                            ] {
+                                if ui
+                                    .selectable_label(self.prompt_editor_gender == value, label)
+                                    .clicked()
+                                {
+                                    self.prompt_editor_gender = value.to_string();
+                                }
+                            }
+                        });
+                });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_min_width(500.0);
+                        ui.label(egui::RichText::new("Translation preferences (dials)").strong());
+                        for spec in crate::prompts::PROMPT_DIALS {
+                            ui.horizontal(|ui| {
+                                ui.label(spec.label);
+                                if spec.multi {
+                                    let mut selected = self
+                                        .prompt_editor_dials
+                                        .multi
+                                        .get(spec.key)
+                                        .cloned()
+                                        .unwrap_or_default();
+                                    for (key, label, _) in spec.options {
+                                        let mut on = selected.iter().any(|s| s == key);
+                                        if ui.checkbox(&mut on, *label).changed() {
+                                            selected.retain(|s| s != key);
+                                            if on {
+                                                selected.push((*key).to_string());
+                                            }
+                                            if selected.is_empty() {
+                                                self.prompt_editor_dials.multi.remove(spec.key);
+                                            } else {
+                                                self.prompt_editor_dials
+                                                    .multi
+                                                    .insert(spec.key.to_string(), selected.clone());
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    let current = self
+                                        .prompt_editor_dials
+                                        .single
+                                        .get(spec.key)
+                                        .cloned()
+                                        .unwrap_or_else(|| spec.default.to_string());
+                                    for (key, label, _) in spec.options {
+                                        if ui.radio(current == *key, *label).clicked() {
+                                            if *key == spec.default {
+                                                self.prompt_editor_dials.single.remove(spec.key);
+                                            } else {
+                                                self.prompt_editor_dials.single.insert(
+                                                    spec.key.to_string(),
+                                                    (*key).to_string(),
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                        ui.separator();
+                        ui.label(egui::RichText::new("Rule 1 override (target language)").strong());
+                        let default_rule =
+                            crate::prompts::default_style_rule(&self.prompt_editor_target);
+                        ui.add(
+                            egui::TextEdit::multiline(&mut self.prompt_editor_style)
+                                .hint_text(format!("Built-in: {default_rule}"))
+                                .desired_rows(4)
+                                .desired_width(f32::INFINITY),
+                        );
+                        ui.separator();
+                        ui.label(egui::RichText::new("Global addendum").strong());
+                        ui.add(
+                            egui::TextEdit::multiline(&mut self.prompt_editor_addendum)
+                                .desired_rows(5)
+                                .desired_width(f32::INFINITY),
+                        );
+                        ui.horizontal(|ui| {
+                            save = ui.button("Save").clicked();
+                            if ui.button("Close").clicked() {
+                                close = true;
+                            }
+                        });
+                    });
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        ui.set_min_width(520.0);
+                        ui.label(
+                            egui::RichText::new("Preview — assembled system prompt").strong(),
+                        );
+                        ui.label(
+                            egui::RichText::new(
+                                "Token-preservation rules 2–7 are fixed and shown here.",
+                            )
+                            .small()
+                            .weak(),
+                        );
+                        egui::ScrollArea::vertical()
+                            .auto_shrink(false)
+                            .show(ui, |ui| {
+                                ui.add(
+                                    egui::TextEdit::multiline(&mut self.prompt_editor_preview)
+                                        .desired_width(f32::INFINITY)
+                                        .font(egui::FontId::monospace(12.0)),
+                                );
+                            });
+                    });
+                });
+            });
+        if close {
+            open = false;
+        }
+        if save {
+            let target = if self.prompt_editor_target.trim().is_empty() {
+                self.settings.default_target_lang.clone()
+            } else {
+                self.prompt_editor_target.clone()
+            };
+            let mut rules = self.settings.custom_style_rules.clone();
+            if self.prompt_editor_style.trim().is_empty() {
+                rules.remove(&target);
+            } else {
+                rules.insert(target.clone(), self.prompt_editor_style.trim().to_string());
+            }
+            self.settings.custom_style_rules = rules.clone();
+            self.settings.custom_prompt_addendum = self.prompt_editor_addendum.clone();
+            self.settings.custom_prompt_dials = self.prompt_editor_dials.clone();
+            self.settings.player_gender = self.prompt_editor_gender.clone();
+            crate::prompts::set_prompt_customizations(
+                rules,
+                self.prompt_editor_addendum.clone(),
+                self.prompt_editor_dials.clone(),
+            );
+            crate::prompts::set_player_gender(&self.prompt_editor_gender);
+            self.settings_state.reload_from_installed();
+            self.settings_state.style_override_edit.clear();
+            let _ = self.settings.save_settings();
+            self.status_message = "Prompt customizations saved".into();
+            open = false;
+        }
+        self.show_prompt_editor = open;
+    }
+
+    /// Import translations from any of the three TXT formats Python accepts,
+    /// matching by numeric string ID (never by source text).
+    fn import_txt_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Text files", &["txt"])
+            .pick_file()
+        else {
+            return;
+        };
+        match crate::exports::import_txt(&path) {
+            Ok(pairs) => {
+                let map: std::collections::HashMap<u32, String> = pairs
+                    .into_iter()
+                    .map(|(id, _source, target)| (id, target))
+                    .collect();
+                let mut imported = 0usize;
+                for row in &mut self.rows {
+                    if let Ok(id) = u32::from_str_radix(row.string_id.trim(), 16) {
+                        if let Some(target) = map.get(&id) {
+                            row.translation = target.clone();
+                            row.status = RowStatus::Translated;
+                            imported += 1;
+                        }
+                    }
+                }
+                self.status_message = format!(
+                    "Imported {imported} translation(s) from {}",
+                    path.display()
+                );
+            }
+            Err(e) => self.status_message = format!("TXT import failed: {e}"),
+        }
+    }
+
+    fn export_txt_file(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Text files", &["txt"])
+            .save_file()
+        else {
+            return;
+        };
+        let rows: Vec<(String, String, String)> = self
+            .rows
+            .iter()
+            .map(|r| (r.string_id.clone(), r.source.clone(), r.translation.clone()))
+            .collect();
+        let source_name = self
+            .file_path
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "unknown".into());
+        match crate::exports::export_txt(
+            &rows,
+            &source_name,
+            self.txt_export_translated_only,
+            &path,
+        ) {
+            Ok(n) => self.status_message = format!("Exported {n} string(s) to {}", path.display()),
+            Err(e) => self.status_message = format!("TXT export failed: {e}"),
+        }
+    }
+
+    fn draw_txt_export(&mut self, ctx: &egui::Context) {
+        if !self.show_txt_export {
+            return;
+        }
+        let mut open = self.show_txt_export;
+        let mut export = false;
+        let mut close = false;
+        egui::Window::new("Export to TXT")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label("Export mode:");
+                ui.radio_value(&mut self.txt_export_translated_only, false, "All strings");
+                ui.radio_value(&mut self.txt_export_translated_only, true, "Translated only");
+                ui.separator();
+                ui.horizontal(|ui| {
+                    export = ui.button("Export…").clicked();
+                    if ui.button("Cancel").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        if close {
+            open = false;
+        }
+        self.show_txt_export = open;
+        if export {
+            self.export_txt_file();
+        }
+    }
+
+    fn run_update_check(&mut self) -> String {
+        let slot: SlotMutex<Result<Option<(String, String)>, String>> =
+            std::sync::Arc::new(std::sync::Mutex::new(None));
+        let slot_for_thread = slot.clone();
+        let current = env!("CARGO_PKG_VERSION").to_string();
+        std::thread::spawn(move || {
+            let outcome = match crate::updater::check_for_update(&current) {
+                Ok(Some((tag, changelog, _assets))) => Ok(Some((tag, changelog))),
+                Ok(None) => Ok(None),
+                Err(crate::updater::UpdateError::None) => Ok(None),
+                Err(crate::updater::UpdateError::Network(e)) => Err(e),
+            };
+            if let Ok(mut guard) = slot_for_thread.lock() {
+                *guard = Some(outcome);
+            }
+        });
+        self.update_result = Some(slot);
+        "Checking for updates…".into()
+    }
+
+    fn draw_update(&mut self, ctx: &egui::Context) {
+        if !self.show_update {
+            return;
+        }
+        let mut open = self.show_update;
+        let mut close = false;
+        egui::Window::new("Update available")
+            .open(&mut open)
+            .default_width(680.0)
+            .default_height(420.0)
+            .show(ctx, |ui| {
+                ui.heading(format!("Version {}", self.update_tag));
+                ui.label(
+                    "https://github.com/0xra0/bethesda-strings-editor/releases",
+                );
+                ui.separator();
+                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut self.update_changelog)
+                            .desired_width(f32::INFINITY)
+                            .font(egui::FontId::monospace(12.0)),
+                    );
+                });
+                if ui.button("Close").clicked() {
+                    close = true;
+                }
+            });
+        if close {
+            open = false;
+        }
+        self.show_update = open;
+    }
+
+    fn draw_whats_this(&mut self, ctx: &egui::Context) {
+        if !self.show_whats_this {
+            return;
+        }
+        let mut open = self.show_whats_this;
+        egui::Window::new("What's This")
+            .open(&mut open)
+            .default_width(560.0)
+            .show(ctx, |ui| {
+                ui.heading("Guide to the editor");
+                for line in [
+                    "String table — click a row to edit it; double-click approves it.",
+                    "Translation — run batches, quality checks, glossary/TM tools.",
+                    "Tools — width-fit, fonts, VMAD, version diffs, official TM, plugins.",
+                    "Visual preview — shows the selected line in its in-game widget and its width budget.",
+                    "Audio — original voice clip and TTS timing for one FormID.",
+                    "Ctrl+K opens the command palette; F1 lists all shortcuts.",
+                ] {
+                    ui.label(format!("• {line}"));
+                }
+            });
+        self.show_whats_this = open;
+    }
+
+    fn draw_speaker(&mut self, ctx: &egui::Context) {
+        if !self.show_speaker {
+            return;
+        }
+        let voices = self.audio.voice_types.clone();
+        let speakers = crate::speaker_map::describe_voice_types(&voices);
+        let mut open = self.show_speaker;
+        egui::Window::new("Speaker Panel")
+            .open(&mut open)
+            .default_width(480.0)
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("FormID:");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.speaker_form_id).desired_width(140.0),
+                    );
+                    if ui.button("Look up").clicked() {
+                        self.audio.form_id_text = self.speaker_form_id.clone();
+                        let slots = self.audio_slots.clone();
+                        self.audio.resolve_form_id(&slots);
+                    }
+                });
+                ui.separator();
+                if speakers.is_empty() {
+                    ui.label("No speaker resolved for this FormID.");
+                } else {
+                    for s in &speakers {
+                        ui.heading(&s.display_name);
+                        ui.label(format!(
+                            "{} · {} · {}",
+                            if s.gender.is_empty() { "?" } else { &s.gender },
+                            if s.faction.is_empty() { "—" } else { &s.faction },
+                            s.category
+                        ));
+                        ui.label(
+                            egui::RichText::new(&s.raw).small().weak(),
+                        );
+                        ui.separator();
+                    }
+                }
+            });
+        self.show_speaker = open;
+    }
+
+    fn load_protected_terms(&mut self) {
+        let path = crate::settings::config_dir().join("protected_terms.txt");
+        self.protected_terms_edit.clear();
+        if let Ok(text) = std::fs::read_to_string(path) {
+            for line in text.lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                let (term, category) = line
+                    .split_once(',')
+                    .map(|(a, b)| (a.trim(), b.trim()))
+                    .unwrap_or((line, "custom"));
+                self.protected_terms_edit
+                    .push((term.to_string(), category.to_string()));
+            }
+        }
+    }
+
+    fn draw_protected_terms(&mut self, ctx: &egui::Context) {
+        if !self.show_protected_terms {
+            return;
+        }
+        let mut open = self.show_protected_terms;
+        let mut save = false;
+        let mut remove: Option<usize> = None;
+        let mut close = false;
+        egui::Window::new("Protected Terms")
+            .open(&mut open)
+            .default_width(520.0)
+            .show(ctx, |ui| {
+                ui.label(
+                    "Terms here are locked before every AI call (Term,Category per line).",
+                );
+                egui::ScrollArea::vertical()
+                    .max_height(320.0)
+                    .show(ui, |ui| {
+                        let mut i = 0;
+                        while i < self.protected_terms_edit.len() {
+                            let (term, category) = self.protected_terms_edit[i].clone();
+                            ui.horizontal(|ui| {
+                                ui.label(term);
+                                ui.label(
+                                    egui::RichText::new(category).small().weak(),
+                                );
+                                if ui.small_button("✕").clicked() {
+                                    remove = Some(i);
+                                }
+                            });
+                            i += 1;
+                        }
+                    });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.protected_new_term)
+                            .hint_text("Term")
+                            .desired_width(180.0),
+                    );
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.protected_new_category)
+                            .hint_text("Category")
+                            .desired_width(120.0),
+                    );
+                    if ui.button("Add").clicked() {
+                        let term = self.protected_new_term.trim().to_string();
+                        if !term.is_empty() {
+                            let category = if self.protected_new_category.trim().is_empty() {
+                                "custom".to_string()
+                            } else {
+                                self.protected_new_category.trim().to_string()
+                            };
+                            self.protected_terms_edit.push((term, category));
+                            self.protected_new_term.clear();
+                            self.protected_new_category.clear();
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    save = ui.button("Save").clicked();
+                    if ui.button("Close").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        if let Some(i) = remove {
+            if i < self.protected_terms_edit.len() {
+                self.protected_terms_edit.remove(i);
+            }
+        }
+        if save {
+            let path = crate::settings::config_dir().join("protected_terms.txt");
+            let mut text = String::from("# User-protected terms, one per line: Term,Category\n");
+            for (term, category) in &self.protected_terms_edit {
+                text.push_str(&format!("{term},{category}\n"));
+            }
+            match std::fs::write(&path, text) {
+                Ok(()) => self.status_message = format!("Saved {} protected term(s)", self.protected_terms_edit.len()),
+                Err(e) => self.status_message = format!("Protected terms save failed: {e}"),
+            }
+        }
+        if close {
+            open = false;
+        }
+        self.show_protected_terms = open;
+    }
+
+    fn draw_glossary_suggest(&mut self, ctx: &egui::Context) {
+        if !self.show_glossary_suggest {
+            return;
+        }
+        let source = self
+            .selected
+            .and_then(|i| self.rows.get(i))
+            .map(|r| r.source.clone())
+            .unwrap_or_default();
+        let mut suggestions: Vec<(String, String)> = Vec::new();
+        if let Some(manager) = &self.glossary {
+            let guard = manager.lock().unwrap();
+            for (_start, _end, term) in guard.find_terms_in_text(&source) {
+                if let Some((_, entry)) = guard.all_entries().into_iter().find(|(_, e)| {
+                    e.source_term.eq_ignore_ascii_case(&term)
+                }) {
+                    suggestions.push((entry.source_term.clone(), entry.target_term.clone()));
+                }
+            }
+        }
+        let mut open = self.show_glossary_suggest;
+        egui::Window::new("Glossary Suggestions")
+            .open(&mut open)
+            .default_width(520.0)
+            .show(ctx, |ui| {
+                ui.label("Canonical terms found in the selected source string:");
+                ui.separator();
+                if suggestions.is_empty() {
+                    ui.label("No glossary term appears in this string.");
+                }
+                for (source_term, target_term) in &suggestions {
+                    ui.horizontal(|ui| {
+                        ui.label(format!("{source_term} → {target_term}"));
+                        if ui.small_button("Insert").clicked() {
+                            if let Some(index) = self.selected {
+                                if let Some(row) = self.rows.get_mut(index) {
+                                    if !row.translation.is_empty() {
+                                        row.translation.push(' ');
+                                    }
+                                    row.translation.push_str(target_term);
+                                    row.status = RowStatus::Translated;
+                                }
+                            }
+                        }
+                    });
+                }
+            });
+        self.show_glossary_suggest = open;
+    }
+
+    fn show_toast(&mut self, message: String) {
+        self.toasts
+            .push((message, std::time::Instant::now() + std::time::Duration::from_secs(4)));
+    }
+
+    fn draw_overlays(&mut self, ctx: &egui::Context, hover_valid: bool) {
+        let now = std::time::Instant::now();
+        self.toasts.retain(|(_, until)| *until > now);
+        if hover_valid {
+            let rect = ctx.content_rect();
+            egui::Area::new(egui::Id::new("drop_overlay"))
+                .fixed_pos(rect.min)
+                .movable(false)
+                .interactable(false)
+                .show(ctx, |ui| {
+                    ui.set_min_size(rect.size());
+                    ui.painter().rect_filled(
+                        rect,
+                        0.0,
+                        egui::Color32::from_rgba_unmultiplied(16, 185, 129, 48),
+                    );
+                    ui.painter().text(
+                        rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        "Drop to open",
+                        egui::FontId::proportional(28.0),
+                        egui::Color32::from_rgb(120, 255, 180),
+                    );
+                });
+        }
+        let toasts = self.toasts.clone();
+        for (i, (message, until)) in toasts.iter().enumerate() {
+            let remaining = until.saturating_duration_since(now).as_secs_f32();
+            let alpha = (remaining / 0.5).clamp(0.0, 1.0);
+            let colour = egui::Color32::from_rgba_unmultiplied(
+                0x20,
+                0x24,
+                0x2b,
+                (230.0 * alpha) as u8,
+            );
+            egui::Area::new(egui::Id::new(("toast", i)))
+                .anchor(
+                    egui::Align2::RIGHT_BOTTOM,
+                    egui::vec2(-16.0, -20.0 - i as f32 * 44.0),
+                )
+                .interactable(false)
+                .show(ctx, |ui| {
+                    egui::Frame::NONE
+                        .fill(colour)
+                        .corner_radius(6.0)
+                        .inner_margin(8.0)
+                        .show(ui, |ui| {
+                            ui.colored_label(egui::Color32::WHITE, message);
+                        });
+                });
+        }
+    }
+}
+
+fn supported_drop_path(path: &std::path::Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .as_deref(),
+        Some("strings" | "dlstrings" | "ilstrings" | "esp" | "esm" | "esl" | "ba2" | "txt")
+    )
 }
 
 impl eframe::App for EditorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::theme::apply_theme(ctx, &self.settings.theme, &self.custom_themes);
+        // Drag & drop open with the same extension filter as the file dialog.
+        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+        for file in dropped {
+            if let Some(path) = file.path {
+                if let Err(e) = self.open_file(&path) {
+                    self.show_toast(format!("Open failed: {e}"));
+                }
+            }
+        }
+        let hover_valid = ctx.input(|i| {
+            i.raw.hovered_files.iter().any(|f| {
+                f.path
+                    .as_ref()
+                    .map(|p| supported_drop_path(p))
+                    .unwrap_or(false)
+            })
+        });
         self.poll_batch();
         self.poll_ai_qc();
         self.poll_chat();
@@ -5109,11 +5972,15 @@ impl eframe::App for EditorApp {
             self.settings_state.open_theme_editor = false;
             self.show_theme_editor = true;
         }
+        if self.settings_state.open_prompt_editor {
+            self.settings_state.open_prompt_editor = false;
+            self.open_prompt_editor();
+        }
 
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
-                ui.menu_button("File", |ui| {
-                    if ui.button("Open…").clicked() {
+                ui.menu_button(tr("File"), |ui| {
+                    if ui.button(tr("Open…")).clicked() {
                         ui.close();
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter(
@@ -5137,7 +6004,7 @@ impl eframe::App for EditorApp {
                         }
                     }
                     if ui
-                        .add_enabled(self.loaded.is_some(), egui::Button::new("Save"))
+                        .add_enabled(self.loaded.is_some(), egui::Button::new(tr("Save")))
                         .clicked()
                     {
                         ui.close();
@@ -5146,7 +6013,7 @@ impl eframe::App for EditorApp {
                         }
                     }
                     if ui
-                        .add_enabled(self.loaded.is_some(), egui::Button::new("Save As…"))
+                        .add_enabled(self.loaded.is_some(), egui::Button::new(tr("Save As…")))
                         .clicked()
                     {
                         ui.close();
@@ -5157,7 +6024,7 @@ impl eframe::App for EditorApp {
                         }
                     }
                     ui.separator();
-                    ui.menu_button("Open Recent", |ui| {
+                    ui.menu_button(tr("Open Recent"), |ui| {
                         let recent = self.settings.recent_files.clone();
                         if recent.is_empty() {
                             ui.label(egui::RichText::new("No recent files").weak());
@@ -5172,13 +6039,21 @@ impl eframe::App for EditorApp {
                         }
                     });
                     ui.separator();
-                    if ui.button("Import XML (SST)…").clicked() {
+                    if ui.button(tr("Import XML (SST)…")).clicked() {
                         ui.close();
                         self.import_sst_file();
                     }
-                    if ui.button("Export XML (SST)…").clicked() {
+                    if ui.button(tr("Export XML (SST)…")).clicked() {
                         ui.close();
                         self.export_sst_file();
+                    }
+                    if ui.button("Import from TXT…  (Ctrl+I)").clicked() {
+                        ui.close();
+                        self.import_txt_file();
+                    }
+                    if ui.button("Export to TXT…  (Ctrl+E)").clicked() {
+                        ui.close();
+                        self.show_txt_export = true;
                     }
                     if ui
                         .add_enabled(
@@ -5215,14 +6090,14 @@ impl eframe::App for EditorApp {
                         self.show_sessions = true;
                     }
                     ui.separator();
-                    if ui.button("Quit").clicked() {
+                    if ui.button(tr("Quit")).clicked() {
                         ui.close();
                         let _ = self.settings.save_settings();
                         std::process::exit(0);
                     }
                 });
-                ui.menu_button("Edit", |ui| {
-                    if ui.button("Find & Replace…  (Ctrl+F)").clicked() {
+                ui.menu_button(tr("Edit"), |ui| {
+                    if ui.button(tr("Find & Replace…  (Ctrl+F)")).clicked() {
                         ui.close();
                         self.search.open = true;
                         self.search.stale = true;
@@ -5245,7 +6120,7 @@ impl eframe::App for EditorApp {
                         }
                     }
                 });
-                ui.menu_button("Translation", |ui| {
+                ui.menu_button(tr("Translation"), |ui| {
                     let target_name = language_name(&self.settings.default_target_lang);
                     if ui
                         .add_enabled(
@@ -5392,6 +6267,23 @@ impl eframe::App for EditorApp {
                         ui.close();
                         self.select_player_referring_rows();
                     }
+                    if ui.button("Prompt Editor…").clicked() {
+                        ui.close();
+                        self.open_prompt_editor();
+                    }
+                    if ui.button("Glossary Suggestions…").clicked() {
+                        ui.close();
+                        self.show_glossary_suggest = true;
+                    }
+                    if ui.button("Protected Terms…").clicked() {
+                        ui.close();
+                        self.load_protected_terms();
+                        self.show_protected_terms = true;
+                    }
+                    if ui.button("Speaker Panel…").clicked() {
+                        ui.close();
+                        self.show_speaker = true;
+                    }
                     if ui.button("Character Profiles…").clicked() {
                         ui.close();
                         self.show_profiles = true;
@@ -5455,21 +6347,29 @@ impl eframe::App for EditorApp {
                         self.show_tm_browser = true;
                     }
                 });
-                if ui.button("Settings…").clicked() {
+                if ui.button(tr("Settings…")).clicked() {
                     self.settings_state.reload_from_installed();
                     self.settings_state.open = true;
                 }
-                ui.menu_button("Help", |ui| {
-                    if ui.button("Keyboard Shortcuts…  (F1)").clicked() {
+                ui.menu_button(tr("Help"), |ui| {
+                    if ui.button(tr("What's This…")).clicked() {
+                        ui.close();
+                        self.show_whats_this = true;
+                    }
+                    if ui.button(tr("Check for Updates…")).clicked() {
+                        ui.close();
+                        self.status_message = self.run_update_check();
+                    }
+                    if ui.button(tr("Keyboard Shortcuts…  (F1)")).clicked() {
                         ui.close();
                         self.show_shortcuts = true;
                     }
-                    if ui.button("About…").clicked() {
+                    if ui.button(tr("About…")).clicked() {
                         ui.close();
                         self.show_about = true;
                     }
                 });
-                ui.menu_button("Theme", |ui| {
+                ui.menu_button(tr("Theme"), |ui| {
                     for (i, theme) in THEMES.iter().enumerate() {
                         if ui.selectable_label(self.theme_index == i, *theme).clicked() {
                             self.theme_index = i;
@@ -5758,6 +6658,13 @@ impl eframe::App for EditorApp {
         self.draw_companion_window(ctx);
         self.draw_help_windows(ctx);
         self.draw_theme_editor(ctx);
+        self.draw_prompt_editor(ctx);
+        self.draw_txt_export(ctx);
+        self.draw_glossary_suggest(ctx);
+        self.draw_protected_terms(ctx);
+        self.draw_speaker(ctx);
+        self.draw_whats_this(ctx);
+        self.draw_update(ctx);
         self.draw_profile_assign(ctx);
         self.draw_gender_nudge(ctx);
 
@@ -5772,6 +6679,8 @@ impl eframe::App for EditorApp {
         self.draw_nexus_browser(ctx);
 
         // keyboard shortcuts
+        let typing = ctx.memory(|m| m.focused().is_some());
+        let visible_rows = self.visible_row_indices();
         ctx.input(|i| {
             if i.key_pressed(egui::Key::Enter) && i.modifiers.ctrl && !i.modifiers.shift {
                 self.approve_current();
@@ -5799,6 +6708,12 @@ impl eframe::App for EditorApp {
                 self.search.open = true;
                 self.search.stale = true;
             }
+            if i.key_pressed(egui::Key::I) && i.modifiers.ctrl {
+                self.import_txt_file();
+            }
+            if i.key_pressed(egui::Key::E) && i.modifiers.ctrl {
+                self.show_txt_export = true;
+            }
             if i.key_pressed(egui::Key::F1) {
                 self.show_shortcuts = true;
             }
@@ -5816,7 +6731,24 @@ impl eframe::App for EditorApp {
                     self.apply_to_identical(sel);
                 }
             }
+            // Vim-style row navigation, only when no text field has focus.
+            if !typing && (i.key_pressed(egui::Key::J) || i.key_pressed(egui::Key::K)) {
+                let down = i.key_pressed(egui::Key::J);
+                if !visible_rows.is_empty() {
+                    let current = self
+                        .selected
+                        .and_then(|s| visible_rows.iter().position(|&r| r == s))
+                        .unwrap_or(0);
+                    let next = if down {
+                        (current + 1).min(visible_rows.len() - 1)
+                    } else {
+                        current.saturating_sub(1)
+                    };
+                    self.selected = Some(visible_rows[next]);
+                }
+            }
         });
+        self.draw_overlays(ctx, hover_valid);
     }
 
     fn on_exit(&mut self) {
