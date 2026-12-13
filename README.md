@@ -12,7 +12,7 @@ locales (EN/DE/ES/FR/IT/JA/KO/PL/CS/PT-BR/ZH/RU/UK) using local Strata, an
 Ollama server through its OpenAI-compatible `/v1` API, or Claude. Every batch
 runs through a full quality-check and review workflow before you save.
 
-![NexusMods header](resources/nexusmods_header.png)
+![Bethesda Strings Editor banner](resources/github-banner.png)
 
 > **As of v0.4.0 this repository tracks the Rust application only.** The former
 > Python/PySide6 edition has been removed from version control. See
