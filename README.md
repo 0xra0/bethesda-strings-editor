@@ -5,10 +5,12 @@
 [![License](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 [![NexusMods](https://img.shields.io/badge/NexusMods-Starfield-D98F40?style=for-the-badge&logo=nexusmods&logoColor=white)](https://www.nexusmods.com/starfield/mods/17158)
 
-A fast, offline-first localization editor for Bethesda game files, built in Rust
-with **egui + wgpu**. It translates `.strings`, `.dlstrings`, `.ilstrings`, BA2
-archives, ESP/ESM plugins and Starfield interface TXT files, then runs a full
-quality-check and review workflow before you save.
+A fast, offline-first **AI-assisted localization editor for Bethesda Starfield**,
+built in Rust with **egui + wgpu**. It translates `.strings`, `.dlstrings`,
+`.ilstrings`, BA2 archives, ESP/ESM plugins and interface TXT files across 13
+locales (EN/DE/ES/FR/IT/JA/KO/PL/CS/PT-BR/ZH/RU/UK) using local Strata, an
+Ollama server through its OpenAI-compatible `/v1` API, or Claude. Every batch
+runs through a full quality-check and review workflow before you save.
 
 ![NexusMods header](resources/nexusmods_header.png)
 
